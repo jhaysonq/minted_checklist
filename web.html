@@ -1793,7 +1793,18 @@ function setStoredRole(role){
 function getSubmissionHistory(){
   try{
     const raw = localStorage.getItem(LS_KEY_HISTORY);
-    return raw ? JSON.parse(raw) : [];
+    const list = raw ? JSON.parse(raw) : [];
+    let mutated = false;
+    list.forEach((r, idx) => {
+      if(r && !r.localId){
+        r.localId = "legacy-" + idx + "-" + (r.timestamp || Date.now());
+        mutated = true;
+      }
+    });
+    if(mutated){
+      localStorage.setItem(LS_KEY_HISTORY, JSON.stringify(list));
+    }
+    return list;
   }catch(e){
     return [];
   }
@@ -2677,9 +2688,9 @@ function handleResubmit(){
 
 // Retries a specific unsynced record directly from the My Performance ledger
 // using the exact same submitToGoogleSheets(payload) contract.
-function retryHistoryRecordByLocalId(localId, triggerBtn){
+function retryHistoryRecordByLocalId(localId, triggerBtn, skipRerender){
   const record = getSubmissionHistory().find(r => r.localId === localId && !r.synced);
-  if(!record) return Promise.resolve();
+  if(!record) return Promise.resolve(true);
 
   if(triggerBtn){
     triggerBtn.disabled = true;
@@ -2701,14 +2712,22 @@ function retryHistoryRecordByLocalId(localId, triggerBtn){
   return submitToGoogleSheets(payload)
     .then(() => {
       updateHistoryRecordByLocalId(localId, { status: "Submitted", synced: true });
+      if(lastFailedLocalId === localId){
+        lastFailedPayload = null;
+        lastFailedLocalId = null;
+      }
       updateUnsyncedNavBadge();
-      renderPerformanceView();
+      if(!skipRerender){
+        renderPerformanceView();
+      }
+      return true;
     })
     .catch(() => {
       if(triggerBtn){
         triggerBtn.disabled = false;
-        triggerBtn.textContent = "↻ RETRY";
+        triggerBtn.textContent = "FAILED · ↻ RETRY";
       }
+      return false;
     });
 }
 
@@ -2845,8 +2864,8 @@ function renderLedger(history){
   const unsyncedRecords = history.filter(r => !r.synced);
   const bannerHTML = unsyncedRecords.length > 0
     ? '<div class="unsynced-banner">' +
-      '<span><strong>' + unsyncedRecords.length + '</strong> submission' + (unsyncedRecords.length > 1 ? 's' : '') + ' waiting to sync to Google Sheets.</span>' +
-      '<button type="button" id="retryAllUnsyncedBtn">RETRY ALL</button>' +
+      '<span id="unsyncedBannerText"><strong>' + unsyncedRecords.length + '</strong> unsynced submission' + (unsyncedRecords.length > 1 ? 's' : '') + ' saved locally. Tap a row or Retry All when back online.</span>' +
+      '<button type="button" id="retryAllUnsyncedBtn">&#8635; RETRY ALL</button>' +
       '</div>'
     : '';
 
@@ -2872,7 +2891,7 @@ function renderLedger(history){
 
     const statusCell = r.synced
       ? '<span class="status-pill ok">SUBMITTED</span>'
-      : '<button type="button" class="status-pill bad ledger-retry-btn" data-local-id="' + escapeHTML(r.localId || "") + '" title="Tap to retry sending to Google Sheets">&#8635; RETRY</button>';
+      : '<button type="button" class="status-pill bad ledger-retry-btn" data-local-id="' + escapeHTML(r.localId || "") + '" title="Tap to retry sending this order to Google Sheets">NOT SYNCED &middot; &#8635; RETRY</button>';
 
     rowsHTML.push(
       "<tr>" +
@@ -2894,7 +2913,7 @@ function renderLedger(history){
   wrap.querySelectorAll(".ledger-retry-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       const id = btn.dataset.localId;
-      if(id) retryHistoryRecordByLocalId(id, btn);
+      if(id) retryHistoryRecordByLocalId(id, btn, false);
     });
   });
 
@@ -2903,8 +2922,18 @@ function renderLedger(history){
     retryAllBtn.addEventListener("click", () => {
       retryAllBtn.disabled = true;
       retryAllBtn.textContent = "SYNCING…";
-      Promise.all(unsyncedRecords.map(r => retryHistoryRecordByLocalId(r.localId))).finally(() => {
+      Promise.all(unsyncedRecords.map(r => {
+        const rowBtn = wrap.querySelector('.ledger-retry-btn[data-local-id="' + r.localId + '"]');
+        return retryHistoryRecordByLocalId(r.localId, rowBtn, true);
+      })).then(results => {
+        const anyFailed = results.some(ok => !ok);
         renderPerformanceView();
+        if(anyFailed){
+          const bannerText = document.getElementById("unsyncedBannerText");
+          if(bannerText){
+            bannerText.innerHTML = '<strong>Sync failed.</strong> Please check your internet connection and try again.';
+          }
+        }
       });
     });
   }
