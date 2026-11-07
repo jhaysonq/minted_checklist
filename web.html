@@ -601,15 +601,18 @@ main{
 }
 
 /* ============================================================
-   SUBMIT BAR (sticky)
+   SUBMIT BAR (sticky bottom dock with Order Details + Submit)
    ============================================================ */
 .submit-bar{
   position: fixed;
   left:0; right:0; bottom:0;
   background: var(--card);
-  border-top: 1px solid var(--border);
+  border-top: 2px solid var(--border);
+  box-shadow: 0 -4px 16px rgba(34, 34, 31, 0.08);
   padding: 0 16px calc(10px + env(safe-area-inset-bottom, 0px)) 16px;
   z-index: 20;
+  max-height: 55vh;
+  overflow-y: auto;
 }
 .sticky-progress-track{
   height: 4px;
@@ -627,20 +630,37 @@ main{
   background: var(--pass);
 }
 .submit-bar-inner{
-  max-width: 640px;
-  margin:0 auto;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.submit-bar-top{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.submit-bar-title{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+  color: var(--ink-soft);
 }
 .submit-status{
   font-family: var(--font-display);
   font-size: 12px;
   color: var(--ink-soft);
-  text-align:center;
-  margin-bottom: 7px;
+  text-align: center;
   min-height: 20px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  flex-wrap:wrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 5px;
 }
 .submit-status .status-ready{
@@ -665,22 +685,99 @@ main{
   color: var(--accent-ink);
   background: #fff;
 }
+
+/* Compact Order Details dock inside #submitBar */
+.submit-dock-grid{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.submit-dock-grid .field{
+  margin-bottom: 0;
+  flex: 1 1 150px;
+  min-width: 140px;
+}
+.submit-dock-grid #orderNumberField{
+  flex: 0.9 1 130px;
+}
+.submit-dock-grid #productTypeField{
+  flex: 1.2 1 170px;
+}
+.submit-dock-grid #assignedDAField{
+  flex: 1.4 1 200px;
+}
+.submit-dock-grid #daStageAnchor{
+  display: contents;
+}
+.submit-dock-grid #stageReasonGroup{
+  display: contents;
+}
+.submit-dock-grid #orderStageField{
+  flex: 1.5 1 230px;
+}
+.submit-dock-grid #reasonField{
+  flex: 1.5 1 230px;
+}
+.submit-dock-grid .field label{
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+.submit-dock-grid .field input[type="text"],
+.submit-dock-grid .field input[type="search"],
+.submit-dock-grid .field select{
+  padding: 8px 10px;
+  font-size: 14.5px;
+}
+.submit-dock-grid .select-search{
+  padding: 6px 9px !important;
+  font-size: 13px !important;
+  margin-bottom: 4px;
+}
+.submit-dock-grid .quick-chips{
+  margin-bottom: 4px;
+  gap: 4px;
+}
+.submit-dock-grid .quick-chip{
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+.submit-dock-grid .pill-group{
+  gap: 6px;
+}
+.submit-dock-grid .option-pill{
+  min-width: 78px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+.submit-action-col{
+  flex: 0 0 auto;
+  min-width: 140px;
+  display: flex;
+  align-items: flex-end;
+}
 #submitBtn{
-  width:100%;
-  padding: 15px;
-  border:none;
+  width: 100%;
+  padding: 10px 20px;
+  min-height: 38px;
+  border: none;
   border-radius: var(--radius);
   background: var(--accent);
-  color:#fff;
+  color: #fff;
   font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: 0.06em;
-  font-size: 16px;
+  font-size: 15px;
 }
 #submitBtn:disabled{
   background: #C7C4BC;
   color: #8B8A85;
   cursor: not-allowed;
+}
+@media (max-width: 680px){
+  .submit-action-col{
+    flex: 1 1 100%;
+  }
 }
 
 /* ============================================================
@@ -1049,68 +1146,6 @@ button.status-pill.bad:hover{
 
     <div id="configWarning" class="config-warning" style="display:none;" role="alert"></div>
 
-    <!-- Order information -->
-    <div class="ticket" id="orderCard">
-      <h2>
-        <span>ORDER DETAILS</span>
-        <span class="header-right">
-          <span class="date-line" id="todayDate"></span>
-          <button type="button" class="clear-form-btn" id="clearFormBtn" title="Clear current draft and checklist">CLEAR</button>
-        </span>
-      </h2>
-
-      <div class="field" id="orderNumberField">
-        <label for="orderNumberInput">Order Number</label>
-        <input type="text" id="orderNumberInput" inputmode="text" autocomplete="off" placeholder="e.g. 123456">
-      </div>
-
-      <div class="field" id="productTypeField">
-        <label for="productTypeSelect">Product Type</label>
-        <select id="productTypeSelect">
-          <option value="" disabled selected>Select product type&hellip;</option>
-          <!-- populated by JS from PRODUCT_TYPES (shared by DA and QC) -->
-        </select>
-      </div>
-
-      <div class="field" id="assignedDAField" style="display:none;">
-        <label for="assignedDASelect">DA Name</label>
-        <div id="recentDAChips" class="quick-chips" aria-label="Recently reviewed DAs"></div>
-        <input type="search" id="assignedDASearch" class="select-search" placeholder="Type to filter DA name&hellip;" autocomplete="off" aria-label="Filter DA name list">
-        <select id="assignedDASelect">
-          <option value="" disabled selected>Select the DA on this order&hellip;</option>
-          <!-- populated by JS from USER_NAMES -- QC role only -->
-        </select>
-      </div>
-
-      <!-- Order Stage + Reason live here for DA. For QC they are
-           relocated (via JS, see placeStageReasonGroup) into
-           #qcStageAnchor below the checklist. -->
-      <div id="daStageAnchor">
-        <div id="stageReasonGroup">
-          <div class="field" id="orderStageField">
-            <label for="orderStageSelect">Order Stage</label>
-            <div id="orderStagePills" class="pill-group" role="group" aria-label="Order Stage"></div>
-            <select id="orderStageSelect" style="display:none;" tabindex="-1" aria-hidden="true">
-              <option value="" disabled selected>Select order stage&hellip;</option>
-              <!-- populated by JS from DA_ORDER_STAGES or QC_ORDER_STAGES depending on role -->
-            </select>
-          </div>
-
-          <div class="field" id="reasonField" style="display:none;">
-            <label for="reasonSelect" id="reasonLabel">Reason</label>
-            <div id="reasonPills" class="pill-group" role="group" aria-label="Reason" style="display:none;"></div>
-            <div id="reasonDropdownWrap">
-              <input type="search" id="reasonSearch" class="select-search" placeholder="Type to filter reasons&hellip;" autocomplete="off" aria-label="Filter reasons">
-              <select id="reasonSelect">
-                <option value="" disabled selected>Select reason&hellip;</option>
-                <!-- populated by JS from REJECTION_REASONS or CUSTOMER_REPROOF_REASONS -->
-              </select>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- Pre-upload / QC checklist -->
     <div class="ticket" id="checklistCard">
       <div class="checklist-header-bar">
@@ -1128,14 +1163,6 @@ button.status-pill.bad:hover{
       <div class="progress-pct" id="progressPct">0%</div>
 
       <div id="checklistContainer"><!-- populated by JS --></div>
-    </div>
-
-    <!-- QC only: Order Stage + Reason, moved below the checklist so
-         the outcome is recorded after the review is done. Hidden and
-         empty (via placeStageReasonGroup) when role = DA. -->
-    <div class="ticket" id="qcReviewCard" style="display:none;">
-      <h2>REVIEW OUTCOME</h2>
-      <div id="qcStageAnchor"></div>
     </div>
   </section>
 
@@ -1178,14 +1205,75 @@ button.status-pill.bad:hover{
 
 </main>
 
-<!-- ================= STICKY SUBMIT BAR (Log Entry only) ================= -->
+<!-- ================= STICKY SUBMIT BAR (Order Details + Submit, Log Entry only) ================= -->
 <div class="submit-bar" id="submitBar">
   <div class="sticky-progress-track" aria-hidden="true">
     <div class="sticky-progress-fill" id="stickyProgressFill"></div>
   </div>
   <div class="submit-bar-inner">
-    <div class="submit-status" id="submitStatus" aria-live="polite"></div>
-    <button type="button" id="submitBtn" disabled>SUBMIT</button>
+    <div class="submit-bar-top">
+      <div class="submit-bar-title">
+        <span>ORDER DETAILS</span>
+        <span aria-hidden="true">&middot;</span>
+        <span class="date-line" id="todayDate"></span>
+      </div>
+      <div class="submit-status" id="submitStatus" aria-live="polite"></div>
+      <button type="button" class="clear-form-btn" id="clearFormBtn" title="Clear current draft and checklist">CLEAR</button>
+    </div>
+
+    <div class="submit-dock-grid" id="orderCard">
+      <div class="field" id="orderNumberField">
+        <label for="orderNumberInput">Order Number</label>
+        <input type="text" id="orderNumberInput" inputmode="text" autocomplete="off" placeholder="e.g. 123456">
+      </div>
+
+      <div class="field" id="productTypeField">
+        <label for="productTypeSelect">Product Type</label>
+        <select id="productTypeSelect">
+          <option value="" disabled selected>Select product type&hellip;</option>
+          <!-- populated by JS from PRODUCT_TYPES (shared by DA and QC) -->
+        </select>
+      </div>
+
+      <div class="field" id="assignedDAField" style="display:none;">
+        <label for="assignedDASelect">DA Name</label>
+        <div id="recentDAChips" class="quick-chips" aria-label="Recently reviewed DAs"></div>
+        <input type="search" id="assignedDASearch" class="select-search" placeholder="Filter DA name&hellip;" autocomplete="off" aria-label="Filter DA name list">
+        <select id="assignedDASelect">
+          <option value="" disabled selected>Select the DA on this order&hellip;</option>
+          <!-- populated by JS from USER_NAMES -- QC role only -->
+        </select>
+      </div>
+
+      <div id="daStageAnchor">
+        <div id="stageReasonGroup">
+          <div class="field" id="orderStageField">
+            <label for="orderStageSelect">Order Stage</label>
+            <div id="orderStagePills" class="pill-group" role="group" aria-label="Order Stage"></div>
+            <select id="orderStageSelect" style="display:none;" tabindex="-1" aria-hidden="true">
+              <option value="" disabled selected>Select order stage&hellip;</option>
+              <!-- populated by JS from DA_ORDER_STAGES or QC_ORDER_STAGES depending on role -->
+            </select>
+          </div>
+
+          <div class="field" id="reasonField" style="display:none;">
+            <label for="reasonSelect" id="reasonLabel">Reason</label>
+            <div id="reasonPills" class="pill-group" role="group" aria-label="Reason" style="display:none;"></div>
+            <div id="reasonDropdownWrap">
+              <input type="search" id="reasonSearch" class="select-search" placeholder="Filter reasons&hellip;" autocomplete="off" aria-label="Filter reasons">
+              <select id="reasonSelect">
+                <option value="" disabled selected>Select reason&hellip;</option>
+                <!-- populated by JS from REJECTION_REASONS or CUSTOMER_REPROOF_REASONS -->
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="submit-action-col">
+        <button type="button" id="submitBtn" disabled>SUBMIT</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -2344,6 +2432,7 @@ function handleChecklistChange(e){
   // Auto-advance: when checking the final item in a category, automatically
   // expand the next incomplete category so the user doesn't have to hunt for it.
   if(cb.checked && catCompletedNow){
+    let advancedToNextCategory = false;
     const currentIdx = activeCategories.findIndex(c => c.id === catId);
     for(let i = 1; i <= activeCategories.length; i++){
       const nextCat = activeCategories[(currentIdx + i) % activeCategories.length];
@@ -2353,8 +2442,14 @@ function handleChecklistChange(e){
       if(nextChecked < getCategoryTotal(nextCat)){
         setCategoryExpanded(nextCat.id, true);
         updateToggleAllButtonLabel();
+        advancedToNextCategory = true;
         break;
       }
+    }
+    // Once the entire checklist reaches 100%, pulse and focus Order Number
+    // inside the sticky bottom bar if it hasn't been filled yet.
+    if(!advancedToNextCategory && !document.getElementById("orderNumberInput").value.trim()){
+      pulseAndFocusElement(document.getElementById("orderNumberField"), document.getElementById("orderNumberInput"));
     }
   }
 
@@ -2436,12 +2531,14 @@ function isFormValid(){
 
 function pulseAndFocusElement(containerEl, focusEl){
   if(!containerEl) return;
-  containerEl.scrollIntoView({ behavior: "smooth", block: "center" });
+  if(!containerEl.closest("#submitBar")){
+    containerEl.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
   containerEl.classList.remove("pulse-highlight");
   void containerEl.offsetWidth; // trigger reflow to restart animation
   containerEl.classList.add("pulse-highlight");
   if(focusEl){
-    setTimeout(() => focusEl.focus({ preventScroll: true }), 220);
+    setTimeout(() => focusEl.focus({ preventScroll: true }), 120);
   }
 }
 
@@ -2501,15 +2598,15 @@ function updateSubmitEnabled(){
   }else{
     const missing = [];
     if(!currentUser || !currentRole) missing.push({ key: "identity", label: "User & Role" });
+    const checked = getCheckedCount();
+    if(!TEST_MODE_SKIP_CHECKLIST && (activeTotalItems === 0 || checked < activeTotalItems)){
+      missing.push({ key: "checklist", label: "Checklist (" + checked + "/" + activeTotalItems + ")" });
+    }
     if(!document.getElementById("orderNumberInput").value.trim()) missing.push({ key: "orderNumber", label: "Order #" });
     if(!document.getElementById("productTypeSelect").value) missing.push({ key: "productType", label: "Product Type" });
     if(isAssignedDARequired() && !document.getElementById("assignedDASelect").value) missing.push({ key: "assignedDA", label: "DA Name" });
     if(!document.getElementById("orderStageSelect").value) missing.push({ key: "orderStage", label: "Order Stage" });
     if(isReasonRequired() && !document.getElementById("reasonSelect").value) missing.push({ key: "reason", label: "Reason" });
-    const checked = getCheckedCount();
-    if(!TEST_MODE_SKIP_CHECKLIST && (activeTotalItems === 0 || checked < activeTotalItems)){
-      missing.push({ key: "checklist", label: "Checklist (" + checked + "/" + activeTotalItems + ")" });
-    }
 
     status.innerHTML = "";
     if(missing.length){
@@ -2957,6 +3054,7 @@ function switchView(viewName){
   document.querySelector('.seg-btn[data-view="' + viewName + '"]').classList.add("active");
 
   document.getElementById("submitBar").style.display = (viewName === "log") ? "block" : "none";
+  syncSubmitBarPadding();
 
   if(viewName === "performance"){
     renderPerformanceView();
@@ -3008,7 +3106,7 @@ function showResultOverlay(success, payload, err){
     document.getElementById("resultOverlay").classList.remove("hidden");
     document.getElementById("resultCloseBtn").addEventListener("click", () => {
       document.getElementById("resultOverlay").classList.add("hidden");
-      document.getElementById("orderNumberInput").focus();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     });
   }else{
     const reasonMsg = (!GOOGLE_APPS_SCRIPT_URL)
@@ -3032,6 +3130,7 @@ function showResultOverlay(success, payload, err){
       // Reset the form since this order is already saved locally as Not Synced,
       // preventing an accidental duplicate record if Submit were clicked again.
       resetLogEntryForm();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     });
   }
 }
@@ -3049,19 +3148,24 @@ function checkConfigWarning(){
   }
 }
 
-// Moves the shared Order Stage + Reason field group to the correct
-// spot in the DOM for the current role: inline in Order Details for
-// DA, or into the "Review Outcome" card below the checklist for QC.
-// appendChild() relocates the existing node (listeners intact) rather
-// than cloning it, so there is only ever one set of these fields.
+// Keeps Order Stage + Reason inside #daStageAnchor in the sticky bottom
+// submit dock for both DA and QC roles.
 function placeStageReasonGroup(){
   const group = document.getElementById("stageReasonGroup");
-  const target = currentRole === ROLE_QC
-    ? document.getElementById("qcStageAnchor")
-    : document.getElementById("daStageAnchor");
-  target.appendChild(group);
+  const target = document.getElementById("daStageAnchor");
+  if(group && target && group.parentElement !== target){
+    target.appendChild(group);
+  }
+  syncSubmitBarPadding();
+}
 
-  document.getElementById("qcReviewCard").style.display = currentRole === ROLE_QC ? "block" : "none";
+function syncSubmitBarPadding(){
+  const bar = document.getElementById("submitBar");
+  if(!bar || bar.style.display === "none"){
+    document.body.style.paddingBottom = "24px";
+    return;
+  }
+  document.body.style.paddingBottom = (bar.offsetHeight + 24) + "px";
 }
 
 // Restores in-progress form fields and checklist state from localStorage
@@ -3249,8 +3353,6 @@ function initEventListeners(){
       renderRecentDAChips();
       updateSubmitEnabled();
     }
-
-    document.getElementById("orderNumberInput").focus();
   });
 
   document.getElementById("identityCancelBtn").addEventListener("click", closeIdentityOverlay);
@@ -3333,6 +3435,11 @@ function init(){
     updateClearButtonState();
     openIdentityOverlay(false);
   }
+  const submitBarEl = document.getElementById("submitBar");
+  if(submitBarEl && typeof ResizeObserver !== "undefined"){
+    new ResizeObserver(() => syncSubmitBarPadding()).observe(submitBarEl);
+  }
+  syncSubmitBarPadding();
 }
 
 document.addEventListener("DOMContentLoaded", init);
