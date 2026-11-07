@@ -144,6 +144,81 @@ button{ cursor:pointer; }
 }
 .change-btn:hover{ border-color:#a9a69e; }
 
+/* Inline 1-tap role switcher (used in both topbar and sticky bottom dock) */
+.quick-role-switch{
+  display: inline-flex;
+  border: 1px solid #6C6A63;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: rgba(255,255,255,0.06);
+}
+.quick-role-btn{
+  border: none;
+  background: transparent;
+  color: #B9B6AE;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 3px 10px;
+  transition: all 0.12s ease;
+}
+.quick-role-btn + .quick-role-btn{
+  border-left: 1px solid #6C6A63;
+}
+.quick-role-btn:hover{
+  color: #fff;
+}
+.quick-role-btn[aria-pressed="true"][data-quick-role="DA"]{
+  background: #486A82;
+  color: #fff;
+}
+.quick-role-btn[aria-pressed="true"][data-quick-role="QC"]{
+  background: #8A5A3B;
+  color: #fff;
+}
+
+/* Light-surface variant inside sticky bottom dock */
+.submit-bar-top .quick-role-switch{
+  border-color: var(--border);
+  background: #F1F0EC;
+}
+.submit-bar-top .quick-role-btn{
+  color: var(--ink-soft);
+  padding: 3px 11px;
+}
+.submit-bar-top .quick-role-btn + .quick-role-btn{
+  border-left-color: var(--border);
+}
+.submit-bar-top .quick-role-btn:hover{
+  color: var(--ink);
+}
+.submit-bar-top .quick-role-btn[aria-pressed="true"][data-quick-role="DA"]{
+  background: #486A82;
+  color: #fff;
+}
+.submit-bar-top .quick-role-btn[aria-pressed="true"][data-quick-role="QC"]{
+  background: #8A5A3B;
+  color: #fff;
+}
+
+.dock-user-btn{
+  background: #F1F0EC;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 3px 9px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  transition: all 0.12s ease;
+}
+.dock-user-btn:hover{
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: #fff;
+}
+
 /* ============================================================
    SEGMENTED NAV
    ============================================================ */
@@ -1216,6 +1291,12 @@ button.status-pill.bad:hover{
         <span>ORDER DETAILS</span>
         <span aria-hidden="true">&middot;</span>
         <span class="date-line" id="todayDate"></span>
+        <span aria-hidden="true">&middot;</span>
+        <div class="quick-role-switch" role="group" aria-label="Switch Role">
+          <button type="button" class="quick-role-btn" data-quick-role="DA" aria-pressed="false" title="Switch to DA role">DA</button>
+          <button type="button" class="quick-role-btn" data-quick-role="QC" aria-pressed="false" title="Switch to QC role">QC</button>
+        </div>
+        <button type="button" class="dock-user-btn" id="dockChangeUserBtn" title="Change active user">Select User</button>
       </div>
       <div class="submit-status" id="submitStatus" aria-live="polite"></div>
       <button type="button" class="clear-form-btn" id="clearFormBtn" title="Clear current draft and checklist">CLEAR</button>
@@ -2020,19 +2101,73 @@ function populateFilterableSelect(selectEl, placeholderText, items, filterText, 
 function renderIdentityBar(){
   const bar = document.getElementById("identityBar");
   if(currentUser && currentRole){
-    const roleClass = currentRole === ROLE_QC ? "role-qc" : "role-da";
     bar.innerHTML =
       '<span class="da-label">User:</span> ' +
       '<span class="da-name">' + escapeHTML(currentUser) + '</span> ' +
-      '<span class="role-pill ' + roleClass + '">' + escapeHTML(currentRole) + '</span> ' +
-      '<button type="button" class="change-btn" id="changeIdentityBtn">Change</button>';
+      '<button type="button" class="change-btn" id="changeIdentityBtn" title="Change user or role">Change User</button> ' +
+      '<span class="da-label" style="margin-left:4px;">Role:</span> ' +
+      '<div class="quick-role-switch" role="group" aria-label="Switch Role">' +
+        '<button type="button" class="quick-role-btn" data-quick-role="DA" aria-pressed="' + (currentRole === ROLE_DA ? 'true' : 'false') + '">DA</button>' +
+        '<button type="button" class="quick-role-btn" data-quick-role="QC" aria-pressed="' + (currentRole === ROLE_QC ? 'true' : 'false') + '">QC</button>' +
+      '</div>';
     document.getElementById("changeIdentityBtn").addEventListener("click", () => openIdentityOverlay(true));
+    bar.querySelectorAll(".quick-role-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchRoleQuickly(btn.dataset.quickRole));
+    });
   }else{
-    bar.innerHTML = '<span class="da-label">No user selected</span>';
+    bar.innerHTML =
+      '<span class="da-label">No user selected</span> ' +
+      '<button type="button" class="change-btn" id="changeIdentityBtn">Select User &amp; Role</button>';
+    document.getElementById("changeIdentityBtn").addEventListener("click", () => openIdentityOverlay(false));
+  }
+
+  // Sync the quick role buttons and user button inside the sticky bottom bar
+  document.querySelectorAll("#submitBar .quick-role-btn").forEach(btn => {
+    btn.setAttribute("aria-pressed", btn.dataset.quickRole === currentRole ? "true" : "false");
+  });
+  const dockUserBtn = document.getElementById("dockChangeUserBtn");
+  if(dockUserBtn){
+    dockUserBtn.textContent = currentUser ? (currentUser + " ✎") : "Select User";
   }
 
   document.body.classList.toggle("role-qc", currentRole === ROLE_QC);
   updateUnsyncedNavBadge();
+}
+
+function switchRoleQuickly(newRole){
+  if(!newRole || newRole === currentRole) return;
+  if(!currentUser){
+    pendingRole = newRole;
+    openIdentityOverlay(false);
+    return;
+  }
+
+  const savedOrderNum = document.getElementById("orderNumberInput").value;
+  const savedProductType = document.getElementById("productTypeSelect").value;
+
+  currentRole = newRole;
+  setStoredRole(currentRole);
+  renderIdentityBar();
+
+  clearActiveDraft();
+  applyRoleToForm(false);
+
+  // Preserve shared Order Number and Product Type when toggling between DA and QC
+  document.getElementById("orderNumberInput").value = savedOrderNum;
+  if(savedProductType){
+    document.getElementById("productTypeSelect").value = savedProductType;
+    if(currentRole === ROLE_QC){
+      reloadChecklist(true);
+    }
+  }
+
+  saveActiveDraft();
+  updateSubmitEnabled();
+  syncSubmitBarPadding();
+
+  if(document.getElementById("view-performance").classList.contains("active")){
+    renderPerformanceView();
+  }
 }
 
 function getOrderStagesForRole(role){
@@ -3226,6 +3361,15 @@ function initEventListeners(){
       resetLogEntryForm();
       document.getElementById("orderNumberInput").focus();
     });
+  }
+
+  // Quick 1-tap role switchers & user button in the sticky bottom bar
+  document.querySelectorAll("#submitBar .quick-role-btn").forEach(btn => {
+    btn.addEventListener("click", () => switchRoleQuickly(btn.dataset.quickRole));
+  });
+  const dockUserBtn = document.getElementById("dockChangeUserBtn");
+  if(dockUserBtn){
+    dockUserBtn.addEventListener("click", () => openIdentityOverlay(Boolean(currentUser && currentRole)));
   }
 
   // Search filter inputs for long dropdowns
