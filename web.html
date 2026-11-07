@@ -1,0 +1,3312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Productivity Tracker</title>
+
+<!-- Google Fonts (Oswald for headings/numbers/stamps, Inter for body/forms).
+     If offline, the font-family fallback stacks below keep the app fully usable. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+/* ============================================================
+   DESIGN TOKENS
+   ============================================================ */
+:root{
+  --bg:            #E7E5E0; /* concrete grey */
+  --card:          #FFFFFF; /* ticket white */
+  --border:        #D6D3CC; /* hairline */
+  --ink:           #22221F; /* ink */
+  --ink-soft:      #5C5A54; /* secondary ink */
+  --accent:        #486A82; /* steel blue - DA work */
+  --accent-ink:    #29414F; /* darker steel blue for text on light */
+  --qc-accent:     #8A5A3B; /* warm rust - QC work, distinct from DA steel-blue */
+  --pass:          #4F7A5B; /* muted green - complete/pass */
+  --pass-bg:       #E4EEE6;
+  --fail:          #A5453B; /* muted red - error/reject */
+  --fail-bg:       #F3E3E0;
+  --radius:        3px;
+
+  --font-display: 'Oswald', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
+  --font-body:    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+*{ box-sizing: border-box; }
+
+html,body{
+  margin:0; padding:0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+body{
+  min-height:100vh;
+  padding-bottom: 96px; /* room for sticky submit bar */
+}
+
+body.role-qc{ --accent: var(--qc-accent); --accent-ink: #5E3D28; }
+
+button, input, select{
+  font-family: inherit;
+  font-size: 16px; /* prevents iOS zoom-on-focus */
+  max-width: 100%;
+}
+
+button{ cursor:pointer; }
+
+:focus-visible{
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.visually-hidden{
+  position:absolute !important;
+  left:0 !important;
+  top:0 !important;
+  width:1px !important;
+  height:1px !important;
+  padding:0 !important;
+  margin:-1px !important;
+  overflow:hidden !important;
+  clip:rect(0,0,0,0) !important;
+  white-space:nowrap !important;
+  border:0 !important;
+}
+
+/* ============================================================
+   TOP BAR + IDENTIFICATION (Name + Role)
+   ============================================================ */
+.topbar{
+  background: var(--ink);
+  color: #fff;
+  padding: 14px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+
+.brand{
+  font-family: var(--font-display);
+  font-weight:600;
+  letter-spacing: 0.04em;
+  font-size: 15px;
+  color: #EDEBE6;
+}
+
+.da-bar{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap: wrap;
+  font-family: var(--font-display);
+  font-size: 15px;
+}
+
+.da-bar .da-name{
+  color: #fff;
+  font-weight:600;
+}
+.da-bar .da-label{
+  color:#B9B6AE;
+  font-weight:400;
+}
+
+.role-pill{
+  display:inline-block;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight:700;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 3px;
+  border: 1px solid #6C6A63;
+  color:#EDEBE6;
+}
+.role-pill.role-da{ border-color: var(--accent); color:#9FC1D6; }
+.role-pill.role-qc{ border-color: var(--qc-accent); color:#E3B896; }
+
+.change-btn{
+  background:none;
+  border:1px solid #6C6A63;
+  color:#EDEBE6;
+  border-radius: var(--radius);
+  padding: 4px 10px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight:600;
+}
+.change-btn:hover{ border-color:#a9a69e; }
+
+/* ============================================================
+   SEGMENTED NAV
+   ============================================================ */
+.segmented{
+  display:flex;
+  margin: 14px 16px 0 16px;
+  background: var(--card);
+  border:1px solid var(--border);
+  border-radius: var(--radius);
+  overflow:hidden;
+}
+.seg-btn{
+  flex:1;
+  border:none;
+  background: transparent;
+  padding: 12px 8px;
+  font-family: var(--font-display);
+  font-weight:600;
+  letter-spacing:0.03em;
+  font-size: 14px;
+  color: var(--ink-soft);
+  border-bottom: 3px solid transparent;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap: 6px;
+}
+.seg-btn.active{
+  color: var(--accent-ink);
+  background: #F1F0EC;
+  border-bottom-color: var(--accent);
+}
+.nav-badge{
+  display:inline-block;
+  background: var(--fail);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 10px;
+  letter-spacing: 0.03em;
+}
+.nav-badge.hidden{ display:none; }
+
+/* ============================================================
+   MAIN / VIEWS
+   ============================================================ */
+main{
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 14px 16px 12px 16px;
+}
+
+.view{ display:none; }
+.view.active{ display:block; }
+
+.ticket{
+  background: var(--card);
+  border:1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.ticket h2{
+  font-family: var(--font-display);
+  font-size: 14px;
+  letter-spacing: 0.05em;
+  font-weight:600;
+  color: var(--ink-soft);
+  margin: 0 0 14px 0;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap: 8px;
+}
+
+.header-right{
+  display:flex;
+  align-items:center;
+  gap: 8px;
+}
+
+.date-line{
+  font-family: var(--font-display);
+  font-size: 13px;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.clear-form-btn{
+  background: #F1F0EC;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px 9px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+.clear-form-btn:hover:not(:disabled){
+  border-color: var(--fail);
+  color: var(--fail);
+  background: var(--fail-bg);
+}
+.clear-form-btn:disabled{
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- form fields ---- */
+.field{
+  margin-bottom: 16px;
+  transition: background-color 0.3s ease;
+}
+.field:last-child{ margin-bottom:0; }
+
+.field label{
+  display:block;
+  font-size: 13px;
+  font-weight:600;
+  color: var(--ink-soft);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.field input[type="text"],
+.field input[type="search"],
+.field select{
+  width:100%;
+  padding: 13px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--ink);
+  font-size: 17px;
+}
+
+.field input[type="text"]:focus,
+.field input[type="search"]:focus,
+.field select:focus{
+  border-color: var(--accent);
+}
+
+/* ---- searchable select filter & quick-pick chips ---- */
+.select-search{
+  width:100%;
+  padding: 9px 11px !important;
+  font-size: 14.5px !important;
+  margin-bottom: 6px;
+  background: #F9F8F6 !important;
+  border: 1px dashed var(--border) !important;
+}
+.select-search:focus{
+  border-style: solid !important;
+  border-color: var(--accent) !important;
+  background: #fff !important;
+}
+
+.quick-chips{
+  display:flex;
+  flex-wrap:wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.quick-chips:empty{ display:none; }
+.quick-chips-label{
+  font-size: 11px;
+  font-family: var(--font-display);
+  color: var(--ink-soft);
+  letter-spacing: 0.04em;
+  align-self: center;
+  margin-right: 2px;
+}
+.quick-chip{
+  background: #F1F0EC;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink);
+  transition: all 0.12s ease;
+}
+.quick-chip:hover{
+  border-color: var(--accent);
+}
+.quick-chip.active{
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* ---- single-tap pill groups (Order Stage & Customer Reproof Reason) ---- */
+.pill-group{
+  display:flex;
+  flex-wrap:wrap;
+  gap: 8px;
+}
+.option-pill{
+  flex: 1 1 auto;
+  min-width: 110px;
+  padding: 11px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  background: #F9F8F6;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  font-size: 13.5px;
+  text-align: center;
+  transition: all 0.12s ease;
+}
+.option-pill:hover{
+  border-color: var(--accent);
+  background: #fff;
+}
+.option-pill[aria-pressed="true"]{
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+@keyframes pulseHighlight {
+  0%   { background-color: rgba(72, 106, 130, 0.24); }
+  100% { background-color: transparent; }
+}
+.pulse-highlight{
+  animation: pulseHighlight 1.4s ease-out;
+  border-radius: var(--radius);
+}
+
+/* ============================================================
+   CHECKLIST
+   ============================================================ */
+.checklist-header-bar{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom: 12px;
+}
+.checklist-header-bar h2{
+  margin: 0;
+}
+.cat-action-btn{
+  background: #F1F0EC;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 5px 10px;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+.cat-action-btn:hover{
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.progress-summary{
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  margin-bottom:8px;
+}
+.progress-summary .label{
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight:600;
+  color: var(--ink);
+}
+.progress-summary .count{
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight:600;
+  color: var(--accent-ink);
+}
+
+.progress-track{
+  height: 8px;
+  background: var(--bg);
+  border-radius: 4px;
+  overflow:hidden;
+  border: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+.progress-fill{
+  height:100%;
+  background: var(--accent);
+  width:0%;
+  transition: width 0.2s ease;
+}
+.progress-fill.complete{
+  background: var(--pass);
+}
+.progress-pct{
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-bottom: 16px;
+}
+
+.checklist-category{
+  border-top: 1px solid var(--border);
+}
+.checklist-category:first-of-type{
+  border-top: none;
+}
+
+.cat-header{
+  width:100%;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  background:none;
+  border:none;
+  padding: 13px 4px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  text-align:left;
+  border-radius: var(--radius);
+}
+.cat-header:hover{
+  background: #F7F6F3;
+}
+.cat-header .caret{
+  display:inline-block;
+  width: 14px;
+  margin-right:8px;
+  color: var(--ink-soft);
+}
+.cat-header .cat-title{
+  display:flex;
+  align-items:center;
+  flex:1;
+  min-width:0;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  padding-right: 8px;
+}
+.cat-header .cat-count{
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: #F1F0EC;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.cat-header .cat-count.complete{
+  color: var(--pass);
+  background: var(--pass-bg);
+}
+
+.cat-items{
+  padding: 0 2px 12px 12px;
+}
+.cat-items.collapsed{
+  display:none;
+}
+
+.checklist-group-title{
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight:700;
+  letter-spacing: 0.05em;
+  color: var(--accent-ink);
+  text-transform: uppercase;
+  padding: 12px 0 4px 6px;
+}
+.checklist-group-title:first-child{
+  padding-top: 4px;
+}
+
+.check-item{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  padding: 10px 8px;
+  border-bottom: 1px solid #EFEEEA;
+  border-radius: var(--radius);
+  cursor:pointer;
+  transition: background-color 0.12s ease;
+}
+.check-item:hover{
+  background: #F7F6F3;
+}
+.check-item:last-child{ border-bottom:none; }
+
+.check-item input[type="checkbox"]{
+  -webkit-appearance:none;
+  appearance:none;
+  width: 22px;
+  height: 22px;
+  flex-shrink:0;
+  margin-top:1px;
+  border: 2px solid #A9A69E;
+  border-radius: 4px;
+  background:#fff;
+  position:relative;
+  cursor:pointer;
+}
+.check-item input[type="checkbox"]:checked{
+  background: var(--pass);
+  border-color: var(--pass);
+}
+.check-item input[type="checkbox"]:checked::after{
+  content:"";
+  position:absolute;
+  left:6px; top:2px;
+  width:6px; height:11px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(40deg);
+}
+.check-item label{
+  font-size: 14.5px;
+  line-height:1.4;
+  color: var(--ink);
+  cursor:pointer;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  user-select: none;
+}
+.check-item.is-checked{
+  background: #FAFBF9;
+}
+.check-item.is-checked label{
+  color: var(--ink-soft);
+  text-decoration: line-through;
+  text-decoration-color: #B9B6AE;
+}
+
+.checklist-note{
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-top: 4px;
+}
+
+/* ============================================================
+   SUBMIT BAR (sticky)
+   ============================================================ */
+.submit-bar{
+  position: fixed;
+  left:0; right:0; bottom:0;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  padding: 0 16px calc(10px + env(safe-area-inset-bottom, 0px)) 16px;
+  z-index: 20;
+}
+.sticky-progress-track{
+  height: 4px;
+  margin: 0 -16px 8px -16px;
+  background: #E7E5E0;
+  overflow: hidden;
+}
+.sticky-progress-fill{
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+.sticky-progress-fill.complete{
+  background: var(--pass);
+}
+.submit-bar-inner{
+  max-width: 640px;
+  margin:0 auto;
+}
+.submit-status{
+  font-family: var(--font-display);
+  font-size: 12px;
+  color: var(--ink-soft);
+  text-align:center;
+  margin-bottom: 7px;
+  min-height: 20px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap: 5px;
+}
+.submit-status .status-ready{
+  color: var(--pass);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.missing-chip{
+  background: #F1F0EC;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+  transition: all 0.12s ease;
+}
+.missing-chip:hover{
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: #fff;
+}
+#submitBtn{
+  width:100%;
+  padding: 15px;
+  border:none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color:#fff;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-size: 16px;
+}
+#submitBtn:disabled{
+  background: #C7C4BC;
+  color: #8B8A85;
+  cursor: not-allowed;
+}
+
+/* ============================================================
+   OVERLAYS (identity picker at first launch, submit result)
+   ============================================================ */
+.overlay{
+  position: fixed;
+  inset:0;
+  background: rgba(34,34,31,0.72);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding: 20px;
+  z-index: 50;
+  overflow-y: auto;
+}
+.overlay.hidden{ display:none; }
+
+.overlay-card{
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 26px 22px;
+  max-width: 380px;
+  width:100%;
+  text-align:center;
+  margin: auto;
+}
+.overlay-card h2{
+  font-family: var(--font-display);
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  margin: 0 0 16px 0;
+  color: var(--ink);
+}
+
+.overlay-card .picker-row select{
+  width:100%;
+  padding: 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+  font-size:16px;
+}
+.overlay-card .picker-row .select-search{
+  width:100%;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--border);
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+.overlay-card .picker-row button.primary-btn{
+  width:100%;
+  padding: 13px;
+  border:none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color:#fff;
+  font-family: var(--font-display);
+  font-weight:700;
+  letter-spacing:0.04em;
+}
+.overlay-card .picker-row button.secondary{
+  background:none;
+  border: 1px solid var(--border);
+  color: var(--ink-soft);
+  margin-top:8px;
+  width:100%;
+  padding: 12px;
+  border-radius: var(--radius);
+  font-family: var(--font-display);
+  font-weight:600;
+}
+
+.field-group-label{
+  display:block;
+  text-align:left;
+  font-size: 12px;
+  font-weight:700;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+
+.role-toggle{
+  display:flex;
+  gap:8px;
+  margin-bottom: 16px;
+}
+.role-btn{
+  flex:1;
+  padding: 12px 8px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background:#fff;
+  color: var(--ink-soft);
+  font-family: var(--font-display);
+  font-weight:700;
+  letter-spacing: 0.04em;
+  font-size: 14px;
+}
+.role-btn[aria-pressed="true"][data-role="DA"]{
+  border-color: #486A82;
+  background: #E9F0F4;
+  color: #29414F;
+}
+.role-btn[aria-pressed="true"][data-role="QC"]{
+  border-color: #8A5A3B;
+  background: #F5EBE2;
+  color: #5E3D28;
+}
+
+/* result overlay stamp look */
+.result-stamp{
+  display:inline-block;
+  font-family: var(--font-display);
+  font-weight:700;
+  letter-spacing: 0.06em;
+  font-size: 22px;
+  padding: 8px 16px;
+  border: 3px solid currentColor;
+  border-radius: 4px;
+  transform: rotate(-3deg);
+  margin-bottom: 16px;
+}
+.result-stamp.pass{ color: var(--pass); }
+.result-stamp.fail{ color: var(--fail); }
+
+.result-detail{
+  font-size: 14px;
+  color: var(--ink-soft);
+  margin: 4px 0;
+}
+.result-detail strong{ color: var(--ink); }
+
+.result-note{
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  margin-top: 12px;
+  padding-top:12px;
+  border-top: 1px solid var(--border);
+}
+
+.overlay-card .primary-btn{
+  margin-top: 18px;
+  width:100%;
+  padding: 13px;
+  border:none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color:#fff;
+  font-family: var(--font-display);
+  font-weight:700;
+  letter-spacing:0.03em;
+}
+.overlay-card .retry-btn{
+  margin-top: 10px;
+  width:100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight:600;
+}
+
+/* ============================================================
+   MY PERFORMANCE VIEW
+   ============================================================ */
+.stamp-card{
+  text-align:center;
+  padding: 26px 16px;
+}
+.stamp-frame{
+  display:inline-block;
+  border: 3px solid var(--accent);
+  border-radius: 6px;
+  padding: 14px 30px;
+  transform: rotate(-3deg);
+}
+.stamp-number{
+  font-family: var(--font-display);
+  font-weight:700;
+  font-size: 56px;
+  line-height:1;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+.stamp-unit{
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--ink-soft);
+  margin-top: 4px;
+}
+.stamp-caption{
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 14px;
+}
+
+.metrics-row{
+  display:flex;
+  padding: 14px 6px;
+}
+.metric{
+  flex:1;
+  text-align:center;
+  border-right: 1px solid var(--border);
+}
+.metric:last-child{ border-right:none; }
+.metric .m-label{
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing:0.05em;
+  color: var(--ink-soft);
+  margin-bottom: 6px;
+}
+.metric .m-value{
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight:700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-card h2{ margin-bottom: 10px; }
+
+.unsynced-banner{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap: 10px;
+  background: var(--fail-bg);
+  border: 1px solid var(--fail);
+  border-radius: var(--radius);
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  color: var(--fail);
+}
+.unsynced-banner button{
+  background: var(--fail);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+.unsynced-banner button:disabled{
+  opacity: 0.6;
+}
+
+table.ledger{
+  width:100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+table.ledger th{
+  text-align:left;
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing:0.04em;
+  color: var(--ink-soft);
+  font-weight:600;
+  padding: 6px 6px;
+  border-bottom: 1px solid var(--border);
+}
+table.ledger td{
+  padding: 8px 6px;
+  border-bottom: 1px solid #EFEEEA;
+  color: var(--ink);
+  vertical-align: top;
+}
+table.ledger tr.ledger-date-row td{
+  background: #F5F4F0;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+}
+table.ledger td.num{ font-variant-numeric: tabular-nums; font-weight: 600; }
+.ledger-sub{
+  display:block;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+.status-pill{
+  display:inline-block;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight:700;
+  letter-spacing: 0.04em;
+  padding: 3px 7px;
+  border-radius: 3px;
+  border: none;
+}
+.status-pill.ok{ background: var(--pass-bg); color: var(--pass); }
+.status-pill.bad{ background: var(--fail-bg); color: var(--fail); }
+button.status-pill.bad{
+  border: 1px solid var(--fail);
+  cursor: pointer;
+}
+button.status-pill.bad:hover{
+  background: var(--fail);
+  color: #fff;
+}
+
+.empty-note{
+  font-size: 13.5px;
+  color: var(--ink-soft);
+  text-align:center;
+  padding: 18px 0;
+}
+
+.config-warning{
+  background: var(--fail-bg);
+  color: var(--fail);
+  border: 1px solid var(--fail);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-size: 12.5px;
+  margin-bottom: 14px;
+}
+
+@media (min-width: 700px){
+  .stamp-number{ font-size: 68px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     TOP BAR
+     ============================================================ -->
+<header class="topbar">
+  <div class="brand">PRODUCTIVITY TRACKER</div>
+  <div class="da-bar" id="identityBar"><!-- populated by JS --></div>
+</header>
+
+<!-- ============================================================
+     MAIN NAV (segmented control)
+     ============================================================ -->
+<nav class="segmented" id="mainNav" aria-label="Main navigation">
+  <button type="button" class="seg-btn active" data-view="log">LOG ENTRY</button>
+  <button type="button" class="seg-btn" data-view="performance">
+    MY PERFORMANCE <span id="navUnsyncedBadge" class="nav-badge hidden" title="Unsynced submissions on this device">0</span>
+  </button>
+</nav>
+
+<main id="app">
+
+  <!-- ================= LOG ENTRY VIEW ================= -->
+  <section id="view-log" class="view active" aria-labelledby="logHeading">
+    <h1 id="logHeading" class="visually-hidden">Log a new order</h1>
+
+    <div id="configWarning" class="config-warning" style="display:none;" role="alert"></div>
+
+    <!-- Order information -->
+    <div class="ticket" id="orderCard">
+      <h2>
+        <span>ORDER DETAILS</span>
+        <span class="header-right">
+          <span class="date-line" id="todayDate"></span>
+          <button type="button" class="clear-form-btn" id="clearFormBtn" title="Clear current draft and checklist">CLEAR</button>
+        </span>
+      </h2>
+
+      <div class="field" id="orderNumberField">
+        <label for="orderNumberInput">Order Number</label>
+        <input type="text" id="orderNumberInput" inputmode="text" autocomplete="off" placeholder="e.g. 123456">
+      </div>
+
+      <div class="field" id="productTypeField">
+        <label for="productTypeSelect">Product Type</label>
+        <select id="productTypeSelect">
+          <option value="" disabled selected>Select product type&hellip;</option>
+          <!-- populated by JS from PRODUCT_TYPES (shared by DA and QC) -->
+        </select>
+      </div>
+
+      <div class="field" id="assignedDAField" style="display:none;">
+        <label for="assignedDASelect">DA Name</label>
+        <div id="recentDAChips" class="quick-chips" aria-label="Recently reviewed DAs"></div>
+        <input type="search" id="assignedDASearch" class="select-search" placeholder="Type to filter DA name&hellip;" autocomplete="off" aria-label="Filter DA name list">
+        <select id="assignedDASelect">
+          <option value="" disabled selected>Select the DA on this order&hellip;</option>
+          <!-- populated by JS from USER_NAMES -- QC role only -->
+        </select>
+      </div>
+
+      <!-- Order Stage + Reason live here for DA. For QC they are
+           relocated (via JS, see placeStageReasonGroup) into
+           #qcStageAnchor below the checklist. -->
+      <div id="daStageAnchor">
+        <div id="stageReasonGroup">
+          <div class="field" id="orderStageField">
+            <label for="orderStageSelect">Order Stage</label>
+            <div id="orderStagePills" class="pill-group" role="group" aria-label="Order Stage"></div>
+            <select id="orderStageSelect" style="display:none;" tabindex="-1" aria-hidden="true">
+              <option value="" disabled selected>Select order stage&hellip;</option>
+              <!-- populated by JS from DA_ORDER_STAGES or QC_ORDER_STAGES depending on role -->
+            </select>
+          </div>
+
+          <div class="field" id="reasonField" style="display:none;">
+            <label for="reasonSelect" id="reasonLabel">Reason</label>
+            <div id="reasonPills" class="pill-group" role="group" aria-label="Reason" style="display:none;"></div>
+            <div id="reasonDropdownWrap">
+              <input type="search" id="reasonSearch" class="select-search" placeholder="Type to filter reasons&hellip;" autocomplete="off" aria-label="Filter reasons">
+              <select id="reasonSelect">
+                <option value="" disabled selected>Select reason&hellip;</option>
+                <!-- populated by JS from REJECTION_REASONS or CUSTOMER_REPROOF_REASONS -->
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pre-upload / QC checklist -->
+    <div class="ticket" id="checklistCard">
+      <div class="checklist-header-bar">
+        <h2 id="checklistHeading">CHECKLIST</h2>
+        <button type="button" class="cat-action-btn" id="toggleAllCategoriesBtn">EXPAND ALL</button>
+      </div>
+
+      <div class="progress-summary">
+        <span class="label">Self-review complete</span>
+        <span class="count" id="progressCount">0 / 0</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-pct" id="progressPct">0%</div>
+
+      <div id="checklistContainer"><!-- populated by JS --></div>
+    </div>
+
+    <!-- QC only: Order Stage + Reason, moved below the checklist so
+         the outcome is recorded after the review is done. Hidden and
+         empty (via placeStageReasonGroup) when role = DA. -->
+    <div class="ticket" id="qcReviewCard" style="display:none;">
+      <h2>REVIEW OUTCOME</h2>
+      <div id="qcStageAnchor"></div>
+    </div>
+  </section>
+
+  <!-- ================= MY PERFORMANCE VIEW ================= -->
+  <section id="view-performance" class="view" aria-labelledby="perfHeading">
+    <h1 id="perfHeading" class="visually-hidden">My performance</h1>
+
+    <div class="ticket stamp-card">
+      <div class="stamp-frame">
+        <div class="stamp-number" id="rateStamp">0.0</div>
+        <div class="stamp-unit">ORDERS / HOUR</div>
+      </div>
+      <div class="stamp-caption" id="stampCaption">TODAY&rsquo;S RATE</div>
+    </div>
+
+    <div class="ticket">
+      <div class="metrics-row">
+        <div class="metric">
+          <div class="m-label">TODAY</div>
+          <div class="m-value" id="metricToday">0</div>
+        </div>
+        <div class="metric">
+          <div class="m-label">THIS WEEK</div>
+          <div class="m-value" id="metricWeek">0</div>
+        </div>
+        <div class="metric">
+          <div class="m-label">AVG / DAY</div>
+          <div class="m-value" id="metricAvg">0.0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ticket ledger-card">
+      <h2>RECENT SUBMISSIONS</h2>
+      <div id="ledgerWrap">
+        <!-- populated by JS -->
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ================= STICKY SUBMIT BAR (Log Entry only) ================= -->
+<div class="submit-bar" id="submitBar">
+  <div class="sticky-progress-track" aria-hidden="true">
+    <div class="sticky-progress-fill" id="stickyProgressFill"></div>
+  </div>
+  <div class="submit-bar-inner">
+    <div class="submit-status" id="submitStatus" aria-live="polite"></div>
+    <button type="button" id="submitBtn" disabled>SUBMIT</button>
+  </div>
+</div>
+
+<!-- ================= IDENTITY OVERLAY (first launch / Change) ================= -->
+<div class="overlay hidden" id="identityOverlay">
+  <div class="overlay-card">
+    <h2>WHO&rsquo;S WORKING?</h2>
+    <div class="picker-row">
+      <label for="userSelectDropdown" class="visually-hidden">Your name</label>
+      <input type="search" id="userSelectSearch" class="select-search" placeholder="Search your name&hellip;" autocomplete="off" aria-label="Filter username list">
+      <select id="userSelectDropdown">
+        <option value="" disabled selected>Select username&hellip;</option>
+        <!-- populated by JS from USER_NAMES -->
+      </select>
+
+      <span class="field-group-label">Role</span>
+      <div class="role-toggle" role="group" aria-label="Select role">
+        <button type="button" class="role-btn" data-role="DA" id="roleBtnDA" aria-pressed="false">DA</button>
+        <button type="button" class="role-btn" data-role="QC" id="roleBtnQC" aria-pressed="false">QC</button>
+      </div>
+
+      <button type="button" id="identityConfirmBtn" class="primary-btn">CONFIRM</button>
+      <button type="button" id="identityCancelBtn" class="secondary" style="display:none;">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= SUBMIT RESULT OVERLAY ================= -->
+<div class="overlay hidden" id="resultOverlay">
+  <div class="overlay-card" id="resultOverlayCard">
+    <!-- populated by JS -->
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   SECTION 1: CONFIGURATION
+   Edit this section to change the user list, product types,
+   checklist content, or the Google Apps Script endpoint.
+   ================================================================ */
+
+// ---- EDIT ME: list of users shown in the username dropdown ----
+// Shared by both roles -- whoever is on the tablet picks their own
+// name, then picks whether they are working as DA or QC.
+const USER_NAMES = [
+  "Adam Ron Comia",
+  "Arthur Miranda",
+  "Bernard August Luke Nayat",
+  "Cesar Maverick Peradilla",
+  "Christopher John Albaño",
+  "Emerence Arciaga",
+  "Eunice Dominique Felipe",
+  "Hansel Salvatierra",
+  "Jefferson Dela Cruz",
+  "Jesan Faith Magtabog",
+  "John Kent Abulenci",
+  "Justin Oliver Gagasa",
+  "Lowell Jay Dela Cruz",
+  "Lynelle Vince Panis",
+  "Patricia Nicole Pamplona",
+  "Rain Fleur Tolentino",
+  "Rain Vincent Delos Santos",
+  "Roi Vincent Acebedo",
+  "Ron Maynard Tionquiao",
+  "Ronald Arthur Ojales",
+  "Roselyn Rosales",
+  "Sean Gabriel Gullon",
+  "Vash Anikin Perez",
+  "Aerl Jolemark Gallemit",
+  "Alfredo Espina",
+  "Allexzeus Marvel Padilla",
+  "Angel Lowie Niño",
+  "Angelo William Barcelon",
+  "Angelyn Cardano",
+  "Asha Louise Muzada",
+  "Bethoven Nalo II",
+  "Carl Stephene Padua",
+  "Daniel Adelantar",
+  "Gabrielle Dennise Barboza",
+  "Gelline Gonzales",
+  "Isaac Villaruel",
+  "John Lester Reyes",
+  "John Wyne Romano",
+  "Joseph Mangeron",
+  "Leif Ivan Varon",
+  "Princess Juliet Villano",
+  "Rajah Pastorin",
+  "Ray-An Dela Cruz",
+  "Renee Faye Eugenio",
+  "Reymark Garcia",
+  "Samantha Maxeen Francisco",
+  "Vincemarch Karl Gemcent Dela Cruz",
+  "Aldrin Sermonia",
+  "Boris Matthew Alviar",
+  "Charles Algunas",
+  "Charles Dominic Garcia",
+  "Daryl Gime",
+  "Glenn Norvic Ochoa",
+  "Hessa Orsolino",
+  "Ivan David",
+  "Jezer Gervacio",
+  "Jhayson Quirao",
+  "John Carlo Sibbaluca",
+  "Jonathan Tomas",
+  "Jose Resurreccion",
+  "Keith Facinal",
+  "Kimberly Tigmo",
+  "Lou Brandon Mesina",
+  "Louise Therese Marbella",
+  "Maria Cerino",
+  "Marjurie Bueno",
+  "Mikaella Mendoza",
+  "Rafael Tongol",
+  "Rodelito On",
+  "Roland Beronilla",
+  "Shammain Joy Pascua",
+  "Tristan Jay Paglinawan",
+  "Van Layosa"
+];
+
+const ROLE_DA = "DA";
+const ROLE_QC = "QC";
+
+// ---- EDIT ME: paste your deployed Google Apps Script Web App URL here ----
+// Example: "https://script.google.com/macros/s/AKfycb.../exec"
+const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwbEtLfYSz8Pid1Fz5QtyIxkwFqFaARE-j6a_W0q5Zgv-xbtArQuWQdd1Yl-U2aB_n9FQ/exec";
+
+// ---- TESTING ONLY: set to true to skip the checklist requirement ----
+// While true, Submit only needs the order fields (no checklist ticking),
+// a red "TEST MODE" banner shows, and rows are sent to the sheet with
+// Status = "Test" so they are easy to find and delete later.
+// Set back to false before real use.
+const TEST_MODE_SKIP_CHECKLIST = false;
+
+
+// ---- EDIT ME: shared Product Type list, used by BOTH DA and QC ----
+const PRODUCT_TYPES = [
+  "Sub-Wedding",
+  "Standard",
+  "Low ATV",
+  "Foil Pressed",
+  "Custom Foil Text",
+  "Photo Mount",
+  "Photo Art Prints",
+  "Photo Letterpress",
+  "Standard Vellum",
+  "Standard Letterpress",
+  "Memorial",
+  "Others"
+];
+
+
+/* ----------------------------------------------------------------
+   DA (Design Associate) config -- unchanged workflow
+   ---------------------------------------------------------------- */
+
+// ---- EDIT ME: list of order stages shown when role = DA ----
+const DA_ORDER_STAGES = [
+  "New Order",
+  "Reproof from QC",
+  "Reproof from the customer"
+];
+const DA_STAGE_QC_REPROOF = "Reproof from QC";
+const DA_STAGE_CUSTOMER_REPROOF = "Reproof from the customer";
+
+
+/* ----------------------------------------------------------------
+   QC (Quality Control) config
+   ---------------------------------------------------------------- */
+
+// ---- EDIT ME: list of order stages shown when role = QC ----
+const QC_ORDER_STAGES = [
+  "New Order",
+  "Revision Needed",
+  "Reproof from the customer"
+];
+const QC_STAGE_REVISION = "Revision Needed"; // order sent back to the DA
+const QC_STAGE_CUSTOMER_REPROOF = "Reproof from the customer";
+
+// Product types that trigger an additional, product-specific QC
+// checklist after the General QC checklist. Keys must exactly match
+// entries in PRODUCT_TYPES above.
+const QC_SPECIAL_PRODUCT_TYPES = ["Custom Foil Text", "Standard Letterpress", "Photo Mount"];
+
+
+/* ----------------------------------------------------------------
+   Shared reason lists (used by both DA and QC where applicable)
+   ---------------------------------------------------------------- */
+
+// ---- EDIT ME: rejection reasons -- shown for DA's "Reproof from QC"
+// stage AND for QC's "Revision Needed" stage ----
+const REJECTION_REASONS = [
+  "Alignment",
+  "Change Color of Text",
+  "Change Photo Placement",
+  "Change Position of Text",
+  "Colorway Incorrect",
+  "Copy Correction",
+  "Cropping Change",
+  "Custom Color Instructions",
+  "Font Change",
+  "Incorrect Casing",
+  "Incorrect File",
+  "Incorrect Layers",
+  "No Changes Needed",
+  "Photo Change",
+  "Photo Missing",
+  "Position of Photo",
+  "Punctuation",
+  "Special Characters",
+  "RAP / RCP",
+  "Add New Photo",
+  "Retouch Request",
+  "Space / Formatting",
+  "Special Instructions Unfulfilled",
+  "Spelling / Grammar",
+  "Stroke on Text",
+  "Add New Text",
+  "Text Size",
+  "Text Size Change",
+  "Trim / Bleed",
+  "Unedited",
+  "Spacing Correction"
+];
+
+// ---- EDIT ME: reasons shown for "Reproof from the customer" (both roles) ----
+const CUSTOMER_REPROOF_REASONS = [
+  "Minted Fault",
+  "No"
+];
+
+
+/* ================================================================
+   SECTION 2: CHECKLIST DATA
+   Two independent checklists:
+   - DA_CHECKLIST_DATA: the existing 4-category, 21-item DA self-review.
+   - QC checklists: a fixed General QC checklist, plus an extra
+     product-specific checklist appended when the QC's chosen Product
+     Type is one of the "special" types above.
+
+   Each category is either:
+     { id, title, items: [ "text", ... ] }                 -- flat
+   or
+     { id, title, groups: [ { label, items:[...] }, ... ] } -- grouped
+   Item counts and progress are derived automatically either way --
+   edit item/group text freely, nothing else needs to change.
+   ================================================================ */
+
+// ---- EDIT ME: DA pre-upload self-review checklist (unchanged) ----
+const DA_CHECKLIST_DATA = [
+  {
+    id: "spelling",
+    title: "SPELLING & GRAMMAR",
+    items: [
+      "Run spell check (Ctrl + I) or paste text into Grammarly",
+      "Show hidden characters (Opt + Ctrl + I) to view extra spaces",
+      "Proofread to catch any grammar errors missed by spell check",
+      "Check formatting: times and locations should be consistent",
+      "Check information: dates and days of the week should match",
+      "Check times are correctly listed as morning or evening",
+      "Confirm names, dates, and times are customized, not stock text"
+    ]
+  },
+  {
+    id: "typography",
+    title: "TYPOGRAPHY & ALIGNMENT",
+    items: [
+      "Casing, tracking, and leading should be consistent for each font",
+      "Alignment should be clean, match the original design, and support informational hierarchy",
+      "Check font size against the Minted Master Font List minimum",
+      "Check prime marks and change them to apostrophes",
+      "Check addresses and add commas if needed",
+      "Add 0.1 stroke on slim fonts when required",
+      "Fix numeral imbalances"
+    ]
+  },
+  {
+    id: "requests",
+    title: "CUSTOMER DESIGN REQUESTS",
+    items: [
+      "All design requests should be included",
+      "All custom colors should be added",
+      "Check order notes to make sure any notes recently left by Customer Support have also been included in the proof"
+    ]
+  },
+  {
+    id: "photos",
+    title: "PHOTOS",
+    items: [
+      "Black-and-white photos should be desaturated",
+      "Check all photographs for out-of-gamut color and add a note when necessary",
+      "All photographs should be linked and uploaded in a single ZIP file with the .AI or .INDD design file",
+      "Embed all patterned designs"
+    ]
+  }
+];
+
+// ---- EDIT ME: General QC checklist -- always applies for role = QC ----
+const QC_GENERAL_CHECKLIST_DATA = [
+  {
+    id: "qc_layout",
+    title: "ORDER DETAILS, LAYOUT & CONSTRUCTION",
+    groups: [
+      {
+        label: "Order Details and Proofing Page",
+        items: [
+          "Check the proof against the customer preview.",
+          "Are all order details reflected in the proof? Be sure to check backers, format, silhouette shapes, printing type (letterpress/foil/digital/photo mount), etc."
+        ]
+      },
+      {
+        label: "Design File",
+        items: [
+          "Confirm that the file has been saved down to CS6.",
+          "As of March 2025, newer save versions of Illustrator files may be able to get around MBO failsafes -- double-check the file is saved down to CS6.",
+          "Do all design files in the order contain the correct color profile?",
+          "Ensure all important elements are 0.225\" or more from the outside edge of the artboard. This includes text, borders, logos, etc."
+        ]
+      },
+      {
+        label: "Layer Setup",
+        items: [
+          "For foil orders, is anything hiding on the foil layer? Did you look at the prepress and preview PDF? Are all text and design elements outside of the foil safety zone?",
+          "Are all design elements present in the preview? (Not accidentally deleted or on a foil or die-cut layer.)",
+          "Confirm there is no foil or die cut on the prepress."
+        ]
+      },
+      {
+        label: "Color",
+        items: [
+          "Is the correct colorway used?",
+          "Are the CMYK values of the colors consistent across the FOC & BOC as well as across multiple items?"
+        ]
+      },
+      {
+        label: "Alignment",
+        items: [
+          "Are elements on the page aligned correctly and consistently?",
+          "If needed, have you used visual alignment? (Sometimes necessary for script fonts.)",
+          "Watch out for customers using the add-element tool in the CU4 to add text, photos, or other elements. Proactively adjust margins, spacing, alignment, and size to be uniform & consistent among groups of added elements."
+        ]
+      },
+      {
+        label: "Requests & Instructions",
+        items: [
+          "Have you reviewed all order notes? Does anything in the order notes need to be applied to the current proofing round, or addressed in your QC note?",
+          "Have all customer design requests been fulfilled?",
+          "Have all customer annotations been fulfilled?",
+          "Have you reviewed previous proofing rounds? Was anything missed or overlooked that should be applied to the current round?"
+        ]
+      },
+      {
+        label: "Logo",
+        items: [
+          "Is there a logo, and is it the right type of logo for the product?",
+          "Does the logo credit the correct community artist?",
+          "Has the DA made any alterations to the logo that are not approved? If so, please reject."
+        ]
+      }
+    ]
+  },
+  {
+    id: "qc_text",
+    title: "TEXT",
+    groups: [
+      {
+        label: "Key Details",
+        items: [
+          "Do all dates match the days of the week?",
+          "Is important information present, such as the time, date and year? (Some events, like birthdays, don't always have a year -- but weddings and birth announcements always should.)",
+          "Do the zip codes and telephone numbers have enough digits?",
+          "If there is a website, visit the URL to make sure it works. Is a password needed, and if so, has it been provided? Pay attention to case sensitivity."
+        ]
+      },
+      {
+        label: "Legibility Factors",
+        items: [
+          "Will the text be legible when printed?",
+          "Text color & legibility: pay close attention to knockout (white text) and low-contrast color combinations. Did the DA make any adjustments as necessary?",
+          "Is all text set in the minimum point size or larger? Remember CFT text must be at least one point larger than the minimum.",
+          "Do all fonts have the required strokes? Some thinner, smaller, or lighter text might need a thicker stroke than the minimum."
+        ]
+      },
+      {
+        label: "Consistency",
+        items: [
+          "Is text casing consistent throughout the suite?",
+          "Are abbreviations consistent across all items in the order? For example \"Rd.\" vs \"Road\".",
+          "Is the spelling of the names consistent throughout the order?",
+          "If you took any design liberties with the text (casing, tracking, punctuation), is it consistent across the suite?"
+        ]
+      },
+      {
+        label: "Fonts",
+        items: [
+          "Is all script tracking and kerning set to 0?",
+          "Are the customer's font choices honored as much as possible (keeping limitations in mind)?"
+        ]
+      },
+      {
+        label: "Error-Free: Spelling, Grammar, and Beyond",
+        items: [
+          "Check spelling and grammar. Use a spellcheck tool, but keep in mind it won't catch all errors -- proofreading as a second step is always necessary.",
+          "Check punctuation. Is it correct and consistent? Is any punctuation missing?",
+          "Check spaces. Are there any missing spaces or double spaces?"
+        ]
+      },
+      {
+        label: "Copy",
+        items: [
+          "Ensure all customer-entered text is present.",
+          "Does all of the text read properly?",
+          "Is proper etiquette used?",
+          "Do the line breaks make sense? Are any words broken up by line breaks?"
+        ]
+      }
+    ]
+  },
+  {
+    id: "qc_photos",
+    title: "PHOTOS",
+    items: [
+      "Ensure there are no missing photos or stock photos used in the design.",
+      "Do all photos look like they will print well? Are any photos too dark?",
+      "Are there any quality or resolution concerns? If a photo is below 240ppi, we need to let the customer know.",
+      "Ensure all text is legible on top of photos.",
+      "Are all black and white photos totally desaturated?",
+      "For any full-bleed photos, make sure people and important elements are within the safety guide. Make sure the photos extend fully to the end of the artboard (you may have to turn off the visibility of any die-cut shapes to check this).",
+      "Be sure to communicate any photo concerns to the customer."
+    ]
+  }
+];
+
+// ---- EDIT ME: product-specific QC checklists, appended after the
+// General QC checklist based on the selected Product Type. Keys must
+// exactly match entries in QC_SPECIAL_PRODUCT_TYPES above. ----
+const QC_PRODUCT_CHECKLISTS = {
+  "Custom Foil Text": {
+    id: "cft",
+    title: "CFT QC CHECKLIST (CUSTOM FOIL TEXT)",
+    groups: [
+      {
+        label: "Download & Check the Required Files",
+        items: [
+          "Download and check the prepress PDF -- this should look the same as a regular foil card. Foil elements should NOT appear in the prepress PDF.",
+          "Download and open the custom_die_prepress PDF in Adobe Acrobat (not your browser) and use Tools > Print Production > Output Preview to confirm the DA used only the foil spot swatch (FOIL) on the foil-pressed elements.",
+          "Open the design file and release the foil opacity mask to confirm all foil-pressed elements use only the Foil Swatch -- check with both the Recolor Artwork Tool and the Color Panel."
+        ]
+      },
+      {
+        label: "Foil Layer & Text",
+        items: [
+          "The visibility of all foil elements should be turned on.",
+          "The foil layer must be labeled id:foil_artwork.",
+          "There can be no other elements besides those meant to be foil-pressed in the foil layer and group.",
+          "Font sizes should be increased to at least 1 point above the Minted Comprehensive Font List minimum (serif, sans-serif, and script fonts) to print clearly and prevent foil bleed."
+        ]
+      },
+      {
+        label: "Checking the Foil Die within the Opacity Mask",
+        items: [
+          "Release the opacity mask and use Group > Recolor Artwork tool -- only the Foil Spot swatch should be present.",
+          "For script fonts, check the Stroke Panel to ensure stroke corners are rounded.",
+          "There can be no other elements besides those meant to be foil-pressed inside the opacity mask.",
+          "Text should be live, not outlined."
+        ]
+      },
+      {
+        label: "Checking the Non-Foil Elements",
+        items: [
+          "Make sure the Foil Spot swatch is not used for any non-foil-pressed elements."
+        ]
+      },
+      {
+        label: "Last Steps",
+        items: [
+          "Leave the foil note template and any other important information in your note to the customer."
+        ]
+      }
+    ]
+  },
+  "Standard Letterpress": {
+    id: "letterpress",
+    title: "LETTERPRESS QC CHECKLIST",
+    groups: [
+      {
+        label: "MBO",
+        items: [
+          "Compare the customer preview to the WTP, making sure the DA used the correct number of colors and the correct color(s)."
+        ]
+      },
+      {
+        label: "Prepress PDF",
+        items: [
+          "Download and open the prepress PDF in Adobe Acrobat and use Tools > Print Production > Output Preview to view the color separations.",
+          "With the CMYK process plates turned off, you should see a black image of the letterpress elements -- reject the proof if you see CMYK ink used, since this means the color swatches are applied incorrectly.",
+          "For multi-color letterpress items, uncheck Spot Plates, then manually toggle each letterpress color on one at a time -- each should appear black when viewed individually."
+        ]
+      },
+      {
+        label: "Design File -- Layers",
+        items: [
+          "Any extra layers must be deleted (for example, the background layer).",
+          "Guides (if kept) should be moved to the bottom of one of the color layers.",
+          "Any extra paths or objects must be deleted (for example, a white rectangle path on the background layer).",
+          "If there is more than 1 color and the colors overlap, Overprint Fill and/or Overprint Stroke must be selected on the Attributes panel.",
+          "The compound path should be unlocked with visibility turned on.",
+          "The compound path should not have a stroke (it should have been applied using the Expand command).",
+          "The editable group should be locked, visibility turned off, and in the same placement as the compound path."
+        ]
+      },
+      {
+        label: "Design File -- Color",
+        items: [
+          "There must be a separate layer for each color and no other layers.",
+          "Each color layer must be labeled using the Pantone color code, with no spaces in the name and the U capitalized.",
+          "Compound + editable versions should be present for each color.",
+          "Ensure the correct Pantone swatch is applied to both the compound path and the editable group.",
+          "If an item in a suite is a non-letterpress card, Pantone Bridge swatches should be applied (not Pantone Spot swatches)."
+        ]
+      },
+      {
+        label: "Design File -- Typography",
+        items: [
+          "Text sizes should never be smaller than the Minted minimum guidelines -- this is a must for letterpress cards.",
+          "A 0.1 stroke must be applied to most regular fonts; use a thicker stroke for thin or script fonts."
+        ]
+      }
+    ]
+  },
+  "Photo Mount": {
+    id: "photomount",
+    title: "PHOTO MOUNT QC CHECKLIST",
+    groups: [
+      {
+        label: "The Proofing Page",
+        items: [
+          "Review the design requests and order notes sections.",
+          "Check if there is a private comment from the DA."
+        ]
+      },
+      {
+        label: "The FOC Photo (Photo Mount Photo)",
+        items: [
+          "Confirm heads/faces, hands/feet, and the engagement ring are not overlapping the safety guide in the design file -- reject if so.",
+          "If generative AI was applied to fix the photo trim issue, confirm the generative fill looks believable and blends seamlessly with the rest of the photo.",
+          "Watch for a choppy or unnatural fill (likely Content-Aware Fill was used instead of generative AI) -- only generative AI may be used.",
+          "Watch for a fill that doesn't blend seamlessly (likely a manual generative fill prompt was used) -- instruct the DA to use only \"fill in background\" as the prompt.",
+          "If the generative fill has a visible edge where the original photo ended, the DA needs to manually blend it in.",
+          "If generative AI was applied, confirm it didn't add too much background or change the photo -- the background should only be extended enough to keep essential features from being cropped out."
+        ]
+      },
+      {
+        label: "Foil Printing",
+        items: [
+          "Download and check the prepress PDF and the design file to confirm the file is set up correctly and ready for print.",
+          "The foil layer's visibility should be on."
+        ]
+      },
+      {
+        label: "Letterpress Printing",
+        items: [
+          "The letterpress layer should be labeled with the correct Pantone color code.",
+          "Within the letterpress layer, there should be a compound path and an editable version with matching Pantone fill/stroke.",
+          "There can only be 1 color per letterpress layer.",
+          "HMP (Holiday) color options are limited to the Holiday Photo Mount CC library; SMP (Sub-Wedding) color options are limited to the Wedding Letterpress CC library."
+        ]
+      },
+      {
+        label: "QC Notes for Photo Mount",
+        items: [
+          "Use the General Photo Mount Note (adjusted to address cropping changes).",
+          "Check the Photo Mount Notes folder for additional helpful note templates if needed."
+        ]
+      }
+    ]
+  }
+};
+
+
+/* ================================================================
+   SECTION 3: LOCAL STORAGE
+   Stores user identity, submission history, and the in-progress
+   order/checklist draft (cleared automatically on Submit or Clear).
+   ================================================================ */
+const LS_KEY_USER = "tracker_selected_user";
+const LS_KEY_ROLE = "tracker_selected_role";
+const LS_KEY_HISTORY = "tracker_submission_history";
+const LS_KEY_DRAFT = "tracker_active_draft";
+const MAX_LOCAL_HISTORY = 200; // cap so localStorage doesn't grow unbounded
+
+function getStoredUser(){
+  return localStorage.getItem(LS_KEY_USER) || "";
+}
+function setStoredUser(name){
+  localStorage.setItem(LS_KEY_USER, name);
+}
+function getStoredRole(){
+  return localStorage.getItem(LS_KEY_ROLE) || "";
+}
+function setStoredRole(role){
+  localStorage.setItem(LS_KEY_ROLE, role);
+}
+
+function getSubmissionHistory(){
+  try{
+    const raw = localStorage.getItem(LS_KEY_HISTORY);
+    return raw ? JSON.parse(raw) : [];
+  }catch(e){
+    return [];
+  }
+}
+
+function addToSubmissionHistory(record){
+  const history = getSubmissionHistory();
+  history.unshift(record); // newest first
+  if(history.length > MAX_LOCAL_HISTORY){
+    history.length = MAX_LOCAL_HISTORY;
+  }
+  localStorage.setItem(LS_KEY_HISTORY, JSON.stringify(history));
+}
+
+function getActiveDraft(){
+  try{
+    const raw = localStorage.getItem(LS_KEY_DRAFT);
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){
+    return null;
+  }
+}
+
+function saveActiveDraft(){
+  if(!currentRole) return;
+  const draft = {
+    role: currentRole,
+    orderNumber: document.getElementById("orderNumberInput").value,
+    productType: document.getElementById("productTypeSelect").value,
+    assignedDA: document.getElementById("assignedDASelect").value,
+    orderStage: document.getElementById("orderStageSelect").value,
+    reason: document.getElementById("reasonSelect").value,
+    checklistState: Object.assign({}, checklistState)
+  };
+  try{
+    localStorage.setItem(LS_KEY_DRAFT, JSON.stringify(draft));
+  }catch(e){}
+  updateClearButtonState();
+}
+
+function clearActiveDraft(){
+  try{
+    localStorage.removeItem(LS_KEY_DRAFT);
+  }catch(e){}
+  updateClearButtonState();
+}
+
+function hasAnyFormOrChecklistData(){
+  return Boolean(
+    document.getElementById("orderNumberInput").value.trim() ||
+    document.getElementById("productTypeSelect").value ||
+    document.getElementById("assignedDASelect").value ||
+    document.getElementById("orderStageSelect").value ||
+    document.getElementById("reasonSelect").value ||
+    getCheckedCount() > 0
+  );
+}
+
+function updateClearButtonState(){
+  const clearBtn = document.getElementById("clearFormBtn");
+  if(!clearBtn) return;
+  clearBtn.disabled = !hasAnyFormOrChecklistData();
+}
+
+
+/* ================================================================
+   SECTION 4: UI RENDERING
+   ================================================================ */
+let currentUser = "";
+let currentRole = "";
+let checklistState = {};       // itemId -> boolean, in-memory only, never persisted
+let activeCategories = [];     // the checklist categories currently in use
+let activeTotalItems = 0;      // derived total across activeCategories
+
+// Pending selection inside the identity overlay, before Confirm is pressed.
+let pendingRole = "";
+
+function getSortedStrings(arr){
+  return arr.slice().sort((a, b) => a.localeCompare(b));
+}
+
+function populateFilterableSelect(selectEl, placeholderText, items, filterText, selectedValue){
+  const query = (filterText || "").trim().toLowerCase();
+  const currentVal = selectedValue !== undefined ? selectedValue : selectEl.value;
+
+  selectEl.innerHTML = "";
+  const placeholderOpt = document.createElement("option");
+  placeholderOpt.value = "";
+  placeholderOpt.disabled = true;
+  placeholderOpt.textContent = placeholderText;
+  if(!currentVal) placeholderOpt.selected = true;
+  selectEl.appendChild(placeholderOpt);
+
+  let matchCount = 0;
+  let firstMatchVal = "";
+
+  items.forEach(item => {
+    const matches = !query || item.toLowerCase().indexOf(query) !== -1;
+    if(matches || item === currentVal){
+      const opt = document.createElement("option");
+      opt.value = item;
+      opt.textContent = item;
+      if(item === currentVal){
+        opt.selected = true;
+      }
+      selectEl.appendChild(opt);
+      if(matches){
+        matchCount++;
+        if(!firstMatchVal) firstMatchVal = item;
+      }
+    }
+  });
+
+  if(matchCount === 0 && query){
+    const emptyOpt = document.createElement("option");
+    emptyOpt.value = "";
+    emptyOpt.disabled = true;
+    emptyOpt.textContent = "No matches for \"" + filterText.trim() + "\"";
+    selectEl.appendChild(emptyOpt);
+  }
+
+  return { matchCount: matchCount, firstMatchVal: firstMatchVal };
+}
+
+function renderIdentityBar(){
+  const bar = document.getElementById("identityBar");
+  if(currentUser && currentRole){
+    const roleClass = currentRole === ROLE_QC ? "role-qc" : "role-da";
+    bar.innerHTML =
+      '<span class="da-label">User:</span> ' +
+      '<span class="da-name">' + escapeHTML(currentUser) + '</span> ' +
+      '<span class="role-pill ' + roleClass + '">' + escapeHTML(currentRole) + '</span> ' +
+      '<button type="button" class="change-btn" id="changeIdentityBtn">Change</button>';
+    document.getElementById("changeIdentityBtn").addEventListener("click", () => openIdentityOverlay(true));
+  }else{
+    bar.innerHTML = '<span class="da-label">No user selected</span>';
+  }
+
+  document.body.classList.toggle("role-qc", currentRole === ROLE_QC);
+  updateUnsyncedNavBadge();
+}
+
+function getOrderStagesForRole(role){
+  return role === ROLE_QC ? QC_ORDER_STAGES : DA_ORDER_STAGES;
+}
+
+function renderProductTypeOptions(){
+  const select = document.getElementById("productTypeSelect");
+  select.innerHTML = '<option value="" disabled selected>Select product type&hellip;</option>';
+  // PRODUCT_TYPES is shared by both roles -- no role branching needed.
+  PRODUCT_TYPES.forEach(type => {
+    const opt = document.createElement("option");
+    opt.value = type;
+    opt.textContent = type;
+    select.appendChild(opt);
+  });
+}
+
+function renderAssignedDAOptions(filterText, selectedValue){
+  const select = document.getElementById("assignedDASelect");
+  const sortedNames = getSortedStrings(USER_NAMES);
+  const res = populateFilterableSelect(
+    select,
+    "Select the DA on this order…",
+    sortedNames,
+    filterText,
+    selectedValue
+  );
+  renderRecentDAChips();
+  return res;
+}
+
+function renderRecentDAChips(){
+  const wrap = document.getElementById("recentDAChips");
+  if(!wrap) return;
+  if(currentRole !== ROLE_QC){
+    wrap.innerHTML = "";
+    return;
+  }
+
+  const currentDA = document.getElementById("assignedDASelect").value;
+  const recentDAs = [];
+  const history = getSubmissionHistory();
+  for(let i = 0; i < history.length && recentDAs.length < 4; i++){
+    const da = history[i].assignedDA;
+    if(da && USER_NAMES.indexOf(da) !== -1 && recentDAs.indexOf(da) === -1){
+      recentDAs.push(da);
+    }
+  }
+
+  if(recentDAs.length === 0){
+    wrap.innerHTML = "";
+    return;
+  }
+
+  wrap.innerHTML = '<span class="quick-chips-label">RECENT:</span>';
+  recentDAs.forEach(name => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "quick-chip" + (name === currentDA ? " active" : "");
+    btn.textContent = name;
+    btn.addEventListener("click", () => {
+      const searchInput = document.getElementById("assignedDASearch");
+      if(searchInput) searchInput.value = "";
+      renderAssignedDAOptions("", name);
+      saveActiveDraft();
+      updateSubmitEnabled();
+    });
+    wrap.appendChild(btn);
+  });
+}
+
+function renderOrderStageOptions(){
+  const select = document.getElementById("orderStageSelect");
+  const pillsWrap = document.getElementById("orderStagePills");
+  const stages = getOrderStagesForRole(currentRole);
+
+  select.innerHTML = '<option value="" disabled selected>Select order stage&hellip;</option>';
+  pillsWrap.innerHTML = "";
+
+  stages.forEach(stage => {
+    const opt = document.createElement("option");
+    opt.value = stage;
+    opt.textContent = stage;
+    select.appendChild(opt);
+
+    const pill = document.createElement("button");
+    pill.type = "button";
+    pill.className = "option-pill";
+    pill.dataset.stage = stage;
+    pill.setAttribute("aria-pressed", "false");
+    pill.textContent = stage;
+    pill.addEventListener("click", () => selectOrderStage(stage));
+    pillsWrap.appendChild(pill);
+  });
+}
+
+function selectOrderStage(stage){
+  const select = document.getElementById("orderStageSelect");
+  select.value = stage;
+  document.querySelectorAll("#orderStagePills .option-pill").forEach(btn => {
+    btn.setAttribute("aria-pressed", btn.dataset.stage === stage ? "true" : "false");
+  });
+  updateReasonField();
+  saveActiveDraft();
+  updateSubmitEnabled();
+}
+
+// Returns { list, label } for the current role + selected stage, or
+// null when no Reason field is needed (e.g. "New Order").
+function getReasonConfig(role, stage){
+  if(role === ROLE_DA){
+    if(stage === DA_STAGE_QC_REPROOF) return { list: REJECTION_REASONS, label: "Rejection Reason" };
+    if(stage === DA_STAGE_CUSTOMER_REPROOF) return { list: CUSTOMER_REPROOF_REASONS, label: "Customer Reproof Reason" };
+  }else if(role === ROLE_QC){
+    if(stage === QC_STAGE_REVISION) return { list: REJECTION_REASONS, label: "Rejection Reason" };
+    if(stage === QC_STAGE_CUSTOMER_REPROOF) return { list: CUSTOMER_REPROOF_REASONS, label: "Customer Reproof Reason" };
+  }
+  return null;
+}
+
+// Shows/hides and (re)populates the Reason control based on the
+// currently selected role + Order Stage. Uses single-tap pills for
+// short lists (Customer Reproof) and a searchable dropdown for long lists.
+function updateReasonField(initialReasonValue){
+  const stage = document.getElementById("orderStageSelect").value;
+  const field = document.getElementById("reasonField");
+  const label = document.getElementById("reasonLabel");
+  const select = document.getElementById("reasonSelect");
+  const pillsWrap = document.getElementById("reasonPills");
+  const dropdownWrap = document.getElementById("reasonDropdownWrap");
+  const searchInput = document.getElementById("reasonSearch");
+
+  const config = getReasonConfig(currentRole, stage);
+  const selectedReason = initialReasonValue || "";
+
+  if(config){
+    label.textContent = config.label;
+    if(searchInput) searchInput.value = "";
+
+    const usePills = config.list.length <= 4;
+    if(usePills){
+      pillsWrap.style.display = "flex";
+      dropdownWrap.style.display = "none";
+      pillsWrap.innerHTML = "";
+      select.innerHTML = '<option value="" disabled' + (selectedReason ? '' : ' selected') + '>Select reason&hellip;</option>';
+
+      config.list.forEach(reason => {
+        const opt = document.createElement("option");
+        opt.value = reason;
+        opt.textContent = reason;
+        if(reason === selectedReason) opt.selected = true;
+        select.appendChild(opt);
+
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.className = "option-pill";
+        pill.dataset.reason = reason;
+        pill.setAttribute("aria-pressed", reason === selectedReason ? "true" : "false");
+        pill.textContent = reason;
+        pill.addEventListener("click", () => {
+          select.value = reason;
+          pillsWrap.querySelectorAll(".option-pill").forEach(b => {
+            b.setAttribute("aria-pressed", b.dataset.reason === reason ? "true" : "false");
+          });
+          saveActiveDraft();
+          updateSubmitEnabled();
+        });
+        pillsWrap.appendChild(pill);
+      });
+    }else{
+      pillsWrap.style.display = "none";
+      dropdownWrap.style.display = "block";
+      populateFilterableSelect(select, "Select reason…", getSortedStrings(config.list), "", selectedReason);
+    }
+    field.style.display = "block";
+  }else{
+    field.style.display = "none";
+    pillsWrap.innerHTML = "";
+    if(searchInput) searchInput.value = "";
+    select.innerHTML = '<option value="" disabled selected>Select reason&hellip;</option>';
+  }
+}
+
+function isReasonRequired(){
+  return Boolean(getReasonConfig(currentRole, document.getElementById("orderStageSelect").value));
+}
+
+function renderUserDropdownOptions(filterText, selectedValue){
+  const select = document.getElementById("userSelectDropdown");
+  return populateFilterableSelect(
+    select,
+    "Select username…",
+    getSortedStrings(USER_NAMES),
+    filterText,
+    selectedValue
+  );
+}
+
+function renderTodayDate(){
+  const el = document.getElementById("todayDate");
+  const now = new Date();
+  el.textContent = now.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+}
+
+// Builds the list of checklist categories for the current role +
+// (for QC) the currently selected Product Type.
+function getActiveCategoriesForCurrentSelection(){
+  if(currentRole === ROLE_QC){
+    const productType = document.getElementById("productTypeSelect").value;
+    const categories = QC_GENERAL_CHECKLIST_DATA.slice();
+    if(productType && QC_PRODUCT_CHECKLISTS[productType]){
+      categories.push(QC_PRODUCT_CHECKLISTS[productType]);
+    }
+    return categories;
+  }
+  return DA_CHECKLIST_DATA;
+}
+
+function getCategoryTotal(category){
+  return category.items ? category.items.length : category.groups.reduce((sum, g) => sum + g.items.length, 0);
+}
+
+function updateChecklistHeading(){
+  const heading = document.getElementById("checklistHeading");
+  if(currentRole === ROLE_QC){
+    const productType = document.getElementById("productTypeSelect").value;
+    const extra = productType && QC_PRODUCT_CHECKLISTS[productType];
+    heading.textContent = extra ? "QC CHECKLIST + " + extra.title.replace(" QC CHECKLIST", "").replace(/\(.*\)/, "").trim() : "QC CHECKLIST";
+  }else{
+    heading.textContent = "DA PRE-UPLOAD CHECKLIST";
+  }
+}
+
+function buildCheckItemRow(catId, itemKey, text, isChecked){
+  const itemId = catId + "-" + itemKey;
+  const row = document.createElement("div");
+  row.className = "check-item" + (isChecked ? " is-checked" : "");
+  row.id = "row-" + itemId;
+
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.id = "chk-" + itemId;
+  cb.dataset.itemId = itemId;
+  cb.dataset.catId = catId;
+  cb.checked = Boolean(isChecked);
+
+  const label = document.createElement("label");
+  label.setAttribute("for", "chk-" + itemId);
+  label.textContent = text;
+
+  // Allow clicking anywhere on the row padding to toggle the checkbox
+  row.addEventListener("click", (e) => {
+    if(e.target !== cb && e.target !== label){
+      cb.checked = !cb.checked;
+      cb.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
+
+  row.appendChild(cb);
+  row.appendChild(label);
+  return row;
+}
+
+// Renders checklist from the given categories. When preserveExisting
+// is true (e.g. QC changing Product Type), existing checked items in
+// shared categories remain checked instead of being wiped.
+function renderChecklist(categories, preserveExisting){
+  const previousState = preserveExisting ? checklistState : {};
+  activeCategories = categories;
+  activeTotalItems = categories.reduce((sum, c) => sum + getCategoryTotal(c), 0);
+  checklistState = {};
+
+  updateChecklistHeading();
+
+  const container = document.getElementById("checklistContainer");
+  container.innerHTML = "";
+
+  // Determine which category should start expanded: first incomplete category (or index 0)
+  let initialExpandIndex = 0;
+
+  categories.forEach((category, catIndex) => {
+    const total = getCategoryTotal(category);
+
+    const catEl = document.createElement("div");
+    catEl.className = "checklist-category";
+
+    const header = document.createElement("button");
+    header.type = "button";
+    header.className = "cat-header";
+    header.dataset.catId = category.id;
+
+    const itemsWrap = document.createElement("div");
+    itemsWrap.id = "catItems-" + category.id;
+
+    if(category.items){
+      category.items.forEach((text, i) => {
+        const fullKey = category.id + "-" + i;
+        const checked = Boolean(previousState[fullKey]);
+        checklistState[fullKey] = checked;
+        itemsWrap.appendChild(buildCheckItemRow(category.id, String(i), text, checked));
+      });
+    }else if(category.groups){
+      category.groups.forEach((group, gi) => {
+        const groupHeading = document.createElement("div");
+        groupHeading.className = "checklist-group-title";
+        groupHeading.textContent = group.label;
+        itemsWrap.appendChild(groupHeading);
+
+        group.items.forEach((text, ii) => {
+          const key = gi + "-" + ii;
+          const fullKey = category.id + "-" + key;
+          const checked = Boolean(previousState[fullKey]);
+          checklistState[fullKey] = checked;
+          itemsWrap.appendChild(buildCheckItemRow(category.id, key, text, checked));
+        });
+      });
+    }
+
+    const prefix = category.id + "-";
+    const checkedInCat = Object.keys(checklistState).filter(k => k.indexOf(prefix) === 0 && checklistState[k]).length;
+    if(checkedInCat === total && initialExpandIndex === catIndex && catIndex + 1 < categories.length){
+      initialExpandIndex = catIndex + 1;
+    }
+
+    header.innerHTML =
+      '<span class="cat-title"><span class="caret">&#9654;</span>' +
+      escapeHTML(category.title) + '</span>' +
+      '<span class="cat-count" id="catCount-' + category.id + '">0 / ' + total + '</span>';
+
+    header.addEventListener("click", () => toggleCategory(category.id));
+
+    catEl.appendChild(header);
+    catEl.appendChild(itemsWrap);
+    container.appendChild(catEl);
+  });
+
+  categories.forEach((category, idx) => {
+    setCategoryExpanded(category.id, idx === initialExpandIndex);
+    updateCategoryCount(category.id);
+  });
+
+  updateToggleAllButtonLabel();
+  updateOverallProgress();
+}
+
+function setCategoryExpanded(catId, expanded){
+  const itemsWrap = document.getElementById("catItems-" + catId);
+  const header = document.querySelector('.cat-header[data-cat-id="' + catId + '"]');
+  if(!itemsWrap || !header) return;
+  const caret = header.querySelector(".caret");
+  itemsWrap.classList.toggle("collapsed", !expanded);
+  itemsWrap.classList.add("cat-items");
+  header.setAttribute("aria-expanded", expanded ? "true" : "false");
+  caret.innerHTML = expanded ? "&#9660;" : "&#9654;";
+}
+
+function toggleCategory(catId){
+  const itemsWrap = document.getElementById("catItems-" + catId);
+  if(!itemsWrap) return;
+  const isCurrentlyCollapsed = itemsWrap.classList.contains("collapsed");
+  setCategoryExpanded(catId, isCurrentlyCollapsed);
+  updateToggleAllButtonLabel();
+}
+
+function toggleAllCategories(){
+  const anyCollapsed = Array.from(document.querySelectorAll(".cat-items")).some(el => el.classList.contains("collapsed"));
+  activeCategories.forEach(c => setCategoryExpanded(c.id, anyCollapsed));
+  updateToggleAllButtonLabel();
+}
+
+function updateToggleAllButtonLabel(){
+  const btn = document.getElementById("toggleAllCategoriesBtn");
+  if(!btn) return;
+  const itemsEls = Array.from(document.querySelectorAll(".cat-items"));
+  const anyCollapsed = itemsEls.some(el => el.classList.contains("collapsed"));
+  btn.textContent = anyCollapsed ? "EXPAND ALL" : "COLLAPSE ALL";
+}
+
+
+/* ================================================================
+   SECTION 5: CHECKLIST LOGIC
+   ================================================================ */
+function handleChecklistChange(e){
+  const cb = e.target;
+  if(cb.type !== "checkbox") return;
+
+  const itemId = cb.dataset.itemId;
+  const catId = cb.dataset.catId;
+  checklistState[itemId] = cb.checked;
+
+  const row = document.getElementById("row-" + itemId);
+  if(row) row.classList.toggle("is-checked", cb.checked);
+
+  const catCompletedNow = updateCategoryCount(catId);
+
+  // Auto-advance: when checking the final item in a category, automatically
+  // expand the next incomplete category so the user doesn't have to hunt for it.
+  if(cb.checked && catCompletedNow){
+    const currentIdx = activeCategories.findIndex(c => c.id === catId);
+    for(let i = 1; i <= activeCategories.length; i++){
+      const nextCat = activeCategories[(currentIdx + i) % activeCategories.length];
+      if(!nextCat || nextCat.id === catId) continue;
+      const prefix = nextCat.id + "-";
+      const nextChecked = Object.keys(checklistState).filter(k => k.indexOf(prefix) === 0 && checklistState[k]).length;
+      if(nextChecked < getCategoryTotal(nextCat)){
+        setCategoryExpanded(nextCat.id, true);
+        updateToggleAllButtonLabel();
+        break;
+      }
+    }
+  }
+
+  updateOverallProgress();
+  saveActiveDraft();
+  updateSubmitEnabled();
+}
+
+function updateCategoryCount(catId){
+  const category = activeCategories.find(c => c.id === catId);
+  if(!category) return false;
+  const total = getCategoryTotal(category);
+  const prefix = catId + "-";
+  const checkedCount = Object.keys(checklistState).filter(k => k.indexOf(prefix) === 0 && checklistState[k]).length;
+  const countEl = document.getElementById("catCount-" + catId);
+  const isComplete = checkedCount === total && total > 0;
+  if(countEl){
+    countEl.textContent = (isComplete ? "✓ " : "") + checkedCount + " / " + total;
+    countEl.classList.toggle("complete", isComplete);
+  }
+  return isComplete;
+}
+
+function getCheckedCount(){
+  return Object.values(checklistState).filter(Boolean).length;
+}
+
+function updateOverallProgress(){
+  const checked = getCheckedCount();
+  const pct = activeTotalItems > 0 ? Math.round((checked / activeTotalItems) * 100) : 0;
+  const isComplete = activeTotalItems > 0 && checked === activeTotalItems;
+
+  document.getElementById("progressCount").textContent = checked + " / " + activeTotalItems;
+  document.getElementById("progressPct").textContent = pct + "%";
+
+  const fill = document.getElementById("progressFill");
+  fill.style.width = pct + "%";
+  fill.classList.toggle("complete", isComplete);
+
+  const stickyFill = document.getElementById("stickyProgressFill");
+  if(stickyFill){
+    stickyFill.style.width = pct + "%";
+    stickyFill.classList.toggle("complete", isComplete);
+  }
+}
+
+// Rebuilds the checklist from the current role/product-type selection.
+// Pass preserveExisting = true when changing Product Type in QC mode so
+// already-checked general QC items are retained.
+function reloadChecklist(preserveExisting){
+  renderChecklist(getActiveCategoriesForCurrentSelection(), Boolean(preserveExisting));
+}
+
+
+/* ================================================================
+   SECTION 6: SUBMISSION LOGIC
+   Only order/tracking fields are ever sent -- checklist state is
+   read here only to confirm completion, never packaged for sending.
+   ================================================================ */
+function isAssignedDARequired(){
+  return currentRole === ROLE_QC;
+}
+
+function isFormValid(){
+  const orderNumber = document.getElementById("orderNumberInput").value.trim();
+  const productType = document.getElementById("productTypeSelect").value;
+  const orderStage = document.getElementById("orderStageSelect").value;
+  const reason = document.getElementById("reasonSelect").value;
+  const assignedDA = document.getElementById("assignedDASelect").value;
+  return Boolean(currentUser) &&
+         Boolean(currentRole) &&
+         Boolean(orderNumber) &&
+         Boolean(productType) &&
+         (!isAssignedDARequired() || Boolean(assignedDA)) &&
+         Boolean(orderStage) &&
+         (!isReasonRequired() || Boolean(reason)) &&
+         (TEST_MODE_SKIP_CHECKLIST || (activeTotalItems > 0 && getCheckedCount() === activeTotalItems));
+}
+
+function pulseAndFocusElement(containerEl, focusEl){
+  if(!containerEl) return;
+  containerEl.scrollIntoView({ behavior: "smooth", block: "center" });
+  containerEl.classList.remove("pulse-highlight");
+  void containerEl.offsetWidth; // trigger reflow to restart animation
+  containerEl.classList.add("pulse-highlight");
+  if(focusEl){
+    setTimeout(() => focusEl.focus({ preventScroll: true }), 220);
+  }
+}
+
+function jumpToMissingTarget(targetKey){
+  if(targetKey === "identity"){
+    openIdentityOverlay(true);
+    return;
+  }
+  if(targetKey === "orderNumber"){
+    pulseAndFocusElement(document.getElementById("orderNumberField"), document.getElementById("orderNumberInput"));
+    return;
+  }
+  if(targetKey === "productType"){
+    pulseAndFocusElement(document.getElementById("productTypeField"), document.getElementById("productTypeSelect"));
+    return;
+  }
+  if(targetKey === "assignedDA"){
+    pulseAndFocusElement(document.getElementById("assignedDAField"), document.getElementById("assignedDASearch"));
+    return;
+  }
+  if(targetKey === "orderStage"){
+    const firstPill = document.querySelector("#orderStagePills .option-pill");
+    pulseAndFocusElement(document.getElementById("orderStageField"), firstPill);
+    return;
+  }
+  if(targetKey === "reason"){
+    const firstPill = document.querySelector("#reasonPills .option-pill");
+    const reasonFocus = (firstPill && document.getElementById("reasonPills").style.display !== "none")
+      ? firstPill
+      : document.getElementById("reasonSearch");
+    pulseAndFocusElement(document.getElementById("reasonField"), reasonFocus);
+    return;
+  }
+  if(targetKey === "checklist"){
+    // Find the first unchecked item in DOM order, expand its category, and scroll to it
+    const firstUncheckedInput = document.querySelector('#checklistContainer input[type="checkbox"]:not(:checked)');
+    if(firstUncheckedInput){
+      const catId = firstUncheckedInput.dataset.catId;
+      setCategoryExpanded(catId, true);
+      updateToggleAllButtonLabel();
+      const row = document.getElementById("row-" + firstUncheckedInput.dataset.itemId);
+      pulseAndFocusElement(row || firstUncheckedInput, firstUncheckedInput);
+    }else{
+      pulseAndFocusElement(document.getElementById("checklistCard"));
+    }
+  }
+}
+
+function updateSubmitEnabled(){
+  const btn = document.getElementById("submitBtn");
+  const status = document.getElementById("submitStatus");
+  const valid = isFormValid();
+  btn.disabled = !valid;
+
+  if(valid){
+    status.innerHTML = '<span class="status-ready">&#10003; READY TO SUBMIT</span>';
+  }else{
+    const missing = [];
+    if(!currentUser || !currentRole) missing.push({ key: "identity", label: "User & Role" });
+    if(!document.getElementById("orderNumberInput").value.trim()) missing.push({ key: "orderNumber", label: "Order #" });
+    if(!document.getElementById("productTypeSelect").value) missing.push({ key: "productType", label: "Product Type" });
+    if(isAssignedDARequired() && !document.getElementById("assignedDASelect").value) missing.push({ key: "assignedDA", label: "DA Name" });
+    if(!document.getElementById("orderStageSelect").value) missing.push({ key: "orderStage", label: "Order Stage" });
+    if(isReasonRequired() && !document.getElementById("reasonSelect").value) missing.push({ key: "reason", label: "Reason" });
+    const checked = getCheckedCount();
+    if(!TEST_MODE_SKIP_CHECKLIST && (activeTotalItems === 0 || checked < activeTotalItems)){
+      missing.push({ key: "checklist", label: "Checklist (" + checked + "/" + activeTotalItems + ")" });
+    }
+
+    status.innerHTML = "";
+    if(missing.length){
+      const prefix = document.createElement("span");
+      prefix.textContent = "Tap to complete:";
+      status.appendChild(prefix);
+
+      missing.forEach(item => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "missing-chip";
+        chip.textContent = item.label;
+        chip.addEventListener("click", () => jumpToMissingTarget(item.key));
+        status.appendChild(chip);
+      });
+    }
+  }
+}
+
+// Isolated Google Sheets integration -- safe to modify independently
+// of the rest of the app. Returns a Promise that resolves on success
+// and rejects (with a message) on any failure.
+function submitToGoogleSheets(payload){
+  if(!GOOGLE_APPS_SCRIPT_URL){
+    return Promise.reject("Google Apps Script URL is not configured yet.");
+  }
+
+  // NOTE: deliberately no "Content-Type: application/json" header here.
+  // Apps Script web apps don't handle CORS preflight (OPTIONS) requests,
+  // so setting that header would trigger a preflight and the request
+  // would fail before it ever reaches the script. Leaving Content-Type
+  // unset makes the browser send a "simple request" (text/plain), which
+  // skips preflight entirely. The Apps Script side reads the raw body
+  // via e.postData.contents and JSON.parse()s it -- see APPS_SCRIPT.gs.
+  return fetch(GOOGLE_APPS_SCRIPT_URL, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  }).then(response => {
+    if(!response.ok){
+      throw new Error("Server responded with status " + response.status);
+    }
+    return response.json().catch(() => ({})); // tolerate non-JSON success responses
+  });
+}
+
+// Unique id for a local history record, used to find-and-update that
+// record in place on a Resubmit, instead of adding a duplicate.
+function generateLocalId(){
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function updateHistoryRecordByLocalId(localId, updates){
+  const history = getSubmissionHistory();
+  const idx = history.findIndex(r => r.localId === localId);
+  if(idx === -1) return;
+  history[idx] = Object.assign({}, history[idx], updates);
+  localStorage.setItem(LS_KEY_HISTORY, JSON.stringify(history));
+}
+
+// Tracks the most recent failed submission so Resubmit can retry the
+// exact same payload. Resubmitting is NOT a new submission or reproof
+// round: it never adds a new history record or a new sheet row for
+// the same attempt -- it only updates the existing "Not Synced" record
+// in place once Google Sheets confirms it.
+let lastFailedPayload = null;
+let lastFailedLocalId = null;
+
+function handleSubmit(){
+  if(!isFormValid()) return;
+
+  lastFailedPayload = null;
+  lastFailedLocalId = null;
+
+  const btn = document.getElementById("submitBtn");
+  btn.disabled = true;
+  document.getElementById("submitStatus").textContent = "Submitting…";
+
+  const orderNumber = document.getElementById("orderNumberInput").value.trim();
+  const productType = document.getElementById("productTypeSelect").value;
+  const assignedDA = isAssignedDARequired() ? document.getElementById("assignedDASelect").value : "";
+  const orderStage = document.getElementById("orderStageSelect").value;
+  const reason = isReasonRequired() ? document.getElementById("reasonSelect").value : "";
+
+  // ---- Payload sent to Google Sheets: order/tracking data ONLY ----
+  const payload = {
+    timestamp: new Date().toISOString(),
+    userName: currentUser,
+    role: currentRole,
+    orderNumber: orderNumber,
+    productType: productType,
+    assignedDA: assignedDA,
+    orderStage: orderStage,
+    reason: reason,
+    status: TEST_MODE_SKIP_CHECKLIST ? "Test" : "Submitted"
+  };
+  // Checklist responses are intentionally excluded from this payload.
+
+  const localId = generateLocalId();
+
+  submitToGoogleSheets(payload)
+    .then(() => {
+      addToSubmissionHistory({
+        localId: localId,
+        timestamp: payload.timestamp,
+        userName: payload.userName,
+        role: payload.role,
+        orderNumber: payload.orderNumber,
+        productType: payload.productType,
+        assignedDA: payload.assignedDA,
+        orderStage: payload.orderStage,
+        reason: payload.reason,
+        status: "Submitted",
+        synced: true
+      });
+      updateUnsyncedNavBadge();
+      showResultOverlay(true, payload);
+      resetLogEntryForm();
+    })
+    .catch(err => {
+      // Local record retained so the work isn't lost, but clearly
+      // marked as unconfirmed since Google Sheets has not accepted it.
+      // This is a technical-failure state: Resubmit retries this exact
+      // payload and, on success, updates this same record in place
+      // rather than logging a second submission.
+      addToSubmissionHistory({
+        localId: localId,
+        timestamp: payload.timestamp,
+        userName: payload.userName,
+        role: payload.role,
+        orderNumber: payload.orderNumber,
+        productType: payload.productType,
+        assignedDA: payload.assignedDA,
+        orderStage: payload.orderStage,
+        reason: payload.reason,
+        status: "Not Synced",
+        synced: false
+      });
+      lastFailedPayload = payload;
+      lastFailedLocalId = localId;
+      updateUnsyncedNavBadge();
+      showResultOverlay(false, payload, err);
+    });
+}
+
+// Retries the exact payload from the last failed submission. Only
+// meant for connectivity/system/technical failures -- it does not
+// re-validate the form, does not change the order stage or reason,
+// and does not create a new history record or a new reproof round.
+function handleResubmit(){
+  if(!lastFailedPayload) return;
+
+  const payload = lastFailedPayload;
+  const localId = lastFailedLocalId;
+
+  const resubmitBtn = document.getElementById("resultResubmitBtn");
+  if(resubmitBtn){
+    resubmitBtn.disabled = true;
+    resubmitBtn.textContent = "RESUBMITTING…";
+  }
+
+  submitToGoogleSheets(payload)
+    .then(() => {
+      updateHistoryRecordByLocalId(localId, { status: "Submitted", synced: true });
+      lastFailedPayload = null;
+      lastFailedLocalId = null;
+      updateUnsyncedNavBadge();
+      showResultOverlay(true, payload);
+      resetLogEntryForm();
+    })
+    .catch(err => {
+      // Still failing -- record stays "Not Synced" (already is), and
+      // the overlay rebuilds with Resubmit available again.
+      showResultOverlay(false, payload, err);
+    });
+}
+
+// Retries a specific unsynced record directly from the My Performance ledger
+// using the exact same submitToGoogleSheets(payload) contract.
+function retryHistoryRecordByLocalId(localId, triggerBtn){
+  const record = getSubmissionHistory().find(r => r.localId === localId && !r.synced);
+  if(!record) return Promise.resolve();
+
+  if(triggerBtn){
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = "SYNCING…";
+  }
+
+  const payload = {
+    timestamp: record.timestamp,
+    userName: record.userName,
+    role: record.role,
+    orderNumber: record.orderNumber,
+    productType: record.productType,
+    assignedDA: record.assignedDA || "",
+    orderStage: record.orderStage,
+    reason: record.reason || "",
+    status: TEST_MODE_SKIP_CHECKLIST ? "Test" : "Submitted"
+  };
+
+  return submitToGoogleSheets(payload)
+    .then(() => {
+      updateHistoryRecordByLocalId(localId, { status: "Submitted", synced: true });
+      updateUnsyncedNavBadge();
+      renderPerformanceView();
+    })
+    .catch(() => {
+      if(triggerBtn){
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = "↻ RETRY";
+      }
+    });
+}
+
+function resetLogEntryForm(){
+  document.getElementById("orderNumberInput").value = "";
+  document.getElementById("productTypeSelect").value = "";
+  const daSearch = document.getElementById("assignedDASearch");
+  if(daSearch) daSearch.value = "";
+  renderAssignedDAOptions("", "");
+  document.getElementById("orderStageSelect").value = "";
+  document.querySelectorAll("#orderStagePills .option-pill").forEach(btn => {
+    btn.setAttribute("aria-pressed", "false");
+  });
+  updateReasonField(); // hides the Reason field and clears its options
+  reloadChecklist(false); // rebuilds + resets the checklist for the current role
+  clearActiveDraft();     // removes the active draft from localStorage
+  updateSubmitEnabled();
+}
+
+
+/* ================================================================
+   SECTION 7: PERFORMANCE CALCULATIONS
+   Calculated from local history for the prototype. Structured so
+   this can be swapped for data fetched from Google Sheets later.
+   Filtered to the currently selected user + role, since this is a
+   shared tablet used by many people in both roles.
+   ================================================================ */
+function startOfDay(date){
+  const d = new Date(date);
+  d.setHours(0,0,0,0);
+  return d;
+}
+
+function startOfWeek(date){
+  // Week starts Monday
+  const d = startOfDay(date);
+  const day = d.getDay(); // 0 = Sunday
+  const diff = (day === 0) ? -6 : (1 - day);
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+
+function getMyHistory(){
+  return getSubmissionHistory().filter(r => r.userName === currentUser && r.role === currentRole);
+}
+
+function updateUnsyncedNavBadge(){
+  const badge = document.getElementById("navUnsyncedBadge");
+  if(!badge) return;
+  const unsyncedCount = getMyHistory().filter(r => !r.synced).length;
+  if(unsyncedCount > 0){
+    badge.textContent = unsyncedCount + " UNSYNCED";
+    badge.classList.remove("hidden");
+  }else{
+    badge.classList.add("hidden");
+  }
+}
+
+function computePerformanceMetrics(history){
+  const now = new Date();
+  const todayStart = startOfDay(now);
+  const weekStart = startOfWeek(now);
+
+  const todayRecords = history.filter(r => new Date(r.timestamp) >= todayStart);
+  const weekRecords = history.filter(r => new Date(r.timestamp) >= weekStart);
+
+  const todayCount = todayRecords.length;
+  const weekCount = weekRecords.length;
+
+  // Orders/hour: count today's submissions against elapsed time since
+  // the first submission today (floor of 0.25hr avoids early-shift spikes).
+  let rate = 0;
+  let firstTodayTime = null;
+  if(todayCount > 0){
+    const timestamps = todayRecords.map(r => new Date(r.timestamp).getTime());
+    const firstToday = Math.min(...timestamps);
+    firstTodayTime = new Date(firstToday);
+    const elapsedHours = Math.max((now.getTime() - firstToday) / 3600000, 0.25);
+    rate = todayCount / elapsedHours;
+  }
+
+  // Avg/day: this week's count divided by days elapsed this week so far.
+  const daysElapsed = Math.max(Math.floor((todayStart - weekStart) / 86400000) + 1, 1);
+  const avgPerDay = weekCount / daysElapsed;
+
+  return {
+    today: todayCount,
+    week: weekCount,
+    avgPerDay: avgPerDay,
+    rate: rate,
+    firstTodayTime: firstTodayTime
+  };
+}
+
+function renderPerformanceView(){
+  const history = getMyHistory();
+  const metrics = computePerformanceMetrics(history);
+
+  document.getElementById("rateStamp").textContent = metrics.rate.toFixed(1);
+  document.getElementById("metricToday").textContent = metrics.today;
+  document.getElementById("metricWeek").textContent = metrics.week;
+  document.getElementById("metricAvg").textContent = metrics.avgPerDay.toFixed(1);
+
+  const captionEl = document.getElementById("stampCaption");
+  if(captionEl){
+    if(metrics.firstTodayTime){
+      const sinceStr = metrics.firstTodayTime.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      captionEl.textContent = "TODAY’S RATE · Since " + sinceStr;
+    }else{
+      captionEl.textContent = "TODAY’S RATE · No orders logged today";
+    }
+  }
+
+  renderLedger(history);
+}
+
+function formatDateGroupLabel(dateObj){
+  const todayStart = startOfDay(new Date());
+  const rowDayStart = startOfDay(dateObj);
+  const diffDays = Math.round((todayStart - rowDayStart) / 86400000);
+  if(diffDays === 0) return "TODAY";
+  if(diffDays === 1) return "YESTERDAY";
+  return dateObj.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
+}
+
+function renderLedger(history){
+  const wrap = document.getElementById("ledgerWrap");
+
+  if(history.length === 0){
+    wrap.innerHTML = '<div class="empty-note">No submissions logged on this device yet for this user & role.</div>';
+    return;
+  }
+
+  const unsyncedRecords = history.filter(r => !r.synced);
+  const bannerHTML = unsyncedRecords.length > 0
+    ? '<div class="unsynced-banner">' +
+      '<span><strong>' + unsyncedRecords.length + '</strong> submission' + (unsyncedRecords.length > 1 ? 's' : '') + ' waiting to sync to Google Sheets.</span>' +
+      '<button type="button" id="retryAllUnsyncedBtn">RETRY ALL</button>' +
+      '</div>'
+    : '';
+
+  let lastDateLabel = "";
+  const rowsHTML = [];
+
+  history.slice(0, 30).forEach(r => {
+    const dt = new Date(r.timestamp);
+    const dateLabel = formatDateGroupLabel(dt);
+    if(dateLabel !== lastDateLabel){
+      lastDateLabel = dateLabel;
+      rowsHTML.push('<tr class="ledger-date-row"><td colspan="4">' + escapeHTML(dateLabel) + '</td></tr>');
+    }
+
+    const time = dt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    const subParts = [];
+    if(r.orderStage) subParts.push(r.orderStage);
+    if(r.assignedDA) subParts.push("DA: " + r.assignedDA);
+    if(r.reason) subParts.push(r.reason);
+    const subLine = subParts.length
+      ? '<span class="ledger-sub">' + escapeHTML(subParts.join(" · ")) + '</span>'
+      : '';
+
+    const statusCell = r.synced
+      ? '<span class="status-pill ok">SUBMITTED</span>'
+      : '<button type="button" class="status-pill bad ledger-retry-btn" data-local-id="' + escapeHTML(r.localId || "") + '" title="Tap to retry sending to Google Sheets">&#8635; RETRY</button>';
+
+    rowsHTML.push(
+      "<tr>" +
+      "<td>" + time + "</td>" +
+      "<td class=\"num\">" + escapeHTML(r.orderNumber) + "</td>" +
+      "<td>" + escapeHTML(r.productType) + subLine + "</td>" +
+      "<td>" + statusCell + "</td>" +
+      "</tr>"
+    );
+  });
+
+  wrap.innerHTML =
+    bannerHTML +
+    '<table class="ledger">' +
+    '<thead><tr><th>Time</th><th>Order</th><th>Product &amp; Stage</th><th>Status</th></tr></thead>' +
+    '<tbody>' + rowsHTML.join("") + '</tbody>' +
+    '</table>';
+
+  wrap.querySelectorAll(".ledger-retry-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.localId;
+      if(id) retryHistoryRecordByLocalId(id, btn);
+    });
+  });
+
+  const retryAllBtn = document.getElementById("retryAllUnsyncedBtn");
+  if(retryAllBtn){
+    retryAllBtn.addEventListener("click", () => {
+      retryAllBtn.disabled = true;
+      retryAllBtn.textContent = "SYNCING…";
+      Promise.all(unsyncedRecords.map(r => retryHistoryRecordByLocalId(r.localId))).finally(() => {
+        renderPerformanceView();
+      });
+    });
+  }
+}
+
+
+/* ================================================================
+   SECTION 8: EVENT LISTENERS / APP INIT
+   ================================================================ */
+function escapeHTML(str){
+  const div = document.createElement("div");
+  div.textContent = String(str);
+  return div.innerHTML;
+}
+
+function switchView(viewName){
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
+
+  document.getElementById("view-" + viewName).classList.add("active");
+  document.querySelector('.seg-btn[data-view="' + viewName + '"]').classList.add("active");
+
+  document.getElementById("submitBar").style.display = (viewName === "log") ? "block" : "none";
+
+  if(viewName === "performance"){
+    renderPerformanceView();
+  }
+}
+
+function openIdentityOverlay(isChange){
+  const overlay = document.getElementById("identityOverlay");
+  const cancelBtn = document.getElementById("identityCancelBtn");
+  const searchInput = document.getElementById("userSelectSearch");
+
+  if(searchInput) searchInput.value = "";
+  renderUserDropdownOptions("", currentUser || "");
+  pendingRole = currentRole || "";
+  setRoleButtonState(pendingRole);
+
+  cancelBtn.style.display = isChange ? "block" : "none";
+  overlay.classList.remove("hidden");
+}
+
+function closeIdentityOverlay(){
+  document.getElementById("identityOverlay").classList.add("hidden");
+}
+
+function setRoleButtonState(role){
+  document.getElementById("roleBtnDA").setAttribute("aria-pressed", role === ROLE_DA ? "true" : "false");
+  document.getElementById("roleBtnQC").setAttribute("aria-pressed", role === ROLE_QC ? "true" : "false");
+}
+
+function showResultOverlay(success, payload, err){
+  const card = document.getElementById("resultOverlayCard");
+  const reasonLine = payload.reason
+    ? '<div class="result-detail">Reason: <strong>' + escapeHTML(payload.reason) + '</strong></div>'
+    : '';
+  const assignedDALine = payload.assignedDA
+    ? '<div class="result-detail">DA: <strong>' + escapeHTML(payload.assignedDA) + '</strong></div>'
+    : '';
+
+  if(success){
+    card.innerHTML =
+      '<div class="result-stamp pass">ORDER SUBMITTED</div>' +
+      '<div class="result-detail">Order #: <strong>' + escapeHTML(payload.orderNumber) + '</strong></div>' +
+      '<div class="result-detail">Product: <strong>' + escapeHTML(payload.productType) + '</strong></div>' +
+      assignedDALine +
+      '<div class="result-detail">Stage: <strong>' + escapeHTML(payload.orderStage) + '</strong></div>' +
+      reasonLine +
+      '<button type="button" class="primary-btn" id="resultCloseBtn">LOG NEXT ORDER</button>';
+
+    document.getElementById("resultOverlay").classList.remove("hidden");
+    document.getElementById("resultCloseBtn").addEventListener("click", () => {
+      document.getElementById("resultOverlay").classList.add("hidden");
+      document.getElementById("orderNumberInput").focus();
+    });
+  }else{
+    const reasonMsg = (!GOOGLE_APPS_SCRIPT_URL)
+      ? "Google Apps Script URL is not configured yet."
+      : "This looks like a connectivity or system issue. Google Sheets did not confirm this submission.";
+    card.innerHTML =
+      '<div class="result-stamp fail">SUBMISSION FAILED</div>' +
+      '<div class="result-detail">Order #: <strong>' + escapeHTML(payload.orderNumber) + '</strong></div>' +
+      '<div class="result-detail">Product: <strong>' + escapeHTML(payload.productType) + '</strong></div>' +
+      assignedDALine +
+      '<div class="result-detail">Stage: <strong>' + escapeHTML(payload.orderStage) + '</strong></div>' +
+      reasonLine +
+      '<div class="result-note">' + escapeHTML(reasonMsg) + ' A local, unsynced record was kept on this device so the work isn’t lost. Use Resubmit to retry now, or retry later from My Performance.</div>' +
+      '<button type="button" class="primary-btn" id="resultResubmitBtn">RESUBMIT</button>' +
+      '<button type="button" class="retry-btn" id="resultCloseBtn">SAVE OFFLINE &amp; LOG NEXT</button>';
+
+    document.getElementById("resultOverlay").classList.remove("hidden");
+    document.getElementById("resultResubmitBtn").addEventListener("click", handleResubmit);
+    document.getElementById("resultCloseBtn").addEventListener("click", () => {
+      document.getElementById("resultOverlay").classList.add("hidden");
+      // Reset the form since this order is already saved locally as Not Synced,
+      // preventing an accidental duplicate record if Submit were clicked again.
+      resetLogEntryForm();
+    });
+  }
+}
+
+function checkConfigWarning(){
+  const warning = document.getElementById("configWarning");
+  if(TEST_MODE_SKIP_CHECKLIST){
+    warning.style.display = "block";
+    warning.textContent = "TEST MODE: checklist is not required and submissions are saved with Status = Test. Set TEST_MODE_SKIP_CHECKLIST to false before real use.";
+  }else if(!GOOGLE_APPS_SCRIPT_URL){
+    warning.style.display = "block";
+    warning.textContent = "Google Apps Script URL is not configured. Submissions will fail until GOOGLE_APPS_SCRIPT_URL is set in the code.";
+  }else{
+    warning.style.display = "none";
+  }
+}
+
+// Moves the shared Order Stage + Reason field group to the correct
+// spot in the DOM for the current role: inline in Order Details for
+// DA, or into the "Review Outcome" card below the checklist for QC.
+// appendChild() relocates the existing node (listeners intact) rather
+// than cloning it, so there is only ever one set of these fields.
+function placeStageReasonGroup(){
+  const group = document.getElementById("stageReasonGroup");
+  const target = currentRole === ROLE_QC
+    ? document.getElementById("qcStageAnchor")
+    : document.getElementById("daStageAnchor");
+  target.appendChild(group);
+
+  document.getElementById("qcReviewCard").style.display = currentRole === ROLE_QC ? "block" : "none";
+}
+
+// Restores in-progress form fields and checklist state from localStorage
+// if an active draft exists for the current role.
+function restoreActiveDraft(){
+  const draft = getActiveDraft();
+  if(!draft || draft.role !== currentRole) return false;
+
+  document.getElementById("orderNumberInput").value = draft.orderNumber || "";
+  document.getElementById("productTypeSelect").value = draft.productType || "";
+  renderAssignedDAOptions("", draft.assignedDA || "");
+
+  const stageVal = draft.orderStage || "";
+  document.getElementById("orderStageSelect").value = stageVal;
+  document.querySelectorAll("#orderStagePills .option-pill").forEach(btn => {
+    btn.setAttribute("aria-pressed", btn.dataset.stage === stageVal ? "true" : "false");
+  });
+
+  updateReasonField(draft.reason || "");
+
+  checklistState = Object.assign({}, draft.checklistState || {});
+  reloadChecklist(true);
+  updateClearButtonState();
+  updateSubmitEnabled();
+  return true;
+}
+
+// Applies the currently confirmed role: rebuilds product type / order
+// stage / reason / checklist for that role, and restores any saved draft
+// for that role (or resets if switching roles).
+function applyRoleToForm(shouldRestoreDraft){
+  renderProductTypeOptions();
+  renderAssignedDAOptions("", "");
+  renderOrderStageOptions();
+  placeStageReasonGroup();
+  document.getElementById("assignedDAField").style.display = currentRole === ROLE_QC ? "block" : "none";
+
+  if(shouldRestoreDraft && restoreActiveDraft()){
+    return;
+  }
+
+  updateReasonField();
+  reloadChecklist(false);
+  updateClearButtonState();
+  updateSubmitEnabled();
+}
+
+function initEventListeners(){
+  // Nav
+  document.querySelectorAll(".seg-btn").forEach(btn => {
+    btn.addEventListener("click", () => switchView(btn.dataset.view));
+  });
+
+  // Clear form & draft button
+  const clearFormBtn = document.getElementById("clearFormBtn");
+  if(clearFormBtn){
+    clearFormBtn.addEventListener("click", () => {
+      resetLogEntryForm();
+      document.getElementById("orderNumberInput").focus();
+    });
+  }
+
+  // Search filter inputs for long dropdowns
+  const userSearch = document.getElementById("userSelectSearch");
+  if(userSearch){
+    userSearch.addEventListener("input", () => {
+      const currentVal = document.getElementById("userSelectDropdown").value;
+      const res = renderUserDropdownOptions(userSearch.value, currentVal);
+      if(res.matchCount === 1 && userSearch.value.trim()){
+        document.getElementById("userSelectDropdown").value = res.firstMatchVal;
+      }
+    });
+    userSearch.addEventListener("keydown", (e) => {
+      if(e.key === "Enter"){
+        e.preventDefault();
+        const currentVal = document.getElementById("userSelectDropdown").value;
+        const res = renderUserDropdownOptions(userSearch.value, currentVal);
+        if(res.firstMatchVal){
+          userSearch.value = "";
+          renderUserDropdownOptions("", res.firstMatchVal);
+        }
+      }
+    });
+  }
+
+  const assignedDASearch = document.getElementById("assignedDASearch");
+  if(assignedDASearch){
+    assignedDASearch.addEventListener("input", () => {
+      const currentVal = document.getElementById("assignedDASelect").value;
+      const res = renderAssignedDAOptions(assignedDASearch.value, currentVal);
+      if(res.matchCount === 1 && assignedDASearch.value.trim()){
+        document.getElementById("assignedDASelect").value = res.firstMatchVal;
+        renderRecentDAChips();
+        saveActiveDraft();
+        updateSubmitEnabled();
+      }
+    });
+    assignedDASearch.addEventListener("keydown", (e) => {
+      if(e.key === "Enter"){
+        e.preventDefault();
+        const currentVal = document.getElementById("assignedDASelect").value;
+        const res = renderAssignedDAOptions(assignedDASearch.value, currentVal);
+        if(res.firstMatchVal){
+          assignedDASearch.value = "";
+          renderAssignedDAOptions("", res.firstMatchVal);
+          saveActiveDraft();
+          updateSubmitEnabled();
+        }
+      }
+    });
+  }
+
+  const reasonSearch = document.getElementById("reasonSearch");
+  if(reasonSearch){
+    reasonSearch.addEventListener("input", () => {
+      const stage = document.getElementById("orderStageSelect").value;
+      const config = getReasonConfig(currentRole, stage);
+      if(!config) return;
+      const select = document.getElementById("reasonSelect");
+      const res = populateFilterableSelect(
+        select,
+        "Select reason…",
+        getSortedStrings(config.list),
+        reasonSearch.value,
+        select.value
+      );
+      if(res.matchCount === 1 && reasonSearch.value.trim()){
+        select.value = res.firstMatchVal;
+        saveActiveDraft();
+        updateSubmitEnabled();
+      }
+    });
+    reasonSearch.addEventListener("keydown", (e) => {
+      if(e.key === "Enter"){
+        e.preventDefault();
+        const stage = document.getElementById("orderStageSelect").value;
+        const config = getReasonConfig(currentRole, stage);
+        if(!config) return;
+        const select = document.getElementById("reasonSelect");
+        const res = populateFilterableSelect(
+          select,
+          "Select reason…",
+          getSortedStrings(config.list),
+          reasonSearch.value,
+          select.value
+        );
+        if(res.firstMatchVal){
+          reasonSearch.value = "";
+          populateFilterableSelect(select, "Select reason…", getSortedStrings(config.list), "", res.firstMatchVal);
+          saveActiveDraft();
+          updateSubmitEnabled();
+        }
+      }
+    });
+  }
+
+  // Identity overlay: role toggle buttons
+  document.getElementById("roleBtnDA").addEventListener("click", () => {
+    pendingRole = ROLE_DA;
+    setRoleButtonState(pendingRole);
+  });
+  document.getElementById("roleBtnQC").addEventListener("click", () => {
+    pendingRole = ROLE_QC;
+    setRoleButtonState(pendingRole);
+  });
+
+  // Identity overlay: confirm/cancel
+  document.getElementById("identityConfirmBtn").addEventListener("click", () => {
+    const dropdown = document.getElementById("userSelectDropdown");
+    if(!dropdown.value || !pendingRole) return;
+
+    const roleChanged = pendingRole !== currentRole;
+    currentUser = dropdown.value;
+    currentRole = pendingRole;
+    setStoredUser(currentUser);
+    setStoredRole(currentRole);
+
+    renderIdentityBar();
+    closeIdentityOverlay();
+
+    if(roleChanged){
+      clearActiveDraft();
+      applyRoleToForm(false);
+    }else{
+      renderRecentDAChips();
+      updateSubmitEnabled();
+    }
+
+    document.getElementById("orderNumberInput").focus();
+  });
+
+  document.getElementById("identityCancelBtn").addEventListener("click", closeIdentityOverlay);
+
+  // Order number -> Enter moves to product type
+  document.getElementById("orderNumberInput").addEventListener("keydown", (e) => {
+    if(e.key === "Enter"){
+      e.preventDefault();
+      document.getElementById("productTypeSelect").focus();
+    }
+  });
+
+  document.getElementById("orderNumberInput").addEventListener("input", () => {
+    saveActiveDraft();
+    updateSubmitEnabled();
+  });
+
+  document.getElementById("productTypeSelect").addEventListener("change", () => {
+    // For QC, changing Product Type can add/remove the product-specific
+    // checklist while preserving already-checked general QC items.
+    if(currentRole === ROLE_QC){
+      reloadChecklist(true);
+    }
+    saveActiveDraft();
+    updateSubmitEnabled();
+  });
+
+  document.getElementById("assignedDASelect").addEventListener("change", () => {
+    renderRecentDAChips();
+    saveActiveDraft();
+    updateSubmitEnabled();
+  });
+
+  document.getElementById("orderStageSelect").addEventListener("change", () => {
+    const val = document.getElementById("orderStageSelect").value;
+    document.querySelectorAll("#orderStagePills .option-pill").forEach(btn => {
+      btn.setAttribute("aria-pressed", btn.dataset.stage === val ? "true" : "false");
+    });
+    updateReasonField();
+    saveActiveDraft();
+    updateSubmitEnabled();
+  });
+  document.getElementById("reasonSelect").addEventListener("change", () => {
+    saveActiveDraft();
+    updateSubmitEnabled();
+  });
+
+  // Expand / Collapse all checklist categories
+  const toggleAllBtn = document.getElementById("toggleAllCategoriesBtn");
+  if(toggleAllBtn){
+    toggleAllBtn.addEventListener("click", toggleAllCategories);
+  }
+
+  // Checklist checkbox changes (delegated once here, not re-attached on rerender)
+  document.getElementById("checklistContainer").addEventListener("change", handleChecklistChange);
+
+  // Submit
+  document.getElementById("submitBtn").addEventListener("click", handleSubmit);
+}
+
+function init(){
+  renderUserDropdownOptions("", "");
+  renderAssignedDAOptions("", "");
+  renderTodayDate();
+  checkConfigWarning();
+  initEventListeners();
+
+  currentUser = getStoredUser();
+  currentRole = getStoredRole();
+  renderIdentityBar();
+
+  if(currentUser && currentRole){
+    applyRoleToForm(true);
+  }else{
+    // Nothing usable stored yet -- still render an empty checklist
+    // shell so the page isn't broken, then prompt for identity.
+    renderProductTypeOptions();
+    renderOrderStageOptions();
+    updateOverallProgress();
+    updateClearButtonState();
+    openIdentityOverlay(false);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
