@@ -1191,6 +1191,117 @@ button.status-pill.bad:hover{
 @media (min-width: 700px){
   .stamp-number{ font-size: 68px; }
 }
+
+/* ============================================================
+   NOTES & GUIDES HUB (doc/note, doc/product_limit, doc/proof_guide.md)
+   ============================================================ */
+.guide-controls-grid{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.guide-controls-grid .field{
+  flex: 1 1 200px;
+  margin-bottom: 0;
+}
+.guide-controls-grid .field input{
+  padding: 9px 11px;
+  font-size: 14.5px;
+}
+.guide-filter-pills{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.guide-section-title{
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+  margin: 16px 0 8px 2px;
+  text-transform: uppercase;
+}
+.guide-card{
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 10px;
+}
+.guide-card-header{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.guide-card-title{
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  margin: 0;
+}
+.guide-badge{
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: var(--radius);
+  background: #F1F0EC;
+  color: var(--ink-soft);
+  border: 1px solid var(--border);
+}
+.copy-note-btn{
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  padding: 5px 11px;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+.copy-note-btn.copied{
+  background: var(--pass);
+}
+.guide-note-body{
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: #F9F8F6;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.guide-note-hint{
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-bottom: 6px;
+  font-style: italic;
+}
+.guide-list{
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.guide-list li{
+  margin-bottom: 4px;
+}
+.guide-list li:last-child{
+  margin-bottom: 0;
+}
 </style>
 </head>
 <body>
@@ -1208,6 +1319,7 @@ button.status-pill.bad:hover{
      ============================================================ -->
 <nav class="segmented" id="mainNav" aria-label="Main navigation">
   <button type="button" class="seg-btn active" data-view="log">LOG ENTRY</button>
+  <button type="button" class="seg-btn" data-view="guides">NOTES &amp; GUIDES</button>
   <button type="button" class="seg-btn" data-view="performance">
     MY PERFORMANCE <span id="navUnsyncedBadge" class="nav-badge hidden" title="Unsynced submissions on this device">0</span>
   </button>
@@ -1276,6 +1388,35 @@ button.status-pill.bad:hover{
         <!-- populated by JS -->
       </div>
     </div>
+  </section>
+
+  <!-- ================= NOTES & GUIDES VIEW (doc/ integration) ================= -->
+  <section id="view-guides" class="view" aria-labelledby="guidesHeading">
+    <h1 id="guidesHeading" class="visually-hidden">Proofing Notes, Product Limitations, and Proofing Guide</h1>
+
+    <div class="ticket">
+      <h2>
+        <span>PROOFING NOTES, PRODUCT LIMITS &amp; GUIDE</span>
+      </h2>
+      <div class="guide-controls-grid">
+        <div class="field">
+          <label for="guideSearchInput">Search Notes, Limits &amp; Rules</label>
+          <input type="search" id="guideSearchInput" placeholder="e.g. foil, letterpress, QR code, comma, address, Disney&hellip;" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="noteCustomerNameInput">Customer First Name (Auto-fills Notes)</label>
+          <input type="text" id="noteCustomerNameInput" placeholder="e.g. Sarah" autocomplete="off">
+        </div>
+      </div>
+      <div class="guide-filter-pills" id="guideCategoryPills" role="group" aria-label="Filter guide category">
+        <button type="button" class="option-pill" data-guide-cat="all" aria-pressed="true">ALL</button>
+        <button type="button" class="option-pill" data-guide-cat="notes" aria-pressed="false">CUSTOMER NOTES</button>
+        <button type="button" class="option-pill" data-guide-cat="limits" aria-pressed="false">PRODUCT LIMITATIONS</button>
+        <button type="button" class="option-pill" data-guide-cat="rules" aria-pressed="false">PROOFING GUIDE</button>
+      </div>
+    </div>
+
+    <div id="guidesContentWrap"><!-- populated by JS --></div>
   </section>
 
 </main>
@@ -3173,6 +3314,344 @@ function renderLedger(history){
 
 
 /* ================================================================
+   SECTION 7B: NOTES, PRODUCT LIMITATIONS & PROOFING GUIDE (doc/)
+   ================================================================ */
+const PROOF_NOTES_DATA = [
+  {
+    title: "General Response To Requests",
+    tag: "NOTE TEMPLATE",
+    body: "Hello [CUSTOMER FIRST NAME],\nThank you for your notes. I made the following changes:\n\n- A brief summary of request/DA change\n- A brief summary of request/DA change\n- A brief summary of request/DA change\nIf everything looks perfect, simply approve your proof for print. If you’d like to make additional changes, I’d be happy to help. Thank you for choosing Minted!"
+  },
+  {
+    title: "General Note Without Design Requests",
+    tag: "NOTE TEMPLATE",
+    body: "Hello [FIRST NAME],\nThank you for your order.\nIf everything looks perfect, simply approve your proof for print. If you’d like to make additional changes, I’d be happy to help. Thanks for choosing Minted!"
+  },
+  {
+    title: "Reproof Note",
+    tag: "NOTE TEMPLATE",
+    body: "Hello [First Name],\nI reviewed your notes and appreciate your feedback. I made the following changes:\n• A brief summary of request/DA change\n• A brief summary of request/DA change\n• A brief summary of request/DA change\nIf everything looks ready, please approve your design for print."
+  },
+  {
+    title: "Foil Note",
+    tag: "FOIL",
+    body: "The [ELEMENTS] will be pressed in [COLOR] foil as you requested. Keep in mind that this is just a preview and your final printed product will have real hand-pressed foil with a luxurious, shiny finish."
+  },
+  {
+    title: "RCP Design Changes",
+    tag: "ADDRESSING",
+    body: "For envelopes containing recipient address printing, we’re unable to provide a proof, and the colors, fonts and design elements cannot be modified."
+  },
+  {
+    title: "RAP And RCP Design Changes",
+    tag: "ADDRESSING",
+    body: "For envelopes containing both return and recipient address printing, we’re unable to provide a proof, and the colors, fonts and design elements cannot be modified."
+  },
+  {
+    title: "General Letterpress Note",
+    tag: "LETTERPRESS",
+    body: "Best wishes on your upcoming wedding! Your requested colors will be produced with letterpress printing. Please note that your final printed product uses Pantone ink and may vary slightly from the colors seen on our website. If everything looks perfect, simply approve your proof for print. If you’d like to make additional changes, I’d be happy to help."
+  },
+  {
+    title: "Multiple Options",
+    tag: "OPTIONS",
+    body: "I have created multiple versions for your [INSERT ITEM HERE]. The major difference between the [INSERT NUMBER OF VERSIONS HERE] is [DESCRIBE DIFFERENCES HERE]. This option [DESCRIBE DETAILS HERE]."
+  },
+  {
+    title: "Modifying RCP Elements [Postcards]",
+    tag: "POSTCARDS",
+    body: "Thank you for your note about changing the [ELEMENT] of your recipient address printing. The colors, design elements, and fonts for recipient addressing cannot be modified on our postcards."
+  },
+  {
+    title: "Validating QR Codes",
+    tag: "QR CODE",
+    body: "Concerning data privacy, we are unable to confirm or validate QR codes provided by customers. Please test your QR code as seen in your digital proof before approving your proof for print."
+  },
+  {
+    title: "Uploading A New Photo",
+    tag: "PHOTOS",
+    hint: "Only use if the original SKU has a photo; otherwise use 'Uploading Photo, Logo, or Image on a Non-Photo SKU'.",
+    body: "I noticed your interest in changing photos. You can upload a replacement photo by clicking “change photo” at the bottom of your proof. If you have any questions, please visit minted.com/help."
+  },
+  {
+    title: "Uploading Photo, Logo, or Image on a Non-Photo SKU",
+    tag: "PHOTOS",
+    body: "Hello [First Name],\nI’d be happy to include a [ITEM] in your design. Please send an email to help@minted.com, with a file (.jpg, .png, .gif) of at least 500 KB attached, using the subject line “Add a [ITEM] to My Design” and your order number. Then, request a change to your proof and let us know how you would like your [ITEM] incorporated. If you have any questions, please visit minted.com/help."
+  },
+  {
+    title: "Concerned About Photo Quality",
+    tag: "PHOTOS",
+    body: "I noticed your image is [ISSUE], which may not print well. If you’d like to change the photo, you can upload a replacement photo by clicking “change photo” at the bottom of your proof."
+  },
+  {
+    title: "RAP Preview Not Updating",
+    tag: "ADDRESSING",
+    body: "Thank you for updating your note.\nDue to a preview error, the preview of your return address isn’t displaying properly. I made sure the return address and name on your envelopes read:\n[Enter correct name and address here]\nIf you have any questions, please get in touch with us at minted.com/help."
+  },
+  {
+    title: "Adding Back Of Card Printing",
+    tag: "BACK OF CARD",
+    body: "I noticed your interest in adding to the back of your card.\nI’d be happy to make this customization for you. Our back-of-card printing comes to an additional fee of $[##] for the quantity of cards you’ve purchased. [This fee includes your [##]% discount and any local taxes.]\nIf you’d like to continue with back-of-card printing, please request a change and leave a note approving the fee. If you’re happy with your card as-is and would no longer like printing on the back of your card, simply approve your design for print."
+  },
+  {
+    title: "Missing Reply-By Date",
+    tag: "COPY",
+    body: "I noticed that you didn’t have a chance to include a reply-by date on your card. If you’d like to include one, please leave me a note with your preferred date."
+  },
+  {
+    title: "Updating Multiple Addresses At Once",
+    tag: "ADDRESSING",
+    body: "You can add or edit your recipient address from within your address book at minted.com/addressbook/my-account. If you need to modify more than 10 entries, I recommend you upload a new spreadsheet of addresses. You’re free to edit your addresses at any point of the proofing process, however, we cannot change any addresses after you’ve approved your final item for print. If you have any questions, please visit minted.com/help."
+  },
+  {
+    title: "Adding Liner",
+    tag: "ENVELOPES",
+    body: "I noticed your interest in adding a liner to your order. Please note that we're unable to add a liner after the order has been placed. However, you can place a separate order for your liner at https://www.minted.com/search?s=liner&feature=search&event=type&value=liner. You can reach us at minted.com/help to assist you with your order."
+  }
+];
+
+const PRODUCT_LIMITS_DATA = [
+  {
+    title: "Applies in All Types of Cards",
+    items: [
+      "Changing card format, particularly in size.",
+      "Adding, removing, or changing the shape of the card.",
+      "Using a card design from a different community artist.",
+      "Adding backer printing without price adjustment (except for Thank You cards).",
+      "Removing backer printing without price adjustment (except for Thank You cards).",
+      "Back-of-card printing in any letterpressed cards.",
+      "Adding an item to an order that has already been placed.",
+      "Changing foil color post-proof (we can only change foil color on the first round; if requested later, reach out to Team Leads and SMEs).",
+      "Creating a QR code for a non-Minted website."
+    ]
+  },
+  {
+    title: "Logo Limitations",
+    items: [
+      "Removing the logo for standard cards is not allowed.",
+      "Editing the logo in any card type is not allowed.",
+      "Changing font color of standard Minted Logo (Black and White color only).",
+      "Disney logo cannot be removed or edited; we can only change color for visibility."
+    ]
+  },
+  {
+    title: "Foil-Pressed Product Limitations",
+    items: [
+      "Editing foil elements.",
+      "Removing foil elements.",
+      "Moving foil elements.",
+      "Adding foil elements.",
+      "Foil on Back of Card (BOC) is not available.",
+      "Multiple foil colors in a single order."
+    ]
+  },
+  {
+    title: "Folded Cards & Photo Letterpress & Postcards",
+    items: [
+      "Folded Cards: Interior printing for SKUs with blank inside (always check the order summary).",
+      "Photo Letterpress Cards: Editing letterpress elements on Photo Letterpress cards.",
+      "Postcards: Editing RCP elements or adding RCP on a Thank You postcard."
+    ]
+  },
+  {
+    title: "All-In-One (AIO) Cards",
+    items: [
+      "Customizing the fonts and colors of the addressing portions of an All-In-One invitation.",
+      "Cannot modify or remove the Minted logo on All-In-One invitations.",
+      "Available in foil-press printing, but NOT Custom Foil Text (CFT).",
+      "Not available with letterpress printing.",
+      "Only offered in portrait orientation.",
+      "The RCP on AIO can’t be moved or edited in any way (fonts, colors, tracking, and casing can’t be changed).",
+      "Any elements that are not part of the RCP textbox can be edited."
+    ]
+  },
+  {
+    title: "Minted x Disney & PYOD (Print Your Own Design)",
+    items: [
+      "Minted x Disney: Never make edits of any kind to Disney artwork (cannot add, remove, recolor, resize, or move Disney artwork/elements).",
+      "PYOD: Do not make any edits to the customer's provided design beyond what they upload to the customizer (exceptions: simple exposure, saturation, or tint adjustments).",
+      "PYOD: Do not convert the customer's provided design to CFT or letterpress.",
+      "PYOD: Proactively remove the artist's name from the Minted logo for PYOD orders, but never remove the Minted logo itself (exception: wedding and sub-wedding orders)."
+    ]
+  }
+];
+
+const PROOF_GUIDE_DATA = [
+  {
+    title: "Dates & Commas",
+    items: [
+      "Month + Year: No comma is needed between a month (or holiday) and a year. Ex: 'August 2011', 'Christmas 2005'.",
+      "Day of Week + Date: Use a comma to set a day off from the date, and a second comma if continuing a sentence. Ex: 'Wednesday, August 31, and the report was issued...'",
+      "Inverted Dates (Date Month Year): No comma is needed between date, month, and year. Ex: '19 January 1996'."
+    ]
+  },
+  {
+    title: "Address Formatting (1-Line vs. 2-Line)",
+    items: [
+      "One-Line Address: 'Street, City, State Zip' — Ex: '12 Meadowbrook Lane, Phoenixville, PA 19460' or '12 Meadowbrook Ln., Phoenixville, PA 19460'.",
+      "Two-Line Address: NO comma should be added at the end of the street line regardless of whether it ends in an abbreviation (use a period for the abbreviation or remove the comma). Ex: '12 Meadowbrook Ln' / 'Phoenixville, PA 19460'.",
+      "Apartment Numbers: Ex: '3200 W Colfax Ave., Apt. 550, Denver, CO 80204' (always check Google and ask TLs/SMEs if uncertain)."
+    ]
+  },
+  {
+    title: "Time, 'o'clock', 'Half past' & Spelled-Out Hyphens",
+    items: [
+      "Spelled-Out Time: 'five thirty' → 'five-thirty'; 'five thirty five' → 'five thirty-five'.",
+      "Spelled-Out Year: 'Two thousand twenty-three' or 'Twenty twenty-three'.",
+      "Consistency Rule: An order does NOT need to be rejected if the format is consistent without a hyphen. However, if a hyphen is used on the Year, then Time MUST also be hyphenated for consistency.",
+      "Using 'o'clock': Only use with exact hours ('five o'clock'). Never use with 'half past' ('half past four o'clock' is redundant) or minutes.",
+      "'Half past': Always two separate words without a hyphen ('half past', never 'half-past')."
+    ]
+  },
+  {
+    title: "Company Names & Registries",
+    items: [
+      "Proactively correct company/registry spelling and formatting on Round 1 (if the customer asks to revert on Round 2, honor their preference).",
+      "Standard Registry Formats: 'Babylist' or 'babylist' (both correct), 'buybuyBaby', 'Bed Bath & Beyond', 'Williams-Sonoma', 'Crate and Barrel'."
+    ]
+  }
+];
+
+let activeGuideCategory = "all";
+
+function formatCustomerNoteBody(rawBody, customerName){
+  const cleanName = (customerName || "").trim();
+  if(!cleanName) return rawBody;
+  return rawBody.replace(/\[(CUSTOMER )?FIRST NAME\]/gi, cleanName);
+}
+
+function renderGuidesView(){
+  const wrap = document.getElementById("guidesContentWrap");
+  if(!wrap) return;
+
+  const query = (document.getElementById("guideSearchInput")?.value || "").trim().toLowerCase();
+  const customerName = document.getElementById("noteCustomerNameInput")?.value || "";
+
+  const sectionsHTML = [];
+
+  // 1. Customer Notes
+  if(activeGuideCategory === "all" || activeGuideCategory === "notes"){
+    const matchedNotes = PROOF_NOTES_DATA.filter(n =>
+      !query ||
+      n.title.toLowerCase().includes(query) ||
+      n.tag.toLowerCase().includes(query) ||
+      n.body.toLowerCase().includes(query)
+    );
+
+    if(matchedNotes.length > 0){
+      sectionsHTML.push('<div class="guide-section-title">Customer Proofing Notes (' + matchedNotes.length + ')</div>');
+      matchedNotes.forEach((n, idx) => {
+        const formattedBody = formatCustomerNoteBody(n.body, customerName);
+        const hintHTML = n.hint ? '<div class="guide-note-hint">' + escapeHTML(n.hint) + '</div>' : '';
+        sectionsHTML.push(
+          '<div class="guide-card">' +
+            '<div class="guide-card-header">' +
+              '<div>' +
+                '<h3 class="guide-card-title">' + escapeHTML(n.title) + '</h3>' +
+              '</div>' +
+              '<div class="header-right">' +
+                '<span class="guide-badge">' + escapeHTML(n.tag) + '</span>' +
+                '<button type="button" class="copy-note-btn" data-note-idx="' + idx + '" data-note-text="' + escapeHTML(formattedBody) + '">COPY NOTE</button>' +
+              '</div>' +
+            '</div>' +
+            hintHTML +
+            '<div class="guide-note-body">' + escapeHTML(formattedBody) + '</div>' +
+          '</div>'
+        );
+      });
+    }
+  }
+
+  // 2. Product Limitations
+  if(activeGuideCategory === "all" || activeGuideCategory === "limits"){
+    const matchedLimits = PRODUCT_LIMITS_DATA.map(group => {
+      const filteredItems = group.items.filter(item =>
+        !query ||
+        group.title.toLowerCase().includes(query) ||
+        item.toLowerCase().includes(query)
+      );
+      return { title: group.title, items: filteredItems };
+    }).filter(g => g.items.length > 0);
+
+    if(matchedLimits.length > 0){
+      sectionsHTML.push('<div class="guide-section-title">Product Limitations (' + matchedLimits.length + ' groups)</div>');
+      matchedLimits.forEach(group => {
+        sectionsHTML.push(
+          '<div class="guide-card">' +
+            '<div class="guide-card-header">' +
+              '<h3 class="guide-card-title">' + escapeHTML(group.title) + '</h3>' +
+              '<span class="guide-badge">PRODUCT LIMIT</span>' +
+            '</div>' +
+            '<ul class="guide-list">' +
+              group.items.map(item => '<li>' + escapeHTML(item) + '</li>').join('') +
+            '</ul>' +
+          '</div>'
+        );
+      });
+    }
+  }
+
+  // 3. Proofing & Punctuation Guide
+  if(activeGuideCategory === "all" || activeGuideCategory === "rules"){
+    const matchedRules = PROOF_GUIDE_DATA.map(group => {
+      const filteredItems = group.items.filter(item =>
+        !query ||
+        group.title.toLowerCase().includes(query) ||
+        item.toLowerCase().includes(query)
+      );
+      return { title: group.title, items: filteredItems };
+    }).filter(g => g.items.length > 0);
+
+    if(matchedRules.length > 0){
+      sectionsHTML.push('<div class="guide-section-title">Proofing &amp; Punctuation Guide (' + matchedRules.length + ' groups)</div>');
+      matchedRules.forEach(group => {
+        sectionsHTML.push(
+          '<div class="guide-card">' +
+            '<div class="guide-card-header">' +
+              '<h3 class="guide-card-title">' + escapeHTML(group.title) + '</h3>' +
+              '<span class="guide-badge">PROOF GUIDE</span>' +
+            '</div>' +
+            '<ul class="guide-list">' +
+              group.items.map(item => '<li>' + escapeHTML(item) + '</li>').join('') +
+            '</ul>' +
+          '</div>'
+        );
+      });
+    }
+  }
+
+  if(sectionsHTML.length === 0){
+    wrap.innerHTML = '<div class="ticket"><div class="empty-note">No notes, limitations, or proofing rules match your search.</div></div>';
+    return;
+  }
+
+  wrap.innerHTML = sectionsHTML.join("");
+
+  wrap.querySelectorAll(".copy-note-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const textToCopy = btn.getAttribute("data-note-text") || "";
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(textToCopy);
+      }else{
+        const ta = document.createElement("textarea");
+        ta.value = textToCopy;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      btn.textContent = "✓ COPIED";
+      btn.classList.add("copied");
+      setTimeout(() => {
+        btn.textContent = "COPY NOTE";
+        btn.classList.remove("copied");
+      }, 1400);
+    });
+  });
+}
+
+
+/* ================================================================
    SECTION 8: EVENT LISTENERS / APP INIT
    ================================================================ */
 function escapeHTML(str){
@@ -3193,6 +3672,8 @@ function switchView(viewName){
 
   if(viewName === "performance"){
     renderPerformanceView();
+  }else if(viewName === "guides"){
+    renderGuidesView();
   }
 }
 
@@ -3552,6 +4033,25 @@ function initEventListeners(){
 
   // Checklist checkbox changes (delegated once here, not re-attached on rerender)
   document.getElementById("checklistContainer").addEventListener("change", handleChecklistChange);
+
+  // Notes & Guides search, customer first name live fill, and category filter pills
+  const guideSearchInput = document.getElementById("guideSearchInput");
+  if(guideSearchInput){
+    guideSearchInput.addEventListener("input", renderGuidesView);
+  }
+  const noteCustomerNameInput = document.getElementById("noteCustomerNameInput");
+  if(noteCustomerNameInput){
+    noteCustomerNameInput.addEventListener("input", renderGuidesView);
+  }
+  document.querySelectorAll("#guideCategoryPills .option-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeGuideCategory = btn.dataset.guideCat || "all";
+      document.querySelectorAll("#guideCategoryPills .option-pill").forEach(p => {
+        p.setAttribute("aria-pressed", p === btn ? "true" : "false");
+      });
+      renderGuidesView();
+    });
+  });
 
   // Submit
   document.getElementById("submitBtn").addEventListener("click", handleSubmit);

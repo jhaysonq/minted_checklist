@@ -218,6 +218,90 @@
     return issues;
   }
 
+  // Checks Proofing Guide rules from doc/proof_guide.md:
+  // 1. No comma between Month (or Holiday) and Year (e.g., "August, 2026" -> "August 2026")
+  // 2. No comma in inverted dates (e.g., "19 January, 2026" -> "19 January 2026")
+  // 3. No trailing comma on line 1 of a 2-line address before City, ST ZIP
+  // 4. "o'clock" only with exact hours (never "half past ... o'clock" or "thirty o'clock")
+  // 5. "Half past" must not be hyphenated ("half-past" -> "half past")
+  // 6. Company & Registry name formatting (Williams-Sonoma, Crate and Barrel, Bed Bath & Beyond, buybuyBaby)
+  function checkProofGuideRules(text) {
+    var findings = [];
+    var m;
+
+    // Rule 1: Month + comma + Year (when not preceded by a day number)
+    var monthYearCommaRegex = /(?:^|[^\d\s]\s+)\b(January|February|March|April|May|June|July|August|September|October|November|December|Christmas|Easter|Thanksgiving|Hanukkah),\s+(\d{4})\b/ig;
+    while ((m = monthYearCommaRegex.exec(text)) !== null) {
+      findings.push({
+        category: "Proof Guide / Date",
+        message: 'No comma needed between month/holiday and year: "' + m[1] + ", " + m[2] + '" -> "' + m[1] + " " + m[2] + '"'
+      });
+    }
+
+    // Rule 2: Inverted date with comma (e.g., "19 January, 2026" or "19, January 2026")
+    var invertedDateCommaRegex = /\b(\d{1,2})(?:,\s*|\s+)(January|February|March|April|May|June|July|August|September|October|November|December),\s*(\d{4})\b/ig;
+    while ((m = invertedDateCommaRegex.exec(text)) !== null) {
+      findings.push({
+        category: "Proof Guide / Date",
+        message: 'No comma needed in inverted date: "' + m[0] + '" -> "' + m[1] + " " + m[2] + " " + m[3] + '"'
+      });
+    }
+
+    // Rule 3: 2-line address with trailing comma at the end of the street line
+    var twoLineAddrCommaRegex = /(\d+\s+[^\r\n,]+),\s*[\r\n]+\s*([A-Za-z\.\s]+,\s*[A-Z]{2}\s+\d{5})/g;
+    while ((m = twoLineAddrCommaRegex.exec(text)) !== null) {
+      findings.push({
+        category: "Proof Guide / Address",
+        message: '2-line address should not have a comma at the end of the street line: "' + trimStr(m[1]) + ',"'
+      });
+    }
+
+    // Rule 4: "o'clock" used with "half past" or non-exact hour minutes
+    if (/\bhalf[\s\-]+past\s+[a-z]+\s+o['\u2019]clock\b/i.test(text) ||
+        /\b(?:fifteen|twenty|thirty|forty|forty[\s\-]?five|fifty)\s+o['\u2019]clock\b/i.test(text)) {
+      findings.push({
+        category: "Proof Guide / Time",
+        message: '"o\'clock" should only be used with exact hours (never with "half past" or minutes).'
+      });
+    }
+
+    // Rule 5: "half-past" with a hyphen
+    if (/\bhalf-past\b/i.test(text)) {
+      findings.push({
+        category: "Proof Guide / Time",
+        message: '"Half past" are separate words and should not have a hyphen ("half-past" -> "half past").'
+      });
+    }
+
+    // Rule 6: Company & Registry spelling/formatting
+    if (/\bWilliams\s+Sonoma\b/i.test(text)) {
+      findings.push({
+        category: "Proof Guide / Registry",
+        message: 'Registry formatting: "Williams Sonoma" should be hyphenated as "Williams-Sonoma".'
+      });
+    }
+    if (/\bCrate\s*&\s*Barrel\b/i.test(text)) {
+      findings.push({
+        category: "Proof Guide / Registry",
+        message: 'Registry formatting: "Crate & Barrel" should be spelled out as "Crate and Barrel".'
+      });
+    }
+    if (/\bBed\s+Bath\s+and\s+Beyond\b/i.test(text)) {
+      findings.push({
+        category: "Proof Guide / Registry",
+        message: 'Registry formatting: "Bed Bath and Beyond" should use ampersand: "Bed Bath & Beyond".'
+      });
+    }
+    if (/\bbuy\s+buy\s+baby\b/i.test(text)) {
+      findings.push({
+        category: "Proof Guide / Registry",
+        message: 'Registry formatting: "buy buy baby" should be formatted as "buybuyBaby".'
+      });
+    }
+
+    return findings;
+  }
+
   // Extracts website URLs from text so DA/QC can test them in 1 click
   function extractWebsiteURLs(text) {
     var urls = [];
@@ -405,6 +489,9 @@
     var hadScriptMiterJoin = false;
     var hadSafetyMargin = false;
     var hadHyphenBreak = false;
+    var hadProofGuideIssue = false;
+    var spelledYearHyphenated = null; // true if "twenty-three", false if "twenty three"
+    var spelledTimeHyphenated = null; // true if "five-thirty", false if "five thirty"
     var cmykSamples = []; // { c, m, y, k, label, item }
 
     for (var t = 0; t < doc.textFrames.length; t++) {
@@ -443,7 +530,7 @@
         addEntry("FAIL", "Text / Dates", "Day-of-Week mismatch: " + dateIssues[d], tf);
       }
 
-      // 2e. Zip Code & Website URL checks
+      // 2e. Zip Code, Website URL & Proofing Guide checks (doc/proof_guide.md)
       var zipIssues = checkZipAndPhoneIssues(raw);
       for (var z = 0; z < zipIssues.length; z++) {
         addEntry("WARN", "Text / Zip", zipIssues[z] + ' in "' + snippet + '"', tf);
@@ -452,6 +539,23 @@
       for (var u = 0; u < urls.length; u++) {
         report.detectedURLs.push(urls[u]);
         addEntry("WARN", "Website URL", 'Verify URL works & check case/password: ' + urls[u], tf);
+      }
+      var pgIssues = checkProofGuideRules(raw);
+      for (var pg = 0; pg < pgIssues.length; pg++) {
+        hadProofGuideIssue = true;
+        addEntry("WARN", pgIssues[pg].category, pgIssues[pg].message, tf);
+      }
+
+      // Check spelled-out year & time hyphenation consistency across document
+      if (/\btwenty[\s\-]+(twenty|thirty)\s*-\s*(one|two|three|four|five|six|seven|eight|nine)\b/i.test(raw)) {
+        spelledYearHyphenated = true;
+      } else if (/\btwenty\s+(twenty|thirty)\s+(one|two|three|four|five|six|seven|eight|nine)\b/i.test(raw)) {
+        if (spelledYearHyphenated === null) spelledYearHyphenated = false;
+      }
+      if (/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*-\s*(fifteen|thirty|forty|forty-five)\b/i.test(raw)) {
+        spelledTimeHyphenated = true;
+      } else if (/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(fifteen|thirty|forty)\b/i.test(raw)) {
+        if (spelledTimeHyphenated === null) spelledTimeHyphenated = false;
       }
 
       // 2f. Stock / Placeholder text check
@@ -572,6 +676,11 @@
     if (!hadSmallFont) addEntry("PASS", "Typography", "All visible text meets the " + minFontPt + " pt minimum size.", null);
     if (!hadScriptTracking) addEntry("PASS", "Fonts", "All script font tracking is set to 0.", null);
     if (!hadSafetyMargin) addEntry("PASS", "Safety Zone", 'All visible text is >= 0.225" inside artboard edges.', null);
+    if (spelledYearHyphenated !== null && spelledTimeHyphenated !== null && spelledYearHyphenated !== spelledTimeHyphenated) {
+      addEntry("WARN", "Proof Guide / Hyphen", "Spelled-out Year and Time hyphenation are inconsistent (if hyphen is used on Year, Time must also be hyphenated).", null);
+    } else if (!hadProofGuideIssue) {
+      addEntry("PASS", "Proof Guide", "Dates, 2-line addresses, 'o'clock'/'half past', and registries follow Proofing Guide.", null);
+    }
 
     // 2j. Check FOC vs BOC CMYK color consistency (near-miss CMYK values within 1..7 delta)
     for (var c1 = 0; c1 < cmykSamples.length; c1++) {
@@ -710,6 +819,10 @@
         addEntry("FAIL", "Letterpress", "Extra or improperly named layer(s) (must be Pantone code, no spaces, ending in 'U'): " + badLayerNames.join(", "), null);
       } else if (colorLayerCount > 0) {
         addEntry("PASS", "Letterpress", "All " + colorLayerCount + " layer(s) follow Pantone naming (no spaces, capital 'U').", null);
+      }
+
+      if (doc.artboards.length > 1) {
+        addEntry("WARN", "Product Limit", "Multiple artboards detected -- remember Back of Card printing is NOT allowed on any Letterpress card.", null);
       }
     }
 
@@ -1053,6 +1166,7 @@
   toolbarSpacer.alignment = ["fill", "center"];
 
   var safetyGuidesBtn = toolbarPanel.add("button", undefined, 'Toggle 0.225" Safety Guides');
+  var notesGuideBtn = toolbarPanel.add("button", undefined, "Notes & Limits Guide");
   var rescanBtn = toolbarPanel.add("button", undefined, "Re-Scan");
 
   // ==========================================================================
@@ -1277,6 +1391,144 @@
   modeDropdown.onChange = refreshAuditDisplay;
   showPassedChk.onClick = refreshAuditDisplay;
   rescanBtn.onClick = refreshAuditDisplay;
+
+  // Companion Reference Dialog: Customer Notes (doc/note), Product Limits (doc/product_limit), Proofing Guide (doc/proof_guide.md)
+  var PROOF_NOTES_LIBRARY = [
+    {
+      title: "1. General Response To Requests",
+      body: "Hello [CUSTOMER FIRST NAME],\r\nThank you for your notes. I made the following changes:\r\n\r\n- A brief summary of request/DA change\r\n- A brief summary of request/DA change\r\n- A brief summary of request/DA change\r\n\r\nIf everything looks perfect, simply approve your proof for print. If you\u2019d like to make additional changes, I\u2019d be happy to help. Thank you for choosing Minted!"
+    },
+    {
+      title: "2. General Note Without Design Requests",
+      body: "Hello [CUSTOMER FIRST NAME],\r\nThank you for your order.\r\nIf everything looks perfect, simply approve your proof for print. If you\u2019d like to make additional changes, I\u2019d be happy to help. Thanks for choosing Minted!"
+    },
+    {
+      title: "3. Reproof Note",
+      body: "Hello [CUSTOMER FIRST NAME],\r\nI reviewed your notes and appreciate your feedback. I made the following changes:\r\n\u2022 A brief summary of request/DA change\r\n\u2022 A brief summary of request/DA change\r\n\u2022 A brief summary of request/DA change\r\nIf everything looks ready, please approve your design for print."
+    },
+    {
+      title: "4. Foil Note",
+      body: "The [ELEMENTS] will be pressed in [COLOR] foil as you requested. Keep in mind that this is just a preview and your final printed product will have real hand-pressed foil with a luxurious, shiny finish."
+    },
+    {
+      title: "5. General Letterpress Note",
+      body: "Best wishes on your upcoming wedding! Your requested colors will be produced with letterpress printing. Please note that your final printed product uses Pantone ink and may vary slightly from the colors seen on our website. If everything looks perfect, simply approve your proof for print. If you\u2019d like to make additional changes, I\u2019d be happy to help."
+    },
+    {
+      title: "6. Concerned About Photo Quality (< 240 PPI)",
+      body: "I noticed your image is [ISSUE / low resolution], which may not print well. If you\u2019d like to change the photo, you can upload a replacement photo by clicking \u201Cchange photo\u201D at the bottom of your proof."
+    },
+    {
+      title: "7. Uploading A New Photo (Photo SKU)",
+      body: "I noticed your interest in changing photos. You can upload a replacement photo by clicking \u201Cchange photo\u201D at the bottom of your proof. If you have any questions, please visit minted.com/help."
+    },
+    {
+      title: "8. Uploading Photo, Logo, or Image on a Non-Photo SKU",
+      body: "Hello [CUSTOMER FIRST NAME],\r\nI\u2019d be happy to include a [ITEM] in your design. Please send an email to help@minted.com, with a file (.jpg, .png, .gif) of at least 500 KB attached, using the subject line \u201CAdd a [ITEM] to My Design\u201D and your order number. Then, request a change to your proof and let us know how you would like your [ITEM] incorporated. If you have any questions, please visit minted.com/help."
+    },
+    {
+      title: "9. RCP Design Changes",
+      body: "For envelopes containing recipient address printing, we\u2019re unable to provide a proof, and the colors, fonts and design elements cannot be modified."
+    },
+    {
+      title: "10. RAP And RCP Design Changes",
+      body: "For envelopes containing both return and recipient address printing, we\u2019re unable to provide a proof, and the colors, fonts and design elements cannot be modified."
+    },
+    {
+      title: "11. Modifying RCP Elements [Postcards]",
+      body: "Thank you for your note about changing the [ELEMENT] of your recipient address printing. The colors, design elements, and fonts for recipient addressing cannot be modified on our postcards."
+    },
+    {
+      title: "12. Validating QR Codes",
+      body: "Concerning data privacy, we are unable to confirm or validate QR codes provided by customers. Please test your QR code as seen in your digital proof before approving your proof for print."
+    },
+    {
+      title: "13. Multiple Options",
+      body: "I have created multiple versions for your [INSERT ITEM HERE]. The major difference between the [INSERT NUMBER OF VERSIONS HERE] is [DESCRIBE DIFFERENCES HERE]. This option [DESCRIBE DETAILS HERE]."
+    },
+    {
+      title: "14. RAP Preview Not Updating",
+      body: "Thank you for updating your note.\r\nDue to a preview error, the preview of your return address isn\u2019t displaying properly. I made sure the return address and name on your envelopes read:\r\n[Enter correct name and address here]\r\nIf you have any questions, please get in touch with us at minted.com/help."
+    },
+    {
+      title: "15. Adding Back Of Card Printing",
+      body: "I noticed your interest in adding to the back of your card.\r\nI\u2019d be happy to make this customization for you. Our back-of-card printing comes to an additional fee of $[##] for the quantity of cards you\u2019ve purchased. [This fee includes your [##]% discount and any local taxes.]\r\nIf you\u2019d like to continue with back-of-card printing, please request a change and leave a note approving the fee. If you\u2019re happy with your card as-is and would no longer like printing on the back of your card, simply approve your design for print."
+    },
+    {
+      title: "16. Missing Reply-By Date",
+      body: "I noticed that you didn\u2019t have a chance to include a reply-by date on your card. If you\u2019d like to include one, please leave me a note with your preferred date."
+    },
+    {
+      title: "17. Updating Multiple Addresses At Once",
+      body: "You can add or edit your recipient address from within your address book at minted.com/addressbook/my-account. If you need to modify more than 10 entries, I recommend you upload a new spreadsheet of addresses. You\u2019re free to edit your addresses at any point of the proofing process, however, we cannot change any addresses after you\u2019ve approved your final item for print. If you have any questions, please visit minted.com/help."
+    },
+    {
+      title: "18. Adding Liner After Order Placed",
+      body: "I noticed your interest in adding a liner to your order. Please note that we're unable to add a liner after the order has been placed. However, you can place a separate order for your liner at https://www.minted.com/search?s=liner&feature=search&event=type&value=liner. You can reach us at minted.com/help to assist you with your order."
+    },
+    {
+      title: "19. [REFERENCE] Product Limitations Summary",
+      body: "=== APPLIES TO ALL CARDS ===\r\n\u2022 Cannot change card format/size or card shape\r\n\u2022 Cannot use design from a different community artist\r\n\u2022 Cannot add/remove backer printing without price adjustment (except Thank You cards)\r\n\u2022 No back-of-card printing on ANY Letterpress card\r\n\u2022 Foil color can only be changed on Round 1 (reach out to TL/SME if requested post-proof)\r\n\u2022 Cannot create QR code for non-Minted website\r\n\r\n=== LOGO & DISNEY & PYOD ===\r\n\u2022 Cannot remove or edit Minted logo on standard or All-In-One cards (Black/White only)\r\n\u2022 Disney: Never edit/move/resize/recolor Disney artwork; Disney logo color can only change for visibility\r\n\u2022 PYOD: No edits beyond exposure/saturation/tint; no conversion to CFT/Letterpress; remove artist name from Minted logo (except Wedding/Sub-Wedding)\r\n\r\n=== FOIL / AIO / POSTCARDS ===\r\n\u2022 Standard Foil Pressed: Cannot edit/remove/move/add foil elements, no foil on BOC, no multiple foil colors\r\n\u2022 All-In-One (AIO): Portrait only, available in Foil-Press (NOT CFT or Letterpress), RCP textbox cannot be moved or styled"
+    },
+    {
+      title: "20. [REFERENCE] Proofing & Punctuation Guide",
+      body: "=== DATES & TIMES ===\r\n\u2022 No comma between Month/Holiday and Year: 'August 2011', 'Christmas 2005'\r\n\u2022 Use comma after Day of Week: 'Wednesday, August 31, and...'\r\n\u2022 No comma in inverted dates: '19 January 1996'\r\n\u2022 'o\'clock' ONLY on exact hours ('five o\'clock'); never 'half past four o\'clock'\r\n\u2022 'Half past' has NO hyphen\r\n\u2022 Spelled-out Year & Time hyphens must be consistent ('five-thirty' + 'twenty twenty-three')\r\n\r\n=== ADDRESSES & REGISTRIES ===\r\n\u2022 1-Line Address: '12 Meadowbrook Ln., Phoenixville, PA 19460'\r\n\u2022 2-Line Address: NO comma at end of street line ('12 Meadowbrook Ln' / 'Phoenixville, PA 19460')\r\n\u2022 Registries: 'Babylist', 'buybuyBaby', 'Bed Bath & Beyond', 'Williams-Sonoma', 'Crate and Barrel'"
+    }
+  ];
+
+  notesGuideBtn.onClick = function () {
+    var refDlg = new Window("dialog", "Minted Proofing Notes, Product Limits & Guide");
+    refDlg.orientation = "column";
+    refDlg.alignChildren = ["fill", "top"];
+    refDlg.spacing = 10;
+    refDlg.margins = 16;
+
+    var filterRow = refDlg.add("group");
+    filterRow.orientation = "row";
+    filterRow.alignChildren = ["left", "center"];
+    filterRow.spacing = 8;
+
+    filterRow.add("statictext", undefined, "Template / Guide:");
+    var titles = [];
+    for (var i = 0; i < PROOF_NOTES_LIBRARY.length; i++) {
+      titles.push(PROOF_NOTES_LIBRARY[i].title);
+    }
+    var tplDropdown = filterRow.add("dropdownlist", undefined, titles);
+    tplDropdown.preferredSize = [310, 26];
+
+    filterRow.add("statictext", undefined, "Customer First Name:");
+    var custNameInput = filterRow.add("edittext", [0, 0, 140, 24], "");
+
+    var noteBox = refDlg.add("edittext", [0, 0, 680, 260], "", {
+      multiline: true,
+      scrolling: true
+    });
+
+    function updateNoteText() {
+      var idx = tplDropdown.selection ? tplDropdown.selection.index : 0;
+      var raw = PROOF_NOTES_LIBRARY[idx].body;
+      var cName = trimStr(custNameInput.text);
+      if (cName.length > 0) {
+        raw = raw.replace(/\[(CUSTOMER )?FIRST NAME\]/ig, cName);
+      }
+      noteBox.text = raw;
+      noteBox.active = true;
+    }
+
+    tplDropdown.selection = 0;
+    tplDropdown.onChange = updateNoteText;
+    custNameInput.onChanging = updateNoteText;
+    updateNoteText();
+
+    var refFooter = refDlg.add("group");
+    refFooter.orientation = "row";
+    refFooter.alignment = ["right", "center"];
+    refFooter.add("statictext", undefined, "Tip: Press Ctrl+A then Ctrl+C in the text box above to copy.");
+    refFooter.add("button", undefined, "Close", { name: "ok" });
+
+    refDlg.center();
+    refDlg.show();
+  };
 
   safetyGuidesBtn.onClick = function () {
     var created = toggleSafetyGuidesLayer();
