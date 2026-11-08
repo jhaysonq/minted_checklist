@@ -33,6 +33,7 @@
  */
 
 #target illustrator
+#targetengine "main"
 
 (function () {
   if (app.documents.length === 0) {
@@ -40,15 +41,34 @@
     return;
   }
 
+  // Close any previous floating Preflight palette so we never stack duplicate windows
+  if ($.global.__MintedPreflightPalette) {
+    try {
+      $.global.__MintedPreflightPalette.close();
+    } catch (e) {}
+    $.global.__MintedPreflightPalette = null;
+  }
+
   var doc = app.activeDocument;
+
+  function syncActiveDocument() {
+    try {
+      if (app.documents.length > 0) {
+        doc = app.activeDocument;
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
 
   // --------------------------------------------------------------------------
   // CONFIGURATION THRESHOLDS (matching web.html checklist rules)
   // --------------------------------------------------------------------------
   var SAFETY_MARGIN_INCHES = 0.225;
   var SAFETY_MARGIN_PTS = SAFETY_MARGIN_INCHES * 72; // 16.2 pt
-  var MIN_FONT_SIZE_STD = 6.0;                      // Standard minimum font size (pt)
-  var MIN_FONT_SIZE_CFT = 7.0;                      // CFT minimum (+1 pt above standard)
+  var MIN_FONT_SIZE_STD = 6.0;                      // Fallback minimum font size (pt)
+  var MIN_FONT_SIZE_CFT = 7.0;                      // Fallback CFT minimum (+1 pt above standard)
+  var MIN_WHITE_TEXT_STROKE = 0.1;                  // White text must have at least 0.1 pt stroke
   var MIN_PHOTO_PPI = 240;                          // Minimum effective photo resolution
   var SAFETY_GUIDE_LAYER_NAME = "_MINTED_SAFETY_GUIDES_0.225in";
 
@@ -106,6 +126,330 @@
     }
     return false;
   }
+
+  // --------------------------------------------------------------------------
+  // OFFICIAL MINTED FONT MINIMUMS DATABASE (4,091 Fonts - Nov 2026 Sheet)
+  // Format per entry: "Font Name|minSizePt|minStrokePt|<styleCode><specialOk><envOk>"
+  // styleCode: s=sans serif, r=serif, c=script, h=hand drawn, m=multi style,
+  //            d=decorative, n=condensed, b=slab serif, o=other
+  // --------------------------------------------------------------------------
+  var MINTED_FONT_DATA_CHUNKS = [
+    "Aabak Italic Light|15|0|r11;Aabak Regular|15|0|r11;ABC Circle Monogram|0|0|o00;ABC Width Diamond|0|0|o00;Abel Regular|8|0|s11;Abigail|8|0.1|r11;Abigail Basic|8|0.1|r11;Abigail Script|8|0|c00;Abington Bold|8|0|d11;Abington Bold Italic|8|0|d11;Abington Outline|10|0|d10;Abington Regular|8|0|d11;Abington Shadow|10|0|d10;Aboreto|8|0|s11;Abraham Lincoln|12|0|n11;Abramo Script|19|0.1|m11;Abramo Serif|11|0.1|m11;Absolute Beauty Script|22|0.3|c11;Academy Engraved Std|8|0|d00;Acapulco Bold|10|0.1|s11;Acapulco Regular|10|0.1|s11;Acknowledgement|7|0|b11;Adagio Pro|16|0|c11;Adalberta Monoline Pro|17|0.1|c11;Adalberta Pro|18|0|c11;Adediala|25|0.1|c11;Adelia|10|0|h11;Adelicia Script Clean|15|0.1|c11;Adelicia Script Rough|15|0.1|c11;Adelicia Script Slant|15|0.1|c11;Adelicia Script Slant Rough|15|0.1|c11;Adhiyasa Italic|11|0|r11;Adhiyasa Regular|11|0|r11;Adine Kirnberg Script|18|0.1|c00;Adios Script Pro|18|0.1|c11;Adobe Caslon Pro Bold|9|0|r11;Adobe Caslon Pro Bold Italic|9|0|r11;Adobe Caslon Pro Regular|9|0|r11;Adobe Caslon Pro Regular Italic|9|0|r11;Adobe Caslon Pro Semibold|9|0|r11;Adobe Caslon Pro Semibold italic|9|0|r11;Adobe Garamond Pro Bold|9|0|r11;Adobe Garamond Pro Italic|9|0|r11;Adobe Garamond Pro Regular|9|0|r11;Adora Bouton|19|0.1|c10",
+    "Adora Bouton Swashes 1|19|0.1|o00;Adora Bouton Swashes 2|19|0.1|o00;Adorable Margherita Script|27|0.1|c11;Adore Calligraphy|13|0.1|c11;Adore Story Outline|14|0|m10;Adore Story Sans Italic|9|0.2|m11;Adore Story Sans Regular|9|0.2|m11;Adore Story Signature|12|0|m11;Adorn Story Script|25|0|m11;Adorn Story Serif|10|0.1|m11;Adreena Lovely Script|10|0|c11;Adrift Bold|14|0|d11;Adrift Medium|14|0|d11;Adrift Regular|14|0.1|d11;Adrift Shortened|10|0|d11;Aerokids|12|0|c11;Aesthet Nova Regular|9|0|r11;Affair|19|0.1|c10;Afta Serif Italic|8|0|r11;Afta Serif Regular|8|0|r11;Afterglow|8|0|r11;Agatha Bergman Regular|24|0|h11;Agatha Bergman Three|24|0|h11;Agatha Bergman Two|24|0|h11;Agondav|13|0|d11;Aguero Serif Italic|12|0.1|n11;Aguero Serif Regular|12|0.1|n11;Aidan|20|0|c10;Aikenap Regular|9|0|r11;Aire Bold Italic Pro|9|0.1|r11;Aire Bold Pro|9|0.1|r11;Aire Light Std|9|0.3|r11;Aire Roman Italic Pro|9|0.2|r11;Aire Roman Pro|9|0.2|r11;Aisha Lovely|11|0|c11;Akaya Kanadaka|10|0|d11;Akrobat Regular|8|0|n11;Al Fresco|15|0.1|c11;Alana Pro|12|0.1|c11;Alathena Bold|13|0|s11;Albra Light|8|0|r11;Alchemist Serif|9|0|r11;Alegance|14|0|c11;Alegreya Black|8|0|r11;Alegreya Black Italic|8|0|r11",
+    "Alegreya Bold|8|0|r11;Alegreya Bold Italic|8|0|r11;Alegreya Italic|8|0|r11;Alegreya Medium|8|0|r11;Alegreya Medium Italic|8|0|r11;Alegreya Regular|8|0|r11;Alesandra Regular|13|0.1|c11;Alessa Beilaire Deluxe|18|0|h11;Alessa Beilaire Deluxe Italic|18|0|h11;Alessa Beilaire Deluxe Mini|18|0|h11;Alessandra|17|0.1|c10;Alex Brush|14|0|c11;Alfino Script|8|0|c11;Alfons Script|18|0|c11;Aliens&Cows|15|0|n11;Alinnea|16|0|h11;Alivia Regular|14|0|c00;Allegia|11|0|c11;Allexis Normal|13|0|h11;Allexis Wide Normal|13|0|h10;Allura Regular|15|0|c11;Almara|20|0|c11;Almondita Signature Script|23|0|h11;Almyra Regular|11|0|c11;Alpas Italic|9|0.1|s11;Alpas Regular|9|0.1|s11;Alphabet Pony|16|0|c11;Alternate Gothic No1 D|11|0|n11;Always in My Heart|13|0|c11;Amalfi Coast|11|0|h10;Amalyara Script|16|0|c10;Amaryllis Regular|8|0|s11;Amatic Bold|12|0|h11;Amatic Regular|12|0.05|h11;Ambarella|12|0|c11;Amberlight|13|0.1|m11;Amberlight Two|14|0|m00;Amberline|14|0|c11;Amelia Bloomer|22|0|h11;Amelia Harper Script|19|0.1|m11;Amelia Harper Serif|12|0.1|m11;Amelia Script Fine|16|0.1|c11;Amelie Script|22|0|c11;America Calligraphy|19|0|c11;American Lemon Regular|14|0|m11",
+    "American Lemon Sans|12|0|m11;American Scribe|16|0|c11;American Typewriter Light|8|0.1|b11;American Typewriter Light Condensed|10|0.1|b11;American Typewriter Medium|8|0|b11;Amiko Bold|8|0|s11;Amiko Regular|8|0|s11;Amiko SemiBold|8|0|s11;Amira Madison Script|15|0|c10;Amithen|12|0|c11;Amolina Boutique Sans|7|0.1|m00;Amolina Boutique Script|20|0.1|m10;Amoret Sans|6|0|s11;Amoret Script|23|0.1|m11;Amoret Script Alt|23|0.1|m11;Amorie Bold|17|0|h11;Amorie Medium|17|0|h11;Amsterdam Four|14|0|c11;Amsterdam Four Slant|14|0|c11;Amsterdam One|11|0|c11;Amsterdam One Slant|11|0|c11;Amsterdam Three|11|0|c11;Amsterdam Three Slant|11|0|c11;Amsterdam Two|12|0|c11;Amsterdam Two Slant|12|0|c11;Anaheim Gothic|7|0|s11;Anastasia Boutiques Italic|22|0.1|c11;Anastasia Boutiques Regular|22|0.1|c11;Anchor Jack|8|0|d11;Anders|7|0|d00;Andria|16|0.05|c11;Angelic Bonques Sans Italic|9|0.1|m11;Angelic Bonques Sans Regular|9|0.1|m11;Angelic Bonques Script|17|0|m11;Angelica Berkeley Script|15|0|c11;Angkest Regular|10|0|s11;Anisha|17|0|c11;Anjel Script Regular|17|0|h11;Anjel Script Swash Regular|0|0|o00;Anna Clara|10|0.1|c11;Annabelle|12|0|d11;Annelouise Charm Regular|15|0|h11;Annelouise Charm Rough Regular|15|0.1|h11;Annette Bradford|14|0|h11;Anonymous Pro Bold|9|0|s11",
+    "Anonymous Pro Bold Italic|9|0|s11;Anonymous Pro Italic|9|0|s11;Anonymous Pro Regular|9|0|s11;Anter|13|0.2|c00;Anthanista 1|16|0|h11;Anthanista 2|16|0|h11;Antic Didone Regular|9|0|r11;Antiga|9|0.1|n11;Antigua Presidente|16|0|h11;Antihero Regular|9|0|h11;Antoinetta|15|0.1|c11;Anton Regular|9|0|s11;Antonio Bold|9|0|n11;Antonio Extra Light|8|0|s11;Antonio Light|9|0|n11;Antonio Medium|8|0|s11;Antonio Regular|9|0|n11;Antonio SemiBold|8|0|s11;Antonio Thin|8|0|s11;Antura Script|10|0.1|c11;Apercu Pro Bold|8|0|s11;Aphrodite Slim Pro|10|0|c11;Apothecary|9|0|d00;Apothecary Script|15|0|m11;Apothecary Typewriter|24|0|m00;Appareo Black|9|0|r11;Appareo Black Italic|9|0|r11;Aprila Black|9|0|d11;Aprila Bold|9|0|d11;Aprila Extra Bold|9|0|d11;Aprila Light|9|0|d11;Aprila Medium|9|0|d11;Aprila Regular|9|0|d11;Aprila Semi-Bold|9|0|d11;Aquifer|7|0|r11;Arabilla Signature|23|0.1|h11;Aracne Condensed Light|11|0.1|h11;Aracne Condensed Regular|11|0|h11;Aracne Regular|9|0|h11;Archive Antique Extended|6|0|b00;Archive Penman Script|11|0.1|c00;Archive Tilt|10|0|d00;Archivo Black|8|0|s11;Archivo Narrow Bold|8|0|n11;Archivo Narrow Bold Italic|8|0|n11",
+    "Archivo Narrow Italic|9|0|n11;Archivo Narrow Regular|9|0|n11;Argon Regular|8|0|d00;Argue|9|0.1|s11;Argyle Socks Regular|9|0|d11;Argyle Socks Thick|9|0|d11;Argyle Socks Thin|9|0.1|d11;Ariel Script Bold|16|0|h11;Ariel Script Regular|16|0|h11;Ariel Script Wide|9|0|h10;Arima Bold|9|0|s11;Arima Extra Light|9|0|s11;Arima Light|9|0|s11;Arima Medium|9|0|s11;Arima Regular|9|0|s11;Arima SemiBold|9|0|s11;Arima Thin|9|0|s11;Aristelle Sans|10|0|h11;Armament|12|0|d11;Aromatic|16|0|c11;Arsenale White|15|0.1|c11;Artisa Regular|10|0|s11;Artistic Sigature|25|0|c11;AS Palmer Sans Aged|8|0|d11;ASAP Bold|8|0|s11;ASAP Bold Italic|8|0|s11;ASAP Light|8|0|s11;ASAP Light Italic|8|0|s11;ASAP Medium|8|0|s11;ASAP Medium Italic|8|0|s11;ASAP Regular|8|0|s11;ASAP Regular Italic|8|0|s11;ASAP Semibold|8|0|s11;ASAP Semibold Italic|8|0|s11;Asfire Bold|9|0.3|r11;Asfire Bold Condensed|11|0.3|r11;Asfire Condensed|11|0.2|r11;Asfire Regular|9|0.2|r11;Assistant Bold|8|0|s11;Assistant Extra Bold|8|0|s11;Assistant Regular|8|0|s11;Assistant SemiBold|8|0|s11;Asterism|15|0.1|c11;Asterism Clean|15|0.1|c11;Asterism Clean Bold|15|0|c11",
+    "Asterism Clean Monoline|17|0.1|c11;Aston Script|10|0.1|c11;Asul Bold|8|0|s11;Asul Regular|9|0|s11;AT Glanela|9|0|d11;Atari Bold|7|0|r11;Atari Bold Grunge|7|0|r11;Atari Grunge|7|0|r11;Atari Inline|7|0|r11;Atari Inline Grunge|7|0|r11;Atari Regular|7|0|r11;ATC Rosemary|8|0|r11;Atelier Femme Italic|11|0|m11;Atelier Femme Script|17|0.1|m11;Atelier Femme Serif|11|0|m11;ATSackersSolidAntRoman|11|0|r00;Attila|25|0|h11;Attila Alt|25|0|h11;Attila Regular|25|0|h11;Audrey & Reynold|18|0.1|c11;August Script|15|0.1|c11;August Stories Script|27|0|m11;August Stories Serif|8|0|m11;Augustia|24|0|c11;Augusto Alt|26|0.1|h00;Augusto Regular|26|0.1|h00;Aurelly Signature|24|0|h11;Aurelly Signature Alt|24|0|h11;Aurelly Signature Slant|24|0|h11;Aurelly Signature Slant Alt|24|0|h11;Auriga|11|0|c11;Aurora Aged|9|0|c11;Aurora Regular|9|0|c11;Auroxa Italic|8|0|s11;Auroxa Regular|8|0|s11;Australia Regular|15|0.1|h00;Australia Script|19|0|h11;Auteur Script|9|0|c11;Authentic Signature|15|0|h11;Autumn Melody|26|0.1|c11;Autumn Sweater|10|0|h11;Avalanche|7|0|r11;Avallon All Caps|9|0|h11;Avallon Alternate|12|0|h11;Avant Garde Book|8|0|s11",
+    "Avant Garde Demi|7|0|s11;Avant Garde Std Extra Light|8|0|s11;Avellino|8|0|s11;Avenir LT Std 35 Light|8|0|s11;Avenir LT Std 45 Book Oblique|7|0|s11;Avenir LT Std 55 Roman|7|0|s11;Avenir LT Std 65 Medium|7|0|s11;Avenir LT Std 95 Black|7|0|s11;Avenir Lt Std Black Oblique|7|0|s11;Avenir Next Condensed Italic|8|0|s11;Avenir Next LT Pro Bold|7|0|s11;Avenir Next LT Pro Condensed|8|0|s11;Avenir Next LT Pro Medium|7|0|s11;Avenir Next LT Pro Medium Condensed|8|0|s11;Avenir Next LT Pro Ultra Light|9|0.1|s11;Averia Libre Bold|8|0|r11;Averia Libre Bold Italic|8|0|r11;Averia Libre Italic|8|0|r11;Averia Libre Light|8|0|r11;Averia Libre Light Italic|8|0|r11;Averia Libre Regular|8|0|r11;Averia Serif Bold|8|0|r11;Averia Serif Bold Italic|8|0|r11;Averia Serif Italic|8|0|r11;Averia Serif Light|8|0|r11;Averia Serif Light Italic|8|0|r11;Averia Serif Regular|8|0|r11;Aviano Flare Regular|7|0|s11;Aviano Slab Bold|6|0|b11;Aviola Memories|20|0|h11;AW Conqueror Carved Regular|7|0|m11;AW Conqueror Didot Light|8|0.1|m11;AW Conqueror Inline Regular|7|0|m11;AW Conqueror Sans Light|8|0.1|m11;AW Conqueror Slab Light|6|0.1|m11;Awesome Lathusca Italic|11|0.1|d11;Awesome Lathusca Regular|11|0.1|d11;Azeret Mono Black|8|0|s11;Azeret Mono Black Italic|8|0|s11;Azeret Mono Bold|8|0|s11;Azeret Mono Bold Italic|8|0|s11;Azeret Mono ExtraBold|8|0|s11;Azeret Mono ExtraBold Italic|8|0|s11;Azeret Mono ExtraLight|8|0.1|s11;Azeret Mono ExtraLight Italic|8|0.1|s11",
+    "Azeret Mono Italic|8|0|s11;Azeret Mono Light|8|0|s11;Azeret Mono Light Italic|8|0|s11;Azeret Mono Medium|8|0|s11;Azeret Mono Medium Italic|8|0|s11;Azeret Mono Regular|8|0|s11;Azeret Mono SemiBold|8|0|s11;Azeret Mono SemiBold Italic|8|0|s11;Azeret Mono Thin|8|0.1|s11;Azeret Mono Thin Italic|8|0.1|s11;Azkasia|12|0|c11;Bachelorette Bold|14|0|h11;Bachelorette Bold Italic|14|0|h11;Bachelorette Italic|14|0|h11;Bachelorette Regular|14|0|h11;Backlash|20|0.1|c11;Baekrajan|12|0|h11;Bagian Regular|9|0.1|d11;Bahiytsah Bold|21|0|c11;Bahiytsah Script Regular|21|0.1|c11;Bahiytsah Slant 1 Italic|21|0.1|c11;Bahiytsah Slant Italic|21|0|c11;Baker Jackson|18|0|c11;Balava|10|0.1|m11;Balava Script|30|0|m11;Ball Pen Regular|13|0|h11;Ballegra Outline|22|0|c10;Ballegra Solid|18|0|c11;Ballet|15|0.2|c11;Balloon Base|9|0|d11;Balloon Glare|9|0|d00;Balloon Regular|9|0|d11;Balzak|17|0|h10;Balzak Swashes|17|0|h00;Bambinio Regular|12|0|h11;Bambinio Semibold|12|0|h11;Bank Gothic Bold|7|0|s11;Bank Gothic Medium|7|0|s11;Barcelona Nights Script|27|0.1|h11;Barden|16|0|h11;Barethelly Signature|25|0|h11;Bargemo Regular|10|0.1|r11;Barlow Black|8|0|s11;Barlow Black Italic|8|0|s11;Barlow Bold|8|0|s11",
+    "Barlow Bold Italic|8|0|s11;Barlow Condensed Bold|9|0|s11;Barlow Condensed Bold Italic|9|0|s11;Barlow Condensed Light|9|0|s11;Barlow Condensed Light Italic|9|0|s11;Barlow Condensed Medium|9|0|s11;Barlow Condensed Medium Italic|9|0|s11;Barlow Extra Light|8|0|s11;Barlow Extra Light Italic|8|0|s11;Barlow Italic|8|0|s11;Barlow Light|8|0|s11;Barlow Light Italic|8|0|s11;Barlow Medium|8|0|s11;Barlow Medium Italic|8|0|s11;Barlow Regular|8|0|s11;Barlow SemiBold|8|0|s11;Barlow SemiBold Italic|8|0|s11;Barlow Thin|8|0.1|s11;Barlow Thin Italic|8|0.1|s11;Baro Contour|9|0.1|m10;Baro Line Four|8|0|m10;Baro Line One|9|0.1|m11;Baro Line Three|8|0|m10;Baro Line Two|8|0|m10;Baro Plain|8|0|m11;Baro Strip|8|0|m10;Barracuda Bold|9|0|r11;Barracuda Regular|10|0|r11;Bartond Typeface Outline|13|0|d10;Bartond Typeface Regular|13|0|d11;Bartond Typeface Shadow|13|0|d10;Basgem Condensed|9|0|r11;Basgem Condensed Italic|9|0|r11;Basgem Italic|9|0|r11;Basgem Regular|9|0|r11;Basic Pixel Standard|8|0|d11;Baskerville Book BQ Italic|8|0|r11;Baskerville Book BQ Medium|8|0|r11;Baskerville Book BQ Medium Italic|8|0|r11;Baskerville Book BQ Regular|8|0|r11;Baskerville MT Bold|8|0|r11;Baskerville MT Semibold|8|0|r11;Baskerville MT Semibold Italic|8|0|r11;Baskerville Old Face|8|0.1|r11;Bastia Bold|8|0|r11",
+    "Bathey|8|0|c11;Batrisyia Script|22|0.1|c11;Batrisyia Script Alt|22|0.1|c10;Bazar|7|0|d00;Beach Script Regular|15|0|c00;Beachwalk Italic|13|0.1|r11;Beachwalk Regular|13|0.1|r11;Beachwood|11|0|m11;Beachwood Sans|10|0|m11;Beautiful Bloom Alt Regular|16|0|h11;Beautiful Bloom Regular|16|0|h11;Beautiful Struggle All Caps|12|0|m11;Beautiful Struggle Script|16|0|m11;Beauty Magnolia|11|0|d11;Beauty of Dandelion|15|0.1|c10;Beautylove Script|11|0|c11;Bebas Neue Bold|9|0|n11;Bebas Neue Book|9|0|n11;Bebas Neue Light|9|0.1|n11;Bebas Neue Regular|9|0|n11;Bebas Neue Thin|9|0.1|n11;Beckan Oblique|10|0|d11;Beckan Regular|10|0|d11;Beguns|9|0|s11;Belflower Script Regular|20|0.1|c11;Belgiana Script Regular|15|0|c11;Belgiana Script Slant|15|0|c11;Belgiano Serif Regular|9|0|r11;Belinda|12|0|c11;Bell Gothic Light|8|0|s11;Bell MT Bold|8|0|r11;Bell MT Italic|8|0|r11;Bell MT Regular|8|0|r11;Bell MT Semibold|8|0|r11;Bell MT Semibold Italic|8|0|r11;Bella Notte Font|14|0|h11;Bellamona|18|0|h11;Belle Hamilton|9|0|c11;Bellefair Regular|9|0|r11;Belleza Regular|9|0|s11;Bellisia Bold|19|0|c10;Bellisia Bold Italic|19|0|c10;Bellisia Italic|19|0|c10;Bellisia Regular|19|0|c10;Bellissima Script Redux|16|0.1|c11",
+    "Belluccia|15|0.1|c11;Belluccia Contextual|15|0.1|c11;Belluccia Pro|15|0.1|c11;Belluccia Stylistic Regular|15|0.1|c11;Belluccia Swashes|15|0.1|o11;Bellwethers Regular|17|0.1|c10;Belmont Bold|19|0|h11;Belmont Bold Italic|19|0|h11;Belmont Italic|19|0|h11;Belmont Regular|19|0|h11;Beloved Gray|18|0.35|c10;Beloved Sans|8|0.1|s11;Beloved Sans Bold|8|0|s11;Beloved Script|16|0.1|c11;Beloved Script Bold|16|0|c11;Belovedly Script|26|0|h11;Bembo Bold|9|0|r11;Bembo Bold Italic|9|0|r11;Bembo Italic|9|0|r11;Bembo Regular|9|0|r11;Bembo Std Semibold|9|0|r11;Bembo Std Semibold Italic|9|0|r11;Benedeta Scotty|24|0.2|c11;Bentang|15|0|h11;Bentham|8|0|r11;Bentosa Script|13|0|c11;Bentosa Script Line|13|0.1|c11;Bergamot Regular|7|0|h11;Berkeley Oldstyle Book|9|0|r11;Bernaillo|15|0|h11;Bernhard Modern Bold|9|0.1|r11;Bernhard Modern Roman|9|0|r11;Bernier Distressed|9|0|d11;Bernier Regular|9|0|d11;Bernier Shade|9|0|d11;Bernitha Regular|9|0.1|d11;Berry Butter Sans Regular|13|0|m11;Berry Butter Script Regular|18|0|m11;Berylium Bold|8|0|r11;Berylium Bold Italic|8|0|r11;Berylium Italic|8|0|r11;Berylium Regular|8|0|r11;Beth Ellen|9|0|h11;Better Grade|25|0|h11;Better Times Alt|16|0|h11",
+    "Better Times Regular|16|0|h11;Better Together|9|0|c11;BetterFly 2 Alt|20|0|m11;BetterFly 2 Regular|20|0|m11;BetterFly 2 Serif|7|0|m11;Bettylavia Regular|16|0|c11;Biancha|18|0|c10;Bickham Script Pro Regular|17|0.1|c11;Big John Pro Bold|9|0|s00;Big John Pro Light|9|0.1|s00;Big John Pro Regular|9|0|s00;Bigstars Either|7|0|r11;Biko Black|8|0|s00;Biko Bold|8|0|s11;Biko Light|8|0|s00;Biko Regular|8|0|s11;Billa Mount|13|0.3|c11;Billy Ohio Regular|14|0|h11;Bimuns Sharmosiar|19|0|c11;BingoBongo|10|0|h11;BioRhyme Bold|8|0|b11;BioRhyme Expanded Bold|7|0|b11;BioRhyme Expanded Extra Bold|7|0|b11;BioRhyme Expanded Extra Light|7|0|b11;BioRhyme Expanded Light|7|0|b11;BioRhyme Expanded Regular|7|0|b11;BioRhyme Extra Bold|8|0|b11;BioRhyme Extra Light|8|0|b11;BioRhyme Light|8|0|b11;BioRhyme Regular|8|0|b11;Birch|12|0|n11;Bird and Thorn|18|0|h11;Bird Charms Sans|9|0|m11;Bird Charms Script|12|0|m11;Birdhouse|14|0|c11;Birmingham New Street|9|0|d11;Bisous Sans|9|0|s11;Bisous Solid|23|0|h11;Bitlamero Bold Script|21|0|h11;Bitlamero Script Regular|21|0|h11;Bitlamero Slant Bold Script|21|0|h11;Bitlamero Slant Script Italic|21|0|h11;Black Forest Sans Regular|15|0|m11;Black Forest Script Regular|8|0|c11;Black Jack|10|0|c00",
+    "Black Mango Black|8|0|s11;Black Mango Bold|8|0|s11;Black Mango Extra Bold|8|0|s11;Black Mango Extra Light|8|0.1|s11;Black Mango Light|8|0.1|s11;Black Mango Medium|8|0.1|s11;Black Mango Regular|8|0.1|s11;Black Mango Semi Bold|8|0|s11;Black Mango Thin|8|0.1|s11;Black Signature|14|0|h11;Blackberry Macarons Display|8|0|m11;Blackberry Macarons Sans|16|0|m11;Blackberry Macarons Script|17|0|m11;Blammix Regular|8|0|r11;Bliss Script Stylist 1 Bold|15|0|h11;Bliss Script Stylist 1 Regular|15|0|h11;Bliss Script Stylist 2 Bold|15|0|h11;Bliss Script Stylist 2 Regular|15|0|h11;Blockhead Unplugged|9|0|h11;Blondie Script|21|0.1|h11;Blooming Elegant|20|0|m11;Blooming Elegant Hand|13|0|m00;Blooming Elegant Monoline|20|0|m11;Blooming Elegant Monoline Bold|20|0|m11;Blooming Elegant Sans|10|0|m11;Blooming Elegant Sans Bold|10|0|m11;Blosta Regular|12|0.3|m11;Blosta Script|15|0.1|m10;Bluberry Grunge|8|0|h11;Bluberry Italic|8|0|h11;Bluberry Normal|8|0|h11;Bluberry Outline|8|0|h11;Bluberry Shadow|8|0|h11;Blueshift|14|0|m11;Blueshift Stick|12|0|m11;Blush|17|0.1|c10;BN Cringe Sans Black|8|0|s11;BN Cringe Sans Bold|8|0|s11;BN Cringe Sans Light|8|0.1|s11;BN Cringe Sans Medium|8|0|s11;BN Cringe Sans Regular|8|0|s11;BN Cringe Serif Black|9|0|r11;BN Cringe Serif Bold|9|0|r11;BN Cringe Serif Light|9|0|r11;BN Cringe Serif Medium|9|0|r11",
+    "BN Cringe Serif Regular|9|0|r11;Bodega Script|20|0.3|c11;Bodoni Berthold BQ SC|9|0|r11;Bodoni Bold|9|0|r11;Bodoni Condensed|11|0|n11;Bodoni Egyptian Pro Black|8|0|b11;Bodoni Egyptian Pro Bold|8|0|b11;Bodoni Egyptian Pro Bold Italic|8|0|b11;Bodoni Egyptian Pro Extra Bold|8|0|b11;Bodoni Egyptian Pro Extra Bold Italic|8|0|b11;Bodoni Egyptian Pro Extra Light|20|0.1|b11;Bodoni Egyptian Pro Extra Light Italic|20|0.1|b11;Bodoni Egyptian Pro Light|8|0.1|b11;Bodoni Egyptian Pro Light Italic|8|0.1|b11;Bodoni Egyptian Pro Medium|8|0|b11;Bodoni Egyptian Pro Medium Italic|8|0|b11;Bodoni Egyptian Pro Regular|8|0|b11;Bodoni Egyptian Pro Regular Italic|8|0|b11;Bodoni Egyptian Pro Thin|20|0.1|b11;Bodoni Italic|9|0|r11;Bodoni LT Poster|8|0|r11;Bodoni LT Poster Compressed|8|0|r11;Bodoni Regular|9|0|r11;Bodoni Sans Bold|9|0|s11;Bodoni Sans Regular|9|0|s11;Bodoni Sans Text Regular|9|0|s11;Bodoni Serial Light|9|0|r11;Boheme Floral|22|0.1|c11;Bohemy Sans Serif|8|0|m11;Bohemy Script|25|0|m11;Bois de Jasmin Sans|11|0|m00;Bois de Jasmin Script|13|0|m11;Boisterous Signature Script|16|0|h11;Boketto Bold|10|0|r11;Boketto Italic Bold|10|0|r11;Bollent|11|0|r11;Bombshell Pro|11|0.1|c11;Bon Foyage|11|0|r11;Bongiorno|12|0|h11;Bonthing Bonthing|7|0.1|c11;Bonveno CF Light|6|0|s11;Boogaloo Regular|10|0|s11;Bookeyed Jack|12|0.1|h11;Bookman Old Style Bold|8|0|r11;Bookman Old Style Regular|8|0|r11",
+    "Bordeaux|24|0|h11;Borest|9|0|s11;Bosca Bold|8|0|r11;Bosca Light|8|0|r11;Bosca Medium|8|0|r11;Bosca Regular|8|0|r11;Botanica|12|0|h11;Botdoh Regular|10|0.1|c11;Bottega Alternates One|11|0|h11;Bottega Alternates Two|11|0|h11;Bottega Regular|11|0|h11;Bougenville Script|11|0|c11;Bougenville Script Regular|30|0|h10;Boulders Beach Script|26|0.1|m11;Boulders Beach Serif|8|0|m11;Bourdeilles France Script|13|0|h11;Bourton Base|7|0|s11;Bourton Hand Base|7|0|s11;Boutinela Script|14|0|c10;Boutique Display Caps|9|0|d00;Boutique Script|16|0|h11;Braisetto Light|18|0|c11;Branch|13|0|r11;Brand|8|0|r11;Brandon Grotesque Black|9|0|s11;Brandon Grotesque Black Italic|9|0|s11;Brandon Grotesque Bold|9|0|s11;Brandon Grotesque Bold Italic|9|0|s11;Brandon Grotesque Light|9|0.1|s11;Brandon Grotesque Light Italic|9|0.1|s11;Brandon Grotesque Medium|9|0|s11;Brandon Grotesque Medium Italic|9|0|s11;Brandon Grotesque Regular|9|0|s11;Brandon Grotesque Regular Italic|9|0|s11;Brandon Grotesque Thin|9|0.1|s11;Brandon Grotesque Thin Italic|9|0.1|s11;Brandon Smith Alt|10|0|c11;Brandon Smith Regular|10|0|c11;Brandon Smith SS01|10|0|c10;Brandon Smith SS02|10|0|c10;Brandon Smith SS03|10|0|c10;Brandon Smith Stamp|10|0|c10;Brandon Smith Stamp Alt|10|0|c10;Brandon Smith Stamp SS01|10|0|c10;Braveblood|11|0|h00",
+    "Braveheart|16|0|c11;Bravelove|16|0|h00;Breathe Poetry|12|0.1|c11;Breathe Pro|13|0.1|d11;Breathing Regular|10|0|h11;Breathing Solid Regular|20|0|h11;Breathing Swash|10|0|h10;Bree Serif Regular|9|0|b11;Breul Grotesk A Black Italic|9|0|s11;Breul Grotesk A Bold|9|0|s11;Breul Grotesk A Light|9|0|s11;Breul Grotesk A Regular|9|0|s11;Brian Strait|9|0|c10;Brice Bold Semi Condensed|8|0|s11;Brice Extra Light Condensed|11|0|s11;Briel Gregoria|21|0.1|c10;Brightera Himalaye Italic|17|0.1|c11;Brightera Himalaye Regular|17|0.1|c11;Brigitte Extra|19|0.1|o00;Brigitte Script|19|0.1|c11;Brilliant Grunge Bold|9|0|s11;Brilliant Grunge Bold Italic|9|0|s11;Brilliant Grunge Italic|9|0|s11;Brilliant Grunge Regular|9|0|s11;Brilliant Signature 1 Regular|17|0|c00;Brilliant Signature 1 Slant|17|0|c00;Brilliant Signature 2 Regular|17|0|c00;Brilliant Signature 2 Slant|17|0|c00;Brilliant Signature 3 Regular|17|0|c00;Brilliant Signature 3 Slant|17|0|c00;Brioche Bold|22|0|h11;Brioche Italic|22|0.1|h11;Brioche Outline|26|0|h10;Brioche Regular|22|0.1|h11;Brisca Regular|9|0.1|s11;Briston Regular|10|0|r11;Britany|18|0|c10;British Poems Regular|14|0|c11;British Poems Rough|14|0|c11;Brittany Signature|13|0|h11;Brittish Shorthair Script|16|0.2|h11;Brizel|11|0|h11;Bromello|12|0|c11;Bromello Italic|12|0|c11;Bronx Inline|18|0|d10",
+    "Bronx Inline Outline|18|0|d10;Bronx Outline|11|0|d10;Bronx Regular|8|0|d11;Bronx Two Lines|18|0|d10;Bronx Two Lines Outline|18|0|d10;Brooke Black|10|0|r11;Brooke Bold|10|0.1|r11;Brooke Regular|10|0.2|r11;Brostars Regular|22|0|m11;Brostars Sans Regular|13|0|m11;Broted Young Plant Black|9|0.1|m11;Broted Young Plant Bold|9|0.1|m11;Broted Young Plant Demi Bold|9|0.1|m11;Broted Young Plant Extra Bold|9|0.1|m11;Broted Young Plant Extra Light|9|0.1|m11;Broted Young Plant Heavy|9|0.1|m11;Broted Young Plant Light|9|0.1|m11;Broted Young Plant Medium|9|0.1|m11;Broted Young Plant Normal|9|0.1|m11;Broted Young Plant Regular|9|0.1|m11;Broted Young Plant Script|9|0.1|m11;Broted Young Plant Semi Bold|9|0.1|m11;Broted Young Plant Thin|9|0.1|m11;Broted Young Plant Ultra Bold|9|0.1|m11;Broted Young Plant Ultra Light|9|0.1|m11;Brothers Regular|8|0|d11;Brothers Regular Alternates Medium|8|0|d11;Brothers Word Logos|8|0|o00;Brown Now One|15|0|h11;Brown Now One Italic|15|0|h11;Brown Now Two|15|0|h11;Brown Now Two Italic|15|0|h11;Brown Sugar|9|0.1|d11;Brunella Script|16|0.1|c11;Brunella Script Style|16|0.1|c11;Brush Pen Regular|11|0|h00;Budhayanti Regular|10|0|m11;Budhayanti Script Regular|10|0|m11;Buffalo Grunge|9|0|d11;Buffalo Inline|9|0|d11;Buffalo Inline 2|9|0|d11;Buffalo Inline 2 Grunge|9|0|d11;Buffalo Inline Grunge|9|0|d11;Buffalo Regular|9|0|d11;Bulgattie|18|0.1|c00",
+    "Bulmer MT Pro Regular|9|0|r11;Bumble 3D|10|0|d10;Bumble Regular|10|0|d11;Bungee Inline|7|0|s11;Bungee Regular|7|0|s11;Buongiorno Rastellino|32|0|c10;Burford Base|10|0|d11;Burford Extrude C|10|0|d11;Burford Rustic Line Bold|11|0|s11;Burgues Script|13|0.1|c11;Business Penmanship|11|0.3|c11;Bustra Script Pro Black|13|0.1|c11;Bustra Script Pro Bold|13|0.1|c11;Bustra Script Pro Extra Bold|13|0.1|c11;Bustra Script Pro Extra Light|13|0.1|c11;Bustra Script Pro Light|13|0.1|c11;Bustra Script Pro Medium|13|0.1|c11;Bustra Script Pro Regular|13|0.1|c11;Bustra Script Pro SemiBold|13|0.1|c11;Bustra Script Pro Thin|13|0.1|c11;Butler|8|0.1|r11;Butler Black|8|0|r11;Butler Bold|8|0|r11;Butler Extra Bold|8|0|r11;Butler Light|8|0.1|r11;Butler Medium|8|0|r11;Butler Stencil|8|0.1|r11;Butler Stencil Black|8|0|r11;Butler Stencil Bold|8|0|r11;Butler Stencil Extra Bold|8|0|r11;Butler Stencil Light|8|0.1|r11;Butler Stencil Medium|8|0|r11;Butler Stencil Ultra Light|9|0|r11;Butler Ultra Light|9|0|r11;Buttermilk|13|0.1|c00;BW Vivant Light|8|0|s11;BW Vivant Skinny|8|0.1|s11;Bware Regular|17|0|c11;Bware Two|18|0|c11;C and B Handwriting|12|0|h00;Cabin Sketch Bold|8|0|d10;Cabin Sketch Regular|8|0|d10;Caferus Basic|15|0|m11;Caferus Inline Ornament|0|0|m00;Caferus Normal|16|0|m11",
+    "Caferus Regular|17|0|m11;Caferus Shadow|17|0|m00;Caferus Slim Regular|17|0|m11;Cagliari Bold|7|0|r11;Calder Script|14|0|h11;Calderock Edge|8|0|s11;Calderock Edge Slant|8|0|s11;Calderock Inky|8|0|s11;Calderock Inky Slant|8|0|s11;Calderock Outline|8|0|s10;Calderock Outline Slant|8|0|s10;Calderock Regular|8|0|s11;Calderock Rounded|8|0|s11;Calderock Rounded Slant|8|0|s11;Caleb|6|0|h00;Caledo Bold|11|0|n11;Caledo Light|12|0|n11;Calgary|7|0.1|r11;Calisto|8|0|r11;Calisto MT Std Italic|8|0|r11;Callheart|17|0|h11;Calton Elegance Sans Italic|8|0|m11;Calton Elegance Sans Regular|8|0|m11;Calton Elegance Script|14|0|m11;Cambay Bold|7|0|s11;Cambay Bold Italic|7|0|s11;Cambay Italic|7|0|s11;Cambay Regular|7|0|s11;Camila Bold|8|0|r11;Camila Light|9|0|r11;Camila Medium|9|0|r11;Camila Medium Italic|9|0|r11;Camila Regular|9|0.1|r11;Camila Regular Italic|9|0.1|r11;Camp Press|8|0|s00;Camper Quotes|15|0|h11;Campground|15|0|c11;Canora Frente|17|0.1|c11;Canter Bold|12|0|n00;Canter Bold 3D|12|0|n00;Canter Bold Shadow|12|0|n00;Canter Bold Stripes|12|0|n00;Canter Light|12|0|n00;Canter Outline|38|0|n00;Cantoni Pro|17|0.1|c11",
+    "Canvas Basic|6|0|m11;Canvas Curly Sans Combined|8|0|m11;Canvas Inline Heavy|11|0|m11;Canvas Inline Regular|10|0|m11;Canvas Text Sans|8|0|m11;Caprasimo Regular|9|0|d11;Captain Comic Bold|8|0|h11;Captain Comic Bold Italic|8|0|h11;Captain Comic Italic|8|0|h11;Captain Comic Regular|8|0|h11;Caramel Sauce Regular|11|0|h11;Caramello|15|0|c11;Cardo Bold|8|0|r11;Cardo Italic|8|0|r11;Cardo Regular|8|0|r11;Carena Serif|7|0|r11;Carley Regular|11|0|h11;Carneys Gallery Regular|8|0|m11;Carneys Gallery Script Regular|9|0.1|m10;Carola|11|0.1|r11;Carphe|10|0|m11;Carphe Script|17|0.1|m11;Carrig Basic Italic|7|0|r11;Carrig Basic Regular|7|0|r11;Carson Sans|8|0|m11;Carson Script|26|0|m11;Cascadia Mono Bold|8|0|s11;Cascadia Mono Bold Italic|8|0|s11;Cascadia Mono Extra Light|8|0.1|s11;Cascadia Mono Extra Light Italic|8|0.1|s11;Cascadia Mono Italic|8|0|s11;Cascadia Mono Light|8|0.1|s11;Cascadia Mono Light Italic|8|0.1|s11;Cascadia Mono Medium|8|0|s11;Cascadia Mono Medium Italic|8|0|s11;Cascadia Mono Regular|8|0|s11;Cascadia Mono SemiBold|8|0|s11;Cascadia Mono SemiBold Italic|8|0|s11;Caseopia Regular|10|0.1|r11;Caslon 540 BT Italic|9|0|r11;Caslon Graphique EF|8|0|r11;Caslon Twelve SC|9|0|r11;Cassiopeia Regular|11|0|r11;Castand|9|0|s11;Casual Line Script|16|0.1|c11",
+    "Catalina Typewriter Bold|8|0|b11;Catalina Typewriter Bold Italic|8|0|b11;Catalogue Regular|13|0|d11;Catandra Brush Script|16|0|c11;Catavalo Bold|9|0|s11;Catavalo Light|9|0.1|s11;Catavalo Medium|9|0|s11;Catavalo Regular|9|0|s11;Catavalo SemiBold|9|0|s11;Catavalo Thin|9|0.1|s11;Catherine|10|0|c11;Cathiy Betiey|20|0|c10;Catties|14|0.1|c00;Catties Alternate|14|0.1|c00;Catties Swash|14|0.1|c00;Caveat Bold|11|0|h11;Caveat Brush Regular|10|0|h11;Caveat Medium|11|0|h11;Caveat Regular|11|0|h11;Caveat SemiBold|11|0|h11;Caviar Clean|16|0|c11;Caviar Dreams Bold|8|0|s11;Caviar Dreams Bold Italic|8|0|s11;Caviar Dreams Italic|8|0|s11;Caviar Dreams Reguar|8|0|s11;Caviar Regular|16|0|c11;Cavorting|10|0|h11;CCS Belvare Bold|11|0|r11;CCS Belvare Light|11|0|r11;CCS Belvare Regular|11|0|r11;Cecily|18|0.1|c11;Cedarville Cursive Regular|12|0|h11;Cenios Italic|8|0|s11;Cenios Regular|8|0|s11;Center Circle Monogram|20|0|d00;Century Gothic Bold|7|0|s11;Century Gothic Bold Italic|7|0|s11;Century Gothic Italic|7|0|s11;Century Gothic Regular|7|0|s11;Century Oldstyle BT Roman|8|0|r10;Century Schoolbook Bold|8|0|r11;Century Schoolbook Bold Italic|8|0|r11;Century Schoolbook Italic|8|0|r11;Century Schoolbook Regular|8|0|r11;Chalky Letters Label Regular|9|0|d11",
+    "Challista Sans Regular|10|0|m11;Challista Sans Slant Regular|11|0|m11;Challista Script Regular|15|0|m11;Challista Slant Regular|15|0|m11;Chango|8|0|s11;Chantal Medium|8|0|h11;Chaparral Pro Bold|9|0|r11;Chaparral Pro Italic|9|0|r11;Chaparral Pro Regular|9|0|r11;Charcuterie Block|8|0|m11;Charcuterie Contrast|9|0|m11;Charcuterie Cursive|11|0|m11;Charcuterie Engraved|12|0|m11;Charcuterie Filigree|15|0|m11;Charcuterie Flared|10|0|m11;Charcuterie Flared Bold|10|0|m11;Charcuterie Serif|9|0|m11;Chardonnay Script|18|0.2|c11;Charleston Regular|9|0|m11;Charleston Script|15|0|m11;Charley And Beau|9|0|h00;Charlotte Calligraphy Regular|13|0.1|c11;Charlotte Calligraphy Slant|13|0.1|c11;Charlotte Line Regular|11|0.1|m11;Charlotte Sans Regular|11|0|m11;Charlotte Signature 2|16|0.1|m11;Charlotte Signature Regular|16|0.1|m11;Charm Bold|10|0|d11;Charm Flora Bold|16|0|d10;Charm Flora Outlined|27|0|d10;Charm Flora Regular|16|0|d10;Charm Flora Rounded|16|0|d10;Charm Flora Thin|16|0.1|d10;Charm Regular|10|0|d11;Charming Lines Regular|10|0|m11;Charming Lines Script|14|0|m11;Chasing Embers One|16|0|c11;Chasing Embers Two|16|0|c11;Chellaras Script|25|0.1|c11;Chelsea Market Regular|8|0|h11;Chelvin Serif Regular|10|0|r11;Cherry Cordial|14|0|c11;Cherry Cordial Alternates|14|0|c00;Chevalier Stripes SmallCaps|8|0|d11;Chica Maravilla|22|0.1|c10",
+    "Chinchilla|11|0|h11;Chloe|9|0|s11;Chopin Script|13|0.1|c11;Christmas Card|10|0|d00;Christmas Decor|15|0.1|h11;Chunk Five Roman|8|0|b11;CINCIN Regular|15|0|h11;Cindelia|15|0.1|c00;Cindelia Alternates|15|0.1|c00;Cindelia Swash|15|0.1|c00;Cinnamon Sugar|17|0|c11;Cintha|15|0.1|c10;Cintha Alt|15|0.1|c00;Cintha Swashes 1|15|0.1|c00;Cintha Swashes 2|15|0.1|c00;Cintya Script|12|0|c11;Cinzel Decorative Black|7|0|d11;Cinzel Decorative Bold|8|0|d11;Cinzel Decorative Regular|8|0|d11;Citizen Bold|8|0|s11;City Streetwear Regular|16|0|h11;Clarendon Bold|8|0|r11;Clarendon Light|8|0|r11;Clarendon Roman|8|0|r11;Classical Authentic|9|0|r11;Classical Authentic Alternate|0|0|r00;Classical Calligraphy|16|0.1|c10;Classy Alternate|25|0.1|h11;Classy Regular|25|0.1|h11;Clathyn Keith Signature|10|0|h11;Cloak|8|0.1|d11;Cloister Black|12|0|d11;Cloister Initials|35|0|d00;Coastine Regular|10|0|s11;Coastine Slant|10|0|s11;Coax Regular|8|0|s11;Cochin LT Italic|9|0|r11;Cochin LT Regular|9|0|r11;Cochocib Script Latin Pro|19|0|c11;Coconat Bold Extended|7|0|s11;Coconat Regular|8|0|s11;Coffee Service Regular|10|0|c11;Colette|13|0|h11;Collection|18|0|c11;College Bold|8|0|d00",
+    "College Regular|8|0|d00;College Semi-Condensed|9|0|d00;Colomby|22|0.1|c11;Comfortaa Bold|8|0|s11;Comfortaa Regular|8|0|s11;Comfortaa Thin|8|0.1|s11;Compendium|12|0.2|c11;Contender|9|0|s11;Contender Slant|9|0|s11;Contenu Book|9|0|r11;Contenu Book Italic|9|0|r11;Cooper Black|8|0|d11;Cooper Black Italic|8|0|d11;Cooper Hewitt Book|8|0|s11;Cooper Hewitt Book Italic|8|0|s11;Cooper Hewitt Thin|8|0.1|s11;Cooper Hewitt Thin Italic|8|0.1|s11;Cooper Medium Italic|8|0|d11;Copperplate Bold|8|0|r11;Copperplate Light|9|0|r11;Copperplate SHOP|7|0|r11;Coquette Light|10|0.1|d11;Coquette Regular|10|0|d11;Coral Blush Serif|7|0.2|r11;Cordon Italic|10|0|h11;Cordon Regular|10|0|h11;Core Deco Regular|8|0.1|s11;Corki Regular|10|0|n11;Corki Rounded Regular|10|0|n11;Corki Rounded Tuscan Regular|10|0|n11;Corki Tuscan|10|0|n11;Cormorant Bold|9|0|r11;Cormorant Bold Italic|10|0|r11;Cormorant Garamond Light|10|0|r11;Cormorant Garamond Light Italic|10|0|r11;Cormorant Garamond Medium|10|0|r11;Cormorant Garamond Medium Italic|10|0|r11;Cormorant Infant Bold|9|0|r11;Cormorant Infant Bold Italic|10|0|r11;Cormorant Infant Italic|10|0.1|r11;Cormorant Infant Light|9|0.1|r11;Cormorant Infant Medium|9|0|r11;Cormorant Infant Medium Italic|10|0|r11;Cormorant Infant Regular|9|0.1|r11;Cormorant Infant SemiBold|9|0|r11",
+    "Cormorant Infant SemiBold Italic|10|0|r11;Cormorant Italic|10|0.1|r11;Cormorant Light|9|0.1|r11;Cormorant Light Italic|10|0.1|r11;Cormorant Medium|9|0.1|r11;Cormorant Medium Italic|10|0.1|r11;Cormorant Regular|9|0.1|r11;Cormorant SC Bold|9|0|r11;Cormorant SC Light|9|0.1|r11;Cormorant SC Medium|9|0|r11;Cormorant SC Regular|9|0.1|r11;Cormorant SC SemiBold|9|0|r11;Cormorant SemiBold|9|0|r11;Cormorant SemiBold Italic|10|0|r11;Cosmetic Thin|8|0.1|s11;Cotoris Bold|9|0|s11;Cotoris Heavy|9|0|s11;Cotoris Italic|9|0|s11;Cotoris Regular|9|0|s11;Cotta Regular|8|0|r11;Cottage|15|0|h11;Cottonwood Medium|8|0|d11;Courier New Bold|8|0|b11;Courier New Regular|8|0|b11;Craw Modern Bold|7|0|r11;Craw Modern Regular|8|0|r11;Crawley Regular|14|0|c11;Crawley Rough|14|0|c11;Crawley Round|14|0|c11;Crimson Pro Light|9|0|r11;Crimson Pro Light Italic|9|0|r11;Crimson Pro Medium|9|0|r11;Crimson Pro Medium Italic|9|0|r11;Crimson Text Bold|9|0|r11;Crimson Text Bold Italic|9|0|r11;Crimson Text Italic|9|0|r11;Crimson Text Regular|9|0|r11;Crimson Text Semi Bold|9|0|r11;Crimson Text Semi Bold Italic|9|0|r11;Croc|8|0|r11;Crumble|15|0|c11;Crystal Noir|13|0|s11;CS Danse Liberte|14|0|h11;Cubano Regular|8|0|d11;Curely Pro|13|0|d11",
+    "Curiosity|10|0|h11;Currency|7|0|d11;Cursive Script|19|0|c11;Cursive Script Alternate|19|0|c11;Cursive Standard|10|0.1|c11;Cute Tiger|11|0|h11;Cutive Mono Regular|8|0|b11;Daddy's Hand|20|0|h11;Dalmatins|6|0|h11;Daniel Walker|30|0.2|h00;DanielaScript|18|0.2|c11;DanielaScriptBold|18|0.1|c11;Darling Harbour Brush|16|0|c11;Darling Harbour Slant|16|0|c11;Darling Vintage Regular|16|0|h11;Daubenton|7|0|r00;David and Sovhie Regular|18|0.2|c00;Dazzle Unicase Medium|7|0|s11;De Lionist Regular|11|0|h11;Dead Saloon|11|0|d00;Dear Ivy Regular|8|0.2|r11;Dear Jane Script|10|0|c11;Dear John|9|0|r11;Dear John Italic|9|0|r11;Dear John Uneven|10|0|r11;Dear John Uneven Italic|10|0|r11;Dear Maison|19|0|c11;Dear Sarah Pro|10|0.1|c11;Deellma Script|17|0.1|h00;DejaVu Sans Bold|7|0|s11;DejaVu Sans Bold Oblique|7|0|s11;DejaVu Sans Book|7|0|s11;DejaVu Sans Mono Bold|7|0|s11;DejaVu Sans Mono Bold Oblique|7|0|s11;DejaVu Sans Mono Book|7|0|s11;DejaVu Sans Mono Oblique|7|0|s11;DejaVu Sans Oblique|7|0|s11;Delayuna Fosqheu|24|0.2|c10;Delicious Bold|9|0|s11;Delicious Bold Italic|9|0|s11;Delicious Heavy|9|0|s11;Delicious Italic|9|0|s11;Delicious Regular|9|0|s11;Delicious Sans Regular|9|0|r00;Delius Regular|8|0|h11",
+    "Della Respira|9|0|r11;Deming EP Regular|6|0|b11;Denmark|10|0|h11;Desmond|10|0|h11;Despeinada|17|0.1|c11;DeValencia|12|0|n11;Devious Regular|11|0|d11;Devious Two|10|0|d11;Diana Webber Caps Solid|8|0|m11;Diana Webber Script Solid|19|0|m11;Diary Notes|8|0|h11;Diastema Bold|9|0|r11;Diastema Bold Italic|9|0|r11;Diastema Italic|9|0|r11;Diastema Regular|9|0|r11;Didonesque Bold|8|0|r11;Didonesque Display|9|0|r11;Didonesque Ghost Bold|8|0.2|r11;Didonesque Ghost Bold Italic|8|0.2|r11;Didonesque Ghost Italic|8|0.3|r11;Didonesque Ghost Light|9|0.3|r11;Didonesque Ghost Regular|8|0.3|r11;Didonesque Italic|8|0|r11;Didonesque Stencil Condensed Black|10|0|n11;Didonesques Roman|8|0|r11;Didot LT Std Bold|9|0|r11;Didot LT Std Bold Italic|9|0|r11;Didot LT Std Headline|9|0.1|r11;Didot LT Std Italic|9|0.1|r11;Didot LT Std Roman|9|0.1|r11;Diffrenlight|10|0.2|c11;Digital|12|0|d11;Diplomatic|13|0.1|c11;Divine Light Hand|21|0|m11;Divine Light Serif|10|0|m11;DJB Linda H Script Normal|8|0|h11;DM Sans Black|8|0|s11;DM Sans Black Italic|8|0|s11;DM Sans Bold|8|0|s11;DM Sans Bold Italic|8|0|s11;DM Sans Extra Bold|8|0|s11;DM Sans Extra Bold Italic|8|0|s11;DM Sans Extra Light|8|0.1|s11;DM Sans Extra Light Italic|8|0.1|s11;DM Sans Italic|8|0|s11",
+    "DM Sans Light|8|0|s11;DM Sans Light Italic|8|0|s11;DM Sans Medium|8|0|s11;DM Sans Medium Italic|8|0|s11;DM Sans Regular|8|0|s11;DM Sans SemiBold|8|0|s11;DM Sans SemiBold Italic|8|0|s11;DM Sans Thin|8|0.1|s11;DM Sans Thin Italic|8|0.1|s11;Dolce Vintage Regular|18|0|h10;Dolce Vita ALT Regular|6|0.1|c10;Dolce Vita Bold Regular|6|0|c10;Dolce Vita Regular|6|0.1|c10;Domestic Manners Regular|10|0|h11;Dongle Bold|13|0|s11;Dongle Light|13|0|s11;Dongle Regular|13|0|s11;Doodlesack|11|0|h11;Dorris Black|9|0|d11;Dorris Bold|9|0|d11;Dorris Light|9|0|d11;Dorris Medium|9|0|d11;Dorris Ornaments|9|0|o00;Dorris Regular|9|0|d11;Dorris Semi Bold|9|0|d11;Dorris Thin|9|0|d11;Dorris Ultra Bold|9|0|d11;Dorris Ultra Light|9|0|d11;Dorrotthy Alternate 1|21|0|c11;Dorrotthy Alternate 2|21|0|c11;Dorrotthy Regular|21|0|c11;Drama|17|0|h11;Dramatico Script|14|0|c11;Dream Avenue|11|0.1|r11;Dreamcatcher|8|0|h00;Dreaming Outloud AllCaps Slanted|10|0|m11;Dreaming Outloud Script Slanted PRO|11|0|m11;Drina|11|0|h11;Dropslide Alt Regular|10|0|r11;Dropslide Inline Alt Regular|15|0|r10;Dropslide Inline Regular|15|0|r10;Dropslide Regular|10|0|r11;Dry Gulch FLF|7|0|d11;DTC Cozy|9|0|h00;Duckbite Alternate Regular|10|0|m00",
+    "Duckbite Extras Regular|0|0|o00;Duckbite Regular|17|0|m11;Duckbite Sans Regular|18|0|m00;Duckbite Sans Skinny Regular|18|0|m00;Duckbite Swashes Regular|0|0|o00;Duende Light Pro|21|0.1|c11;Earth Tone Bold|8|0|h11;Earth Tone Light|8|0|h11;Earth Tone Regular|8|0|h11;East Liberty Sans|14|0|m00;East Liberty Signature|16|0|m11;Eastpine|11|0.1|c11;Eccentric|10|0|d11;ED Checa Regular|12|0|n11;ED Drayton|18|0.2|c11;ED Fayetteville Script|14|0.1|c11;ED Frogmore|18|0.1|c11;ED Lavonia Regular|15|0.1|c11;ED Lochaline|9|0.1|r11;ED Venta Nueva Sans|10|0|m11;ED Venta Nueva Script|15|0.1|m11;Edgethorn Italic|11|0|r11;Edu SA Beginner Bold|10|0|s11;Edu SA Beginner Medium|10|0|s11;Edu SA Beginner Regular|10|0|s11;Edu SA Beginner SemiBold|10|0|s11;Edwardian Script|14|0.1|c11;Edwardian Script Alternates|14|0.1|c11;El Camino Bold|7|0|m11;El Camino Caps|8|0|m11;El Camino Caps Outline|9|0|m10;El Camino Outline|10|0|m10;El Camino Regular|8|0|m11;El Camino Slim|8|0|m11;El Camino Soft Edges|8|0|m11;El Camino Soft Edges Caps|8|0|m11;El Camino Texture|8|0|m10;El Camino Texture Caps|8|0|m10;El Capitan|8|0|d11;Elagern Italic|11|0.1|r11;Elagern Regular|11|0.1|r11;Elegant Vintage Regular|12|0|h11;Elephant Regular|8|0|r11;Elipses Caps|11|0.1|s11;Elisabeth Darlington Regular|16|0|h11",
+    "Elisabeth Darlington Upright Regular|16|0|h11;Ella FY Thin|11|0.1|d11;Ello Collection Bold|14|0.1|d11;Ello Collection Italic|14|0.1|d11;Ello Collection Light|14|0.1|d11;Ello Collection Regular|14|0.1|d11;Eloquent JF Pro Italic|7|0|r11;Eloquent JF Pro Regular|7|0|r11;Elsie Black|8|0|d11;Elsie Regular|9|0|d11;Elsie Swash Caps Black|8|0|d11;Elsie Swash Caps Regular|9|0|d11;Emillyne|17|0.1|c11;Emitha Script|27|0|h11;Emitha Swashes|0|0|o00;Emmascript|11|0.1|c11;Empire Regular|20|0|n11;Enamel Base|13|0|n11;Enamel Inline|13|0|n11;Enamel Line|13|0.2|n11;Enchanted Brush Regular|15|0|c11;Engravers Bold Face|10|0|r11;Engravers Gothic Bold|6|0|s11;Engravers Gothic Regular|7|0|s11;Engravers MT Bold|7|0|r11;Engravers MT Regular|6|0|r11;Epical Comeback Regular|10|0.1|d11;Epilogue Black|8|0|s11;Epilogue Black Italic|8|0|s11;Epilogue Bold|8|0|s11;Epilogue Bold Italic|8|0|s11;Epilogue ExtraBold|8|0|s11;Epilogue ExtraBold Italic|8|0|s11;Epilogue ExtraLight|8|0.1|s11;Epilogue ExtraLight Italic|8|0.1|s11;Epilogue Italic|8|0|s11;Epilogue Light|8|0|s11;Epilogue Light Italic|8|0|s11;Epilogue Medium|8|0|s11;Epilogue Medium Italic|8|0|s11;Epilogue Regular|8|0|s11;Epilogue SemiBold|8|0|s11;Epilogue SemiBold Italic|8|0|s11;Epilogue Thin|8|0.1|s11;Epilogue Thin Italic|8|0.1|s11",
+    "Erlinka Hillary|10|0.1|c11;Escafina High|8|0|d11;Escafina Low|8|0|d11;Escafina Medium|8|0|d11;Espial Display|10|0.2|r11;Espiritu Script|13|0|c11;Esther|10|0|r11;Estilo|9|0|s11;Estrada Signature|18|0|h11;Eternal Blossom|18|0|h11;Ethanol Sans|13|0|h11;Euphorigenic|9|0|n11;Eveleth Clean Regular|8|0|s11;Eveleth Regular|8|0|s11;Eveleth Regular Bold|8|0|s11;Eveleth Thin|8|0|s11;Ever Enigmatic Alt Regular|25|0|m11;Ever Enigmatic Regular|25|0|m11;Ever Enigmatic Sans Regular|10|0.1|s11;Exmouth|16|0.1|c11;Eyelash|16|0.1|c11;Fairwater Deco Serif Regular|9|0|m11;Fairwater Open Serif|9|0|m11;Fairwater Sans Bold|7|0|m11;Fairwater Sans Light|7|0.1|m11;Fairwater Script Light|9|0.1|m11;Fairwater Script Regular|9|0|m11;Fairy Tales|11|0|d11;Fantasque Sans Mono Bold|9|0|s11;Fantasque Sans Mono Bold Italic|9|0|s11;Fantasque Sans Mono Italic|9|0|s11;Fantasque Sans Mono Regular|9|0|s11;Fanwood Text Italic|9|0|r11;Fanwood Text Regular|9|0|r11;Farewell Regular|15|0.1|h11;Farmers Market Outline|14|0|h10;Farmers Market Regular|12|0|h11;Farmhouse Country Regular|24|0|m11;Farmhouse Country Sans|15|0|m11;Farmhouse Country Smooth|24|0|m11;Farmhouse Doodles|0|0|o00;Farmhouse Sans|11|0|h00;Father Casual Script|19|0|h11;Faustine Lower Swashes|19|0|h00;Faustine Regular|19|0|h11",
+    "Faustine Upper Swashes|19|0|h00;Feel Script|14|0.1|c11;Felix Titling MT Std|7|0|r11;Feminist|16|0.1|h11;Ferly|9|0.1|r11;Ferments Regular|20|0|h11;Ferments Slant|20|0|h11;Feruci|8|0|d11;Feruci Bold|7|0|d11;Festive Script Pure|25|0.1|c10;FG Rakel|12|0|h10;Fifty Fifty Italic|9|0.1|r11;Fifty Fifty Regular|9|0.1|r11;Figtree Black|8|0|s11;Figtree Black Italic|8|0|s11;Figtree Bold|8|0|s11;Figtree Bold Italic|8|0|s11;Figtree ExtraBold|8|0|s11;Figtree ExtraBold Italic|8|0|s11;Figtree Italic|8|0|s11;Figtree Light|8|0|s11;Figtree Light Italic|8|0|s11;Figtree Medium|8|0|s11;Figtree Medium Italic|8|0|s11;Figtree Regular|8|0|s11;Figtree SemiBold|8|0|s11;Figtree SemiBold Italic|8|0|s11;Filia|8|0|d11;Filigree Hand Monogram Outline|26|0|d00;Filigree Hand Monogram Solid|21|0|d00;Filosofia Grand|10|0|r11;Filosofia Regular|9|0|r11;Filosofia Unicase|7|0|r11;Filson Soft Medium|8|0|s11;Fino Sans Bold Italic|10|0|n11;Fino Sans Regular|10|0|n11;Fino Sans Title Light|10|0|n11;Fino Sans Title Ultra Thin|10|0.1|n11;Fiona Regular|11|0|s11;Fira Sans Italic|8|0|s11;Fira Sans Medium|8|0|s11;Fira Sans Medium Italic|8|0|s11;Fira Sans Regular|8|0|s11;Fitri|15|0.1|c11;Fjalla One|8|0|n11",
+    "Floral Hearts|14|0.1|c11;Floral Hearts Regular|14|0.1|c11;Florancia Bold|11|0.1|r11;Florancia Regular|11|0.1|r11;Floreal Italic|10|0|r11;Floreal Regular|10|0|r11;Flowers In December|18|0|h00;Flowers in December Sans|12|0|h00;Flowery|14|0|d11;Flowery Stylized|14|0|d11;Flux Architect Bold|6|0|h11;Flux Architect Bold Italic|6|0|h11;Flux Architect Italic|7|0|h11;Flux Architect Regular|7|0|h11;Folk Solid|10|0|h11;Folkies Vantage Sans|10|0|m11;Folkies Vantage Script|10|0|m11;Fondamento Italic|8|0|r11;Fondamento Regular|8|0|r11;Fonde|9|0.1|r11;Fonseca Light|8|0|s11;Font Diner|13|0|d11;Footle|8|0.1|r11;Forum|9|0|r11;Fox and Bear|14|0|h11;Fragile Regular|13|0|d11;Franklin Gothic Book|8|0|s11;Franklin Gothic Demi|8|0|s11;Franklin Gothic Heavy|8|0|s11;Franklin Gothic Medium|8|0|s11;Freebooter Script|12|0.1|c11;French Script|14|0.1|c11;Fresh Lemonade|11|0|c11;Friendly Advice Regular|8|0|d11;Friendly Felt Tips Italic|8|0|h11;Friendly Felt Tips Regular|8|0|h11;Frontage Bold|7|0|s11;Frontage Bulb|7|0.1|s00;Frontage Condensed Outline|11|0|n11;Frontage Condensed Regular|10|0|n11;Frontage Outline|7|0|s00;Frontage Regular|7|0|s11;Frosted|11|0|h11;Futura BT Bold|8|0|s11;Futura BT Bold Italic|8|0|s11",
+    "Futura BT Extra Black|8|0|s11;Futura BT Light|8|0.1|s11;Futura BT Light Italic|8|0.1|s11;Futura BT Medium|8|0|s11;Futura Oblique|8|0|s11;Futura Std Bold|8|0|s11;Futura Std Bold Condensed|8|0|s11;Futura Std Bold Condensed Italic|8|0|s11;Futura Std Bold Italic|8|0|s11;Futura Std Book|8|0|s11;Futura Std Book Italic|8|0|s11;Futura Std Extra Bold|8|0|s11;Futura Std Extra Bold Condensed|8|0|s11;Futura Std Extra Bold Condensed Italic|8|0|s11;Futura Std Extra Bold Italic|8|0|s11;Futura Std Heavy|8|0|s11;Futura Std Heavy Italic|8|0|s11;Futura Std Light|8|0.1|s11;Futura Std Light Condensed|8|0.1|s11;Futura Std Light Italic|8|0.1|s11;Futura Std Medium|8|0|s11;Futura Std Medium Condensed|8|0|s11;Futura Std Medium Condensed Italic|8|0|s11;Futura Std Medium Italic|8|0|s11;Gabriela Regular|8|0|d11;Gabriela SemiBold|8|0|r11;Gabriela Stencil Ultra Light|8|0.2|r11;Gadhen|9|0.1|s11;Gaincero|14|0|d10;Galanthia Regular|28|0.3|c10;Galaxy Valley|16|0|h11;Galdeano|10|0|s11;Galimo Alternate|14|0|h00;Galimo Regular|14|0|h00;Gallerya|12|0.1|r11;Gantari Bold|8|0|s11;Gantari Bold Italic|8|0|s11;Gantari ExtraBold|8|0|s11;Gantari ExtraBold Italic|8|0|s11;Gantari Italic|8|0|s11;Gantari Regular|8|0|s11;Gantari SemiBold|8|0|s11;Gantari SemiBold Italic|8|0|s11;Garden Walk Script|11|0|m11;Garden Walk Serif|9|0|m11",
+    "Gardena Holmes Script|16|0|m11;Gardena Holmes Serif|8|0|m11;Gardens Secrets Regular|9|0|m11;Gardens Secrets Rough|9|0|m11;Gardens Secrets Sans|8|0|m11;Gardens Secrets Serif|9|0|m11;Gardens Secrets Serif Rough|9|0|m11;Garogier Regular|10|0|r11;Gasthony Signature|10|0|c11;Gastromond|8|0|r11;Gatlik Saphir|15|0.1|c10;Gaylen Regular|12|0|s11;Gazpacho Regular|7|0|r11;Geared Slab Bold|9|0|b11;Geared Slab Extra Bold|9|0|b11;Geared Slab Regular|9|0|b11;Geared Slab Thin|9|0|b11;Gemline Black|9|0|d11;Gemline Filled|9|0|d00;Gemline Gems|9|0|d00;Gemline Regular|9|0|d11;Geneva Sans Light|7|0|m11;Geneva Sans Light Italic|7|0|m11;Geneva Sans Regular|8|0|m11;Geneva Sans Regular Italic|8|0|m11;Geneva Serif Bold|8|0|m11;Geneva Serif Bold Italic|8|0|m11;Geneva Serif Regular|8|0|m11;Geneva Serif Regular Italic|8|0|m11;Gentle Whisper Floral|17|0.1|c10;Gentle Whisper Regular|17|0.1|c11;Geologica Black|7|0|s11;Geologica Bold|7|0|s11;Geologica ExtraBold|7|0|s11;Geologica ExtraLight|8|0.1|s11;Geologica Light|8|0.1|s11;Geologica Medium|7|0|s11;Geologica Regular|7|0|s11;Geologica SemiBold|7|0|s11;Geologica Thin|8|0.1|s11;George Signature Regular|27|0|h11;Georgia|8|0|r11;Georgia Bold|8|0|r11;Georgia Italic|8|0|r11;Georgia Script|22|0.1|c11",
+    "Geosans Light|9|0.2|s11;Germany Sans Regular|8|0|m10;Germany Script 2 Regular|15|0.1|m11;Germany Script Regular|15|0.1|m11;Giantoli Italic|11|0|m11;Giantoli Regular|12|0|m11;Giantoli Serif|9|0|m11;Giaza Pro|9|0|d11;Giaza Stencil|9|0|d11;Gilda Display|8|0|r11;Gill Sans Display MT Pro Bold|8|0|s11;Gill Sans Display MT Pro Extra Bold|8|0|s11;Gill Sans MT Pro Bold|8|0|s11;Gill Sans MT Pro Bold Condensed|8|0|s11;Gill Sans MT Pro Bold Extra Condensed|8|0|s11;Gill Sans MT Pro Bold Italic|8|0|s11;Gill Sans MT Pro Book|8|0|s11;Gill Sans MT Pro Book Italic|8|0|s11;Gill Sans MT Pro Condensed|8|0|s11;Gill Sans MT Pro Extra Bold|8|0|s11;Gill Sans MT Pro Heavy|8|0|s11;Gill Sans MT Pro Heavy Italic|8|0|s11;Gill Sans MT Pro Light|8|0.1|s11;Gill Sans MT Pro Light Italic|8|0.1|s11;Gill Sans MT Pro Medium|8|0|s11;Gill Sans MT Pro Medium Italic|8|0|s11;Gill Sans MT Pro Ultra Bold|8|0|s11;Gill Sans MT Pro Ultra Bold Condensed|8|0|s11;Gilodas Regular|15|0|h11;Gineva Script|10|0|c11;Ginger Regular|10|0|s11;Giovanna|9|0|r11;Gisella|18|0.1|c11;Glacial Indifference Bold|8|0|s11;Glacial Indifference Italic|8|0|s11;Glacial Indifference Regular|8|0|s11;Glamour Luxury Bold|10|0|r11;Glamour Luxury Light|10|0.1|r11;Glamour Luxury Regular|10|0|r11;Glamour Luxury Round|10|0|r11;Glamour Luxury Thin|10|0.1|r11;Glasgow Bold|7|0|s11;Glasgow Light|7|0|s11;Glasgow Regular|7|0|s11;Glore|6|0|r11",
+    "Glorify Black|9|0|s11;Glorify Bold|9|0|s11;Glorify Extra Light|9|0|s11;Glorify ExtraBold|9|0|s11;Glorify Light|9|0|s11;Glorify Medium|9|0|s11;Glorify Regular|9|0|s11;Glorify SemiBold|9|0|s11;Glossy|11|0|h11;Glow Better Script|9|0|m11;Glow Better Serif|9|0|m11;Glowist|13|0|d11;Gnosis Regular|10|0.2|d11;GoBold Bold|8|0|n11;GoBold CUTS|8|0|n11;GoBold CUTS Italic|8|0|n11;GoBold Extra 1|8|0|n11;GoBold Extra 1 Italic|8|0|n11;GoBold Extra 2|8|0|n11;GoBold Extra 2 Italic|8|0|n11;GoBold High|11|0|n11;GoBold High Bold|11|0|n11;GoBold High Bold Italic|11|0|n11;GoBold High Italic|11|0|n11;GoBold High Thin|11|0|n11;GoBold High Thin Italic|11|0|n11;GoBold Hollow|11|0.1|n11;GoBold Hollow Bold|11|0|n11;GoBold Hollow Bold Italic|11|0|n11;GoBold Hollow Italic|11|0.1|n11;GoBold Italic|8|0|n11;Gobold Lowplus|8|0|n11;Gobold Lowplus Italic|8|0|n11;Gobold Regular|8|0|n11;Gobold Thin|8|0|n11;Gobold Thin Italic|8|0|n11;Gobold Thin Light|8|0|n11;Gobold Thin Light Italic|8|0|n11;Gobold Uplow|8|0|n11;Gobold Uplow Italic|8|0|n11;Goku|9|0|d11;Goku Stencil|9|0|d11;Golden Rouge Regular|14|0.1|c11;Golden Stanbury Regular|9|0|m11;Golden Stanbury Signature|16|0|m11",
+    "Golden Way Bold|7|0.1|r11;Golden Way Bold Oblique|7|0.1|r11;Golden Way Oblique|7|0.1|r11;Golden Way Regular|7|0.1|r11;Goldenbook Bold|9|0.1|r11;Goldenbook Extrabold|9|0|r11;Goldenbook Light|9|0.1|r11;Goldenbook Regular|9|0.1|r11;Gonestones Signature|12|0|h11;Goodwood|9|0|n11;Google Sans Flex Black|7|0|s11;Google Sans Flex Bold|7|0|s11;Google Sans Flex ExtraBold|7|0|s11;Google Sans Flex ExtraLight|7|0|s11;Google Sans Flex Light|7|0|s11;Google Sans Flex Medium|7|0|s11;Google Sans Flex Regular|7|0|s11;Google Sans Flex SemiBold|7|0|s11;Google Sans Flex Thin|7|0.1|s11;Gorgeously You|18|0|c00;Gorni Regular|8|0|r11;Gorni SC|8|0|r11;Goudy Bookletter 1911|8|0|r11;Goudy Old Style TL Bold|8|0|r11;Goudy Old Style TL Bold Italic|8|0|r11;Goudy Old Style TL Italic|8|0|r11;Goudy Old Style TL Roman|8|0|r11;Gourmet Le French Regular|9|0|m11;Gourmet Le French Script|21|0|m10;Gowun Batang Bold|8|0|r11;Gowun Batang Regular|8|0|r11;Grache Regular|11|0.1|r11;Graduate Regular|8|0|b11;Gramers Bold|7|0|s11;Gramers Light|7|0|s11;Gramers Medium|7|0|s11;Gramers Regular|7|0|s11;Gramers Semi Bold|7|0|s11;Grand Cru Bold M|7|0|r11;Grand Junction Script|11|0.1|c10;Grandstander ExtraBold|8|0|h11;Grandstander ExtraBold Italic|8|0|h11;Grandstander Italic|8|0|h11;Grandstander Medium|8|0|h11;Grandstander Medium Italic|8|0|h11",
+    "Grandstander Regular|8|0|h11;Granjon LT Roman|8|0|r11;Granjon Small Caps|9|0|r11;Great Vibes Script|13|0|c11;Greatesque Brush Script|16|0|h11;Greconian|9|0|d11;Grold Semi Light|8|0|s11;Groovy Love Font|11|0|d00;Groovy Syndrome Extrude|15|0|d10;Groovy Syndrome Outline|15|0|d10;Groovy Syndrome Regular|15|0|d11;Guadalupe Essential|7|0.3|r11;Gullick|15|0|h11;Gwendolyn|13|0.1|c11;HA Luminoir Sans Bold|11|0|s11;HA Luminoir Sans Bold Italic|11|0|s11;HA Luminoir Sans Extra-Bold|11|0|s11;HA Luminoir Sans Extra-Bold Italic|11|0|s11;HA Luminoir Sans Light|11|0.1|s11;HA Luminoir Sans Light Italic|11|0.1|s11;HA Luminoir Sans Medium|11|0|s11;HA Luminoir Sans Medium Italic|11|0|s11;HA Luminoir Sans Regular|11|0|s11;HA Luminoir Sans Regular Italic|11|0|s11;HA Luminoir Sans Semi-Bold|11|0|s11;HA Luminoir Sans Semi-Bold Italic|11|0|s11;Hafidz|15|0|h11;Halogen|9|0|h11;Halosense|30|0.1|c11;Hamilton Signature|14|0|c11;Hammersmith One|8|0|s11;Hamorry|16|0|h00;Hand Writing|28|0.1|h11;Handy Regular|26|0|h00;Hank BT Regular|10|0|h11;Hanken Grotesk Black|8|0|s11;Hanken Grotesk Black Italic|8|0|s11;Hanken Grotesk Bold|8|0|s11;Hanken Grotesk Bold Italic|8|0|s11;Hanken Grotesk ExtraBold|8|0|s11;Hanken Grotesk ExtraBold Italic|8|0|s11;Hanken Grotesk ExtraLight|8|0.1|s11;Hanken Grotesk ExtraLight Italic|8|0.1|s11;Hanken Grotesk Italic|8|0|s11;Hanken Grotesk Light|8|0|s11",
+    "Hanken Grotesk Light Italic|8|0|s11;Hanken Grotesk Medium|8|0|s11;Hanken Grotesk Medium Italic|8|0|s11;Hanken Grotesk Regular|8|0|s11;Hanken Grotesk SemiBold|8|0|s11;Hanken Grotesk SemiBold Italic|8|0|s11;Hanken Grotesk Thin|8|0.1|s11;Hanken Grotesk Thin Italic|8|0.1|s11;Hariston Regular|17|0|h11;Harold Graham|15|0|h11;Harris Signature|25|0|h11;Hattami Regular|18|0|h11;Hatton Light|8|0|s11;Hatton Ultralight|8|0.1|s11;Haystack Regular|18|0|c11;Headline Two HPLHS|9|0|h00;Headsome & Modif|8|0|d11;Heart Affairs Script|21|0.1|m10;Heart Affairs Serif|8|0.1|m11;Heart and Soul|16|0.1|c11;Heart and Soul Alternates|16|0.1|c00;Heartsoul|22|0|h11;Heartwell|18|0|c11;Heather Knit Regular|12|0|m11;Heather Knit Serif|8|0|m11;Heather Knit Stitched|18|0|m10;Heather Small Caps|12|0|h00;Heavenly Bold|18|0|c11;Heavenly Bold Italic|18|0|c11;Heavenly Italic|18|0.1|c11;Heavenly Regular|18|0.1|c11;Hebrew Basic|13|0|o00;Hector Alternate|20|0|c00;Hector Ink|20|0|c11;Hector Regular|20|0|c11;Heisenberg|12|0.1|h11;Hellenic Wide JF Regular|6|0|b11;Heller Regular|8|0|s00;Heller Rough|8|0|s00;Heller Round|8|0|s00;Hello Beautiful|14|0|m11;Hello Beautiful Alternates|14|0|m00;Hello Beautiful Marker|10|0|m11;Hello Beautiful Swashes|14|0|o00;Hello Lucky|11|0|m11",
+    "Hello Lucky Ink|13|0|m11;Hello Santtiny|14|0|h11;Hello Sweets|16|0|c11;Hello Sweets Swashes|0|0|o00;Hellow Script|20|0.2|c10;Helmet Neue Regular|9|0|s11;Helsing|9|0|d11;Helvegen Inky|9|0|s11;Helvegen Outline|12|0|s10;Helvegen Regular|9|0|s11;Helvegen Rough|9|0|s11;Helvegen Rounded|9|0|s11;Helvegen Stamp|12|0|s11;Helvetica LT 56 Italic|8|0|s11;Helvetica Neue LT Com 33 Thin Extended|8|0.1|s11;Helvetica Neue LT Com 35 Thin|8|0.1|s11;Helvetica Neue LT Com 55 Roman|8|0|s11;Helvetica Neue LT Com 75 Bold|8|0|s11;Helvetica Neue LT Com 95 Black|8|0|s11;Helvetica Neue LT Std 25 Ultra Light|8|0.2|s11;Helvetica Neue LT Std 76 Bold Italic|8|0|s11;Henderson Slab ExtraLight|7|0|b11;Henderson Slab SemiBold|7|0|b11;Henderson Slab Thin|7|0.1|b11;Heritage|13|0|c11;Hermes Alternative|8|0|h11;Hermes Regular|8|0|h11;Hermitage|13|0.1|c11;Hermitage Serif|8|0.1|r11;Hero Light|9|0.1|s11;Hero Regular|9|0|s11;Heroliga Bold|9|0|s11;Heroliga Bold Italic|9|0|s11;Heroliga Italic|9|0|s11;Heroliga Regular|9|0|s11;Herr Von Muellerhoff|14|0|c11;Heuristica Bold|7|0|r11;Heuristica Bold Italic|7|0|r11;Heuristica Italic|7|0|r11;Heuristica Regular|7|0|r11;Hey Lovely 2nd|16|0|h11;Hey Lovely Regular|16|0|h11;Highflier Block|12|0|h10;Highflier Regular|12|0|h11;Highflier Scribble|12|0|h10",
+    "Highflier Shadow|12|0|h10;Highflier Slice|12|0|h10;Hijrnotes|15|0|c10;Himalaya|18|0|m11;Himalaya Sans Serif|7|0|m11;Hipster Letter|19|0|d11;Hipsteria|15|0.1|c11;His Torical|8|0|h00;Histeagin Sans Italic|9|0.1|s11;Histeagin Sans Regular|9|0.1|s11;History Regular|17|0.1|c11;HK Grotesk Italic|8|0|s11;HK Grotesk Medium|8|0|s11;HK Grotesk Medium Italic|8|0|s11;HK Grotesk Regular|8|0|s11;HK Grotesk SemiBold|8|0|s11;HK Grotesk SemiBold Italic|8|0|s11;Hoedown|8|0|d11;Holiday|11|0|h11;Holland|17|0|c11;Holland Monoline Clean|21|0|c11;Holland Monoline Rough|21|0|c11;Hollyhock|32|0.1|c11;Homemade Apple|8|0|c11;Homestead Display|8|0|b11;Homestead Inline|8|0|b11;Homestead One|8|0|b10;Homestead Regular|8|0|b11;Homestead Three|8|0|b10;Homestead Two|8|0|b10;Honey Cream Regular|14|0.1|c11;Honey Script Light|14|0.1|c11;Honey Script Semibold|15|0|c11;Honey Vineyard|19|0|c10;Hopeless Romantic Society|12|0|h10;Horse Wallop Bold|13|0|h11;Horse Wallop Bold Wide|13|0|h11;Horse Wallop Regular|13|0|h11;Housegrind|13|0|c11;Hubballi Regular|10|0|s11;Hudso Plump|10|0|d11;Hudso Regular|11|0|d11;Hudso Skinny|11|0.1|d11;Hudso Slim|11|0|d11;Hulleva Alternate|18|0|c11",
+    "Hulleva Regular|18|0|c11;Hullist|17|0.1|c10;Humble Hearts|12|0.1|c11;Hunter|8|0|r11;Hurgey|12|0|c11;HV Alizee Grande|9|0.1|d11;HV Aurelius Italic|8|0|r00;HV Aurelius Regular|8|0|r00;HV Clio|8|0.1|s11;HV Constantine Italic|8|0|r11;HV Constantine Regular|8|0|r11;HV Muse Italic|9|0.3|r11;HV Muse Regular|9|0.3|r11;HV Weist Havanah Alternative|8|0|r11;HV Weist Havanah Book|8|0|r11;HV Weist Havanah Regular|8|0.1|r11;HVD Bodedo|8|0|d11;Ibarra Real Nova Italic|9|0|r11;Ibarra Real Nova Regular|9|0|r11;Imbue Black|10|0|n11;Imbue Bold|10|0|n11;Imbue Extra Bold|10|0|n11;Imbue Extra Light|11|0|n11;Imbue Light|11|0|n11;Imbue Medium|10|0|n11;Imbue Regular|10|0|n11;Imbue Semi Bold|10|0|n11;Imbue Thin|11|0|n11;Impact|9|0|s11;Impact Label Reversed|10|0|d11;Indesign Signature Script|12|0|h11;Indulge Script|11|0|c11;Ingo|9|0.1|d11;Ink Bandits Extra|10|0|o00;Ink Bandits Sans|10|0|m11;Ink Bandits Script|12|0|m11;Instrument Serif Italic|11|0|r11;Instrument Serif Regular|11|0|r11;Inter Black|7|0|s11;Inter Black Italic|7|0|s11;Inter Bold|7|0|s11;Inter Bold Italic|7|0|s11;Inter Extra Bold|7|0|s11;Inter Extra Bold Italic|7|0|s11;Inter Extra Light|7|0.1|s11",
+    "Inter Extra Light Italic|7|0.1|s11;Inter Italic|7|0|s11;Inter Light|7|0|s11;Inter Light Italic|7|0|s11;Inter Medium|7|0|s11;Inter Medium Italic|7|0|s11;Inter Regular|7|0|s11;Inter SemiBold|7|0|s11;Inter SemiBold Italic|7|0|s11;Inter Thin|7|0.1|s11;Inter Thin Italic|7|0.1|s11;Intro Rust Book Base|7|0|m11;Intro Script R Base|10|0|m11;Introblues Script|13|0|c11;Isabella Script|20|0.1|c11;Isabella Script Monoline|15|0|c11;Isbell Bold|6|0|r11;Isbell Bold Italic|6|0|r11;Isbell Book|7|0|r11;Italiana Regular|9|0.1|s11;ITC Grouch|9|0|r11;Its Marison Brieny|18|0|c11;Jackson Regular|12|0|c11;Jackson Script|15|0|c11;Jamberry|17|0|h11;Janda As Long As You Love Me|11|0|c11;January Love|9|0|r11;Jasper|10|0.1|s11;Jazmin Alt Bold|7|0|s11;Jazmin Alt Bold Italic|7|0|s11;Jazmin Alt Extra Light|8|0.1|s11;Jazmin Alt Extra Light Italic|8|0.1|s11;Jazmin Alt Medium|8|0|s11;Jazmin Alt SemiBold|8|0|s11;Jazmin Alt SemiBold Italic|8|0|s11;Jazmin Alt Thin|8|0.1|s11;Jazmin Alt Thin Italic|8|0.1|s11;Jazmin Extra Light|8|0.1|s11;Jazmin Extra Light Italic|8|0.1|s11;Jazmin Light|8|0|s11;Jazmin Light Italic|8|0|s11;Jazmin Medium|8|0|s11;Jazmin Medium Italic|8|0|s11;Jazmin Regular|8|0|s11;Jazmin Regular Italic|8|0|s11",
+    "Jazmin SemiBold|8|0|s11;Jazmin SemiBold Italic|8|0|s11;Jazmin Thin|8|0.1|s11;Jazmin Thin Italic|8|0.1|s11;Jealous Punk Dot|9|0|d10;Jealous Punk Dot 2|9|0|d10;Jealous Punk Line 2|9|0|d11;Jealous Punk Regular|9|0|d11;Jedha|27|0|h00;Jelly Cloud|19|0|h11;Jemmy Script Clean|13|0|c11;Jemmy Script Rough|13|0|c11;Jenna Sue|15|0.1|h11;Jenson Pro Bold|9|0|r11;Jenson Pro Bold Italic|9|0|r11;Jenson Pro Regular|9|0|r11;Jitzu Black|9|0|d11;Jitzu Bold|10|0|d11;Jitzu Display|10|0|d11;Jitzu Medium|10|0|d11;Jitzu Regular|11|0|d11;Jitzu Swash Black|10|0|d11;Jitzu Swash Bold|10|0|d11;Jitzu Swash Display|10|0|d11;Jitzu Swash Medium|10|0|d11;Jitzu Swash Regular|11|0|d11;Joella|11|0|c11;Joella Alternate|11|0|c11;John Davidson|15|0.1|c11;Josefin Sans Bold|8|0|s11;Josefin Sans Bold Italic|8|0|s11;Josefin Sans Light|9|0|s11;Josefin Sans Light Italic|9|0|s11;Josefin Sans Regular|9|0|s11;Josefin Sans Regular Italic|9|0|s11;Josefin Sans Semi Bold|8|0|s11;Josefin Sans Semi Bold Italic|8|0|s11;Josefin Sans Thin|9|0.1|s11;Josefin Sans Thin Italic|9|0.1|s11;Josefin Slab Bold|8|0|b11;Josefin Slab Bold italic|8|0|b11;Josefin Slab Italic|8|0|b11;Josefin Slab Light|8|0.1|b11;Josefin Slab Light Italic|8|0.1|b11;Josefin Slab Regular|8|0|b11",
+    "Josefin Slab Semibold|8|0|b11;Josefin Slab Semibold Italic|8|0|b11;Josefin Slab Thin|8|0.2|b11;Josefin Slab Thin Italic|8|0.2|b11;Josephino Regular|12|0|h11;Jost Black|8|0|s11;Jost Black Italic|8|0|s11;Jost Bold|8|0|s11;Jost Bold Italic|8|0|s11;Jost Extra Bold|8|0|s11;Jost Extra Bold Italic|8|0|s11;Jost Italic|8|0|s11;Jost Light|8|0.1|s11;Jost Light Italic|8|0.1|s11;Jost Medium|8|0|s11;Jost Medium Italic|8|0|s11;Jost Regular|8|0|s11;Jost SemiBold|8|0|s11;Jost SemiBold Italic|8|0|s11;Journey Soft Bold|10|0|h11;Joyce Script|22|0|h11;Judson Bold|8|0|r11;Judson Italic|8|0|r11;Judson Regular|8|0|r11;Juliette|20|0|h10;Juliette Script Alt 01|11|0|m11;Juliette Script Ligature|11|0|m00;Juliette Script Regular|11|0|m11;Juliette Serif Alt 01|7|0|m11;Juliette Serif Regular|7|0|m11;Junction Bold|8|0|s11;Junction Light|8|0.1|s11;Junction Regular|8|0.1|s11;Jungle Giant Print|9|0|m00;Jungle Giant Print Italic|9|0|m00;Jungle Giant Script|11|0|m11;Junicode Bold|9|0|r11;Junicode Bold Condensed|10|0|r11;Junicode Bold Italic|9|0|r11;Junicode Bold Italic Condensed|10|0|r11;Junicode Italic|9|0|r11;Junicode Italic Condensed|10|0|r11;Junicode Regular|9|0|r11;Junicode Regular Condensed|10|0|r11;Jupiter|6|0|r11",
+    "Jupiter Pro|6|0|r11;Jupiter Pro Bold|6|0|r11;Just Awesome Regular|10|0.1|m11;Just Awesome Script|25|0.1|m11;Just Sunday Bold|16|0|h11;Just Sunday Regular|16|0.1|h11;Kalista Alt|18|0|h11;Kalista Roman|18|0|h11;Kallimata Script|16|0|c11;Kanit Black|8|0|s11;Kanit Black Italic|8|0|s11;Kanit Bold|8|0|s11;Kanit Bold Italic|8|0|s11;Kanit ExtraBold|8|0|s11;Kanit ExtraBold Italic|8|0|s11;Kanit ExtraLight|8|0.1|s11;Kanit ExtraLight Italic|8|0.1|s11;Kanit Italic|8|0|s11;Kanit Light|8|0|s11;Kanit Light Italic|8|0|s11;Kanit Medium|8|0|s11;Kanit Medium Italic|8|0|s11;Kanit Regular|8|0|s11;Kanit SemiBold|8|0|s11;Kanit SemiBold Italic|8|0|s11;Kanit Thin|8|0.1|s11;Kanit Thin Italic|8|0.1|s11;Kapra Neue Regular Condensed|11|0|s11;Kapra Neue SemiBold Condensed|11|0|s11;Karatone|10|0|r11;Karin Bold|9|0|r11;Karin Light|9|0|r11;Karin Medium|9|0|r11;Karin Regular|9|0|r11;Karla Bold|8|0|s11;Karla Bold Italic|8|0|s11;Karla Extra Light|9|0|s11;Karla Extra Light Italic|9|0|s11;Karla Italic|8|0|s11;Karla Regular|8|0|s11;Karlotte Italic|9|0.1|r11;Karlotte Regular|9|0.1|r11;Kate Johnson Alt Medium|18|0.1|h11;Kate Johnson Medium|18|0.1|h11;Kate Lindstrom|11|0|h11",
+    "Kazootie|9|0|h11;Kelmi|10|0.1|c00;Kenstein Regular|14|0|c00;Kepler Medium|8|0|r11;Kepler Regular|8|0|r11;KG All Of Me|9|0|d11;KG Bless Your Heart|11|0|d11;KG Drops of Jupiter|7|0|h11;KG Happy Solid|6|0|h11;Kindel Serif Regular|8|0|r00;Kindel Serif Style 1|8|0|r00;Kindel Serif Style 2|8|0|r00;Kindel Serif Style 3|8|0|r00;Kinder|8|0|r11;Kindred Bold|11|0.1|r11;Kindred Bold Italic|11|0.1|r11;Kindred Italic|11|0.1|r11;Kindred Regular|11|0.1|r11;Kinfolk Regular|7|0.1|r11;King Basil Doubles|9|0|c00;King Basil Left|9|0|c00;King Basil Regular|9|0|c11;King Basil Right|9|0|c00;King Bloser|22|0.3|c10;Kingthings Calligraphica 2|13|0|h11;Kingthings Calligraphica Italic|13|0|h11;Kingthings Calligraphica Light|13|0|h11;Kingthings Trypewriter 2|7|0|b11;Kingthings Xstitch|15|0|d10;Kiramba Regular|30|0|c00;Kiwi Regular|9|0|d11;Klamp 105 Mono Light|8|0.1|s11;Klast|17|0.2|c10;Knewave Outline|9|0|h11;Knewave Regular|9|0|h11;KoHo Bold|9|0|s11;KoHo Bold Italic|9|0|s11;KoHo Extra Light|9|0.1|s11;KoHo Extra Light Italic|9|0.1|s11;KoHo Italic|9|0|s11;KoHo Light|9|0.1|s11;KoHo Light Italic|9|0.1|s11;KoHo Medium|9|0|s11;KoHo Medium Italic|9|0|s11;KoHo Regular|9|0|s11",
+    "KoHo SemiBold|9|0|s11;KoHo SemiBold Italic|9|0|s11;Koln|10|0|r11;Komrile Condensed|10|0.1|r11;Komrile Condensed Italic|10|0.1|r11;Komrile Italic|9|0.1|r11;Komrile Regular|9|0.1|r11;Kontrapunkt Bold|7|0|b11;Kontrapunkt Light|7|0|b11;Kontrapunkt Light Italic|7|0|b11;Kuenstler Script LT Medium|16|0.1|c11;La Belle Aurore|11|0|h11;La Luxes Script|17|0.1|m11;La Luxes Serif (all caps version only)|8|0|m11;La Paloma Regular|8|0|h11;La Pimienta|14|0|h11;La Portenia de la Boca|13|0.1|c11;La Portenia de la Recoleta|13|0.1|c11;La Roche Script|22|0|c11;La Roche Serif|9|0|r11;Labrada Extra Light|9|0|b11;Lady Rene|10|0.1|h11;Lakesight|12|0|c11;Langdon|9|0|n11;Lara Book|8|0|r11;Lara Book Italic|8|0|r11;Lara Light|8|0|r11;Lara Light Italic|8|0|r11;Lara Regular|8|0|r11;Lara Regular Italic|8|0|r11;Lasso Lore|20|0|d10;Last Factory|17|0|c11;Laterlocks|12|0.1|r11;Lato Black|8|0|s11;Lato Black Italic|8|0|s11;Lato Bold|8|0|s11;Lato Bold Italic|8|0|s11;Lato Hairline|8|0.1|s11;Lato Hairline Italic|8|0.1|s11;Lato Heavy|8|0|s11;Lato Heavy Italic|8|0|s11;Lato Italic|8|0|s11;Lato Light|8|0|s11;Lato Light Italic|8|0|s11;Lato Medium|8|0|s11",
+    "Lato Medium Italic|8|0|s11;Lato Regular|8|0|s11;Lato Semibold|8|0|s11;Lato Semibold Italic|8|0|s11;Lato Thin|8|0.1|s11;Lato Thin Italic|8|0.1|s11;Lavender Lullaby Regular|13|0|h11;Lazydog|8|0|h11;LazyFox Medium|8|0|h11;LB Sweetie|12|0|h11;LB Sweetie Bold|12|0|h11;Le Festin|11|0|h11;Le Mores Collection Script|14|0|m11;Le Mores Collection Serif|8|0|m11;Le Studio Nocturne Aged|10|0|c11;Le Studio Nocturne Bold|10|0|c11;Le Studio Nocturne Cross Stitch|17|0.1|c10;Le Studio Nocturne Regular|10|0|c11;Le Studio Nocturne Superfine|10|0.1|c11;Le Studio Nocturne Thin Rough|10|0.1|c11;League Gothic|10|0|n11;League Script|9|0.1|c11;League Spartan Black|9|0|s11;League Spartan Bold|9|0|s11;League Spartan ExtraBold|9|0|s11;League Spartan ExtraLight|9|0.1|s11;League Spartan Light|9|0.1|s11;League Spartan Medium|9|0|s11;League Spartan Regular|9|0|s11;League Spartan SemiBold|9|0|s11;League Spartan Thin|9|0.1|s11;Learning Curve|13|0.1|c11;Learning Curve Dashed|13|0.1|c11;Leckerli One|9|0|c11;Left Circle Monogram|20|0|d00;Lemon Biscuit Regular|12|0|h11;Lemon Grass Regular|26|0|h00;Lengking|7|0|d11;Leony|10|0.2|r11;Les Palmiers Regular|14|0|h11;Letter Gothic MT Std|7|0|s11;Letter Gothic MT Std Bold|7|0|s11;Letter Gothic MT Std Bold Oblique|7|0|s11;Letter Lisa|16|0|c10;Letters from Madelyn Bold|11|0|h11",
+    "Letters from Madelyn Regular|11|0|h11;Letters from Madelyn SemiBold|11|0|h11;Lexend Black|8|0|s11;Lexend Bold|8|0|s11;Lexend Extra Bold|8|0|s11;Lexend Extra Light|8|0.1|s11;Lexend Light|8|0|s11;Lexend Medium|8|0|s11;Lexend Regular|8|0|s11;Lexend SemiBold|8|0|s11;Lexend Thin|8|0.1|s11;Liberty BT Regular|15|0.1|d11;Lie to Me|12|0|c11;Life Savers Bold|9|0|r11;Life Savers Extra Bold|9|0|r11;Life Savers Regular|9|0|r11;Life Sugar|10|0.1|r11;Light Butterfly|24|0|h11;Lile Dahliya|13|0.3|c11;Lilly Pad|11|0|h00;Limoncello Recipe|11|0|h11;Lindsey Smith Alt 1|16|0.1|c10;Lindsey Smith Alt 2|16|0.1|c10;Lindsey Smith Regular|16|0.1|c10;Lisbon Script|15|0|c11;Little Bleach Medium|9|0|m11;Little Bleach Script|15|0|m11;Little Days|10|0.1|c00;Little Dreams|26|0|h11;Lobster 1.4|10|0|c11;Londrina Solid Black|10|0|d11;Londrina Solid Light|10|0|d11;Londrina Solid Regular|10|0|d11;Londrina Solid Thin|10|0.1|d11;Lora Bold|7|0|r11;Lora Bold Italic|7|0|r11;Lora Italic|7|0|r11;Lora Regular|7|0|r11;Losta Bonita Black|8|0|r11;Losta Bonita Bold|8|0|r11;Losta Bonita Extra Bold|8|0|r11;Losta Bonita Extra Light|8|0|r11;Losta Bonita Light|8|0|r11;Losta Bonita Medium|8|0|r11;Losta Bonita Regular|8|0|r11",
+    "Losta Bonita SemiBold|8|0|r11;Losta Bonita Thin|8|0|r11;Losta Masta Black|8|0|r11;Losta Masta Bold|8|0|r11;Losta Masta Extra Bold|8|0|r11;Losta Masta Light|9|0|r11;Losta Masta Medium|8|0|r11;Losta Masta Regular|9|0|r11;Losta Masta Thin|9|0.1|r11;Losta Parka Black|8|0|r11;Losta Parka Bold|8|0|r11;Losta Parka Extra Bold|8|0|r11;Losta Parka Extra Light|8|0.1|r11;Losta Parka Light|8|0|r11;Losta Parka Medium|8|0|r11;Losta Parka Regular|8|0|r11;Losta Parka SemiBold|8|0|r11;Losta Parka Thin|8|0.1|r11;Loubag Black|7|0|s11;Loubag Bold|7|0|s11;Loubag ExtraBold|7|0|s11;Loubag Light|7|0|s11;Loubag Medium|7|0|s11;Loubag Regular|7|0|s11;Loubag SemiBold|7|0|s11;Loubag Thin|7|0|s11;Loubag UltraLight|7|0|s11;Louise2|12|0|c00;Lourena|11|0|d11;Love Hewits|22|0|c11;Love Moon|8|0|r11;Love Potion|25|0|h11;Love Script Regular|20|0|h11;Lovelace Light|8|0.1|r11;Lovelo Black|7|0|s00;Lovelo Line Bold|8|0|d00;Lovelo Line Light|8|0.1|d00;Lovely Flower Regular|11|0|c11;Lovely May Italic|8|0.1|m11;Lovely May Regular|8|0.1|m11;Lovely May Script|14|0.1|m11;Lovepen|18|0.1|c11;Loverica Bold|9|0|r11;Loverica Regular|9|0|r11;Lovers In New York Bold|7|0|h11",
+    "Lovers In New York Regular|7|0|h11;Lubalin Graph Book|7|0|b11;Lubalin Graph Medium|6|0|b11;Lucia BT Regular|16|0.1|c11;Lucky Bloom|17|0|h11;Luella|11|0|h11;Luisa|10|0|h11;Lulo Clean Bold|7|0|s11;Lulo Clean Regular|6|0.2|s11;Luna Bold|6|0|s11;Luna Light|6|0.1|s11;Luna Medium|6|0|s11;Luna Regular|6|0|s11;Luna Thin|6|0.1|s11;Lunaria Celesttial|25|0|c10;Lunchbox Bold|12|0|m11;Lunchbox Light|12|0|m11;Lunchbox Regular|12|0|m11;Lunchbox Slab Bold|12|0|m11;Lunchbox Slab Regular|12|0|m11;Luscious Script Regular|15|0|h11;Lust Didone|8|0|r11;Lust Display|8|0|r11;Lust Italic|8|0|r11;Lust Pro Didone Demi No. 1|9|0.1|r11;Lust Script Display|9|0|d11;Luxurious Script Regular|19|0.1|c11;Mabrick Serif|7|0|m11;Mabrick Signature|17|0|m11;Macabro|7|0|h11;Macadamia Smooth|21|0.1|c11;Macadamia Textured|21|0|c11;Macarons|10|0|h11;Macarons Sketch|10|0|h11;Machineat Bold|12|0|c11;Machineat Regular|11|0|c11;MADE Canvas Black|8|0|r11;MADE Canvas Light|8|0.3|r11;MADE Canvas Regular|8|0.2|r11;Madfont|6|0|d11;Madina Script|11|0|c11;Madison Street Pro|18|0.1|c10;Magdalen Script|14|0|c11;Magdallena Regular|9|0|c11;Magellan Deco|8|0|d11",
+    "Magenta Bold|13|0|h11;Magenta Monoline Bold|13|0|h11;Magenta Regular|13|0|h11;Magical Time Cutout|12|0|m11;Magical Time Regular|12|0|m11;Magical Time Script|17|0|m11;Maglite|9|0|r11;Magnat Poster Light|9|0.1|s11;Magnat Poster Regular|9|0.1|s11;Magnolia|11|0.1|r11;Magnolia Plantation Inline|14|0|h11;Magnolia Plantation Regular|14|0|h11;Maigre|10|0|r11;Maison De Fleur|14|0.1|c10;Maison Sezanne|22|0|h11;Malamondo Regular|9|0|d11;Malibu Alternate|17|0|h11;Malibu Regular|17|0|h11;Mandevilla Bold|9|0|d11;Mandevilla Light|9|0.3|d11;Mandevilla Regular|9|0.1|d11;Mango|13|0.1|r11;Manhattan|6|0.4|r11;Manhattan Darling Extras|16|0|c00;Manhattan Darling Regular|16|0|c11;Manila Regular|20|0|c00;Maradona Signature|7|0|h11;Marcella|13|0|c11;Marcellus|8|0|r11;Margarita Script|14|0.3|c11;Margin Italic|11|0|r11;Margin Regular|11|0|r11;Marguerite|22|0.1|c10;Marguerite Heavy|22|0.1|c10;Marguerite Lite|22|0.2|c10;Maribon Script|27|0.1|m11;Maribon Serif|9|0.1|m11;Marion Bold|8|0|r11;Marion Italic|9|0|r11;Marion Regular|8|0|r11;Marisa Bold|8|0|s11;Marisa Light|8|0.1|s11;Marisa Medium|8|0|s11;Marisa Regular|8|0.1|s11;Marisa Script|16|0.1|c11",
+    "Marishka Roseville Oblique|12|0|n11;Marishka Roseville Regular|12|0|n11;Marker Bold|8|0|h00;Marketing Script|10|0|c11;Marlowe|9|0.1|s11;Marmale|10|0|c11;Marschel Bold|8|0|r11;Marschel Inline|8|0|r11;Marschel Light|9|0|r11;Marschel Printed|7|0|r11;Marschel Regular|9|0|r11;Marschel Stencil|8|0|r11;Marseline|12|0|c00;Martoni|19|0|h10;Martoni Rough|19|0|h10;Marujo|10|0|h11;Marujo Pictures|12|0|o00;Marvelius|13|0.2|r11;Mary June|10|0.1|d11;Masqualero Demibold|9|0|r11;Masqualero Demibold Italic|9|0|r11;Masqualero Italic|9|0|r11;Masqualero Regular|9|0|r11;Matchbook|14|0.1|n11;Matchmaker|12|0.1|c11;Mathanifo Script|18|0|c11;Matilde|18|0.1|d11;Maven Pro Regular|8|0|s11;Maven Pro SemiBold|8|0|s11;May Wilde|16|0|c11;Mayflores|8|0|h11;Medio|9|0.1|r11;Meie Script Regular|13|0|c11;Melange Bold|9|0|r11;Melange Bold Italic|9|0|r11;Melange Italic|9|0|r11;Melange Regular|9|0|r11;Melanie Script|17|0|c11;Melany Lane Regular|15|0.1|c11;Melika Letter|15|0.2|c11;Melika Script|11|0.1|c11;Mellodate Regular|22|0.1|h11;Mellony Dry Brush|12|0|c11;Mellony Dry Brush Italic|12|0|c11;Mellony Italic|12|0|c11",
+    "Mellony Regular|12|0|c11;Mellow Line Regular|13|0|c11;Melony|8|0|h11;MeMima|13|0.1|c11;MeMima Regular|13|0.1|c11;Mendulang|13|0.1|c11;Menina Carinhosa|35|0|d00;Mensch|8|0|n00;Meow Script Regular|15|0|c11;Merbina Expanded|10|0.2|r11;Merbina Expanded Italic|10|0.2|r11;Merbina Italic|11|0.2|r11;Merbina Regular|11|0.2|r11;Mereoleona Regular|9|0|m11;Mereoleona Script|19|0|m11;Mereoleona Script Alt|19|0|m11;Meritocracy|15|0|h11;Merodine Script|11|0.1|c11;Messapia Bold|6|0|m11;Messapia Regular|7|0.1|m11;Messy Nessy Script|19|0|m11;Messy Nessy Script 1|25|0|m11;Messy Nessy Serif|8|0|m11;Metagraph One Regular|15|0|h11;Metagraph Three Regular|23|0|h11;Metagraph Two Regular|29|0.1|h00;Metallophile Sp8 Medium|9|0|s11;Metropolis Black|7|0|s11;Metropolis Black Italic|7|0|s11;Metropolis Bold|7|0|s11;Metropolis Bold Italic|7|0|s11;Metropolis Extra Bold|7|0|s11;Metropolis Extra Bold Italic|7|0|s11;Metropolis Extra Light|7|0|s11;Metropolis Extra Light Italic|7|0|s11;Metropolis Italic|7|0|s11;Metropolis Light|7|0|s11;Metropolis Light Italic|7|0|s11;Metropolis Medium|7|0|s11;Metropolis Medium Italic|7|0|s11;Metropolis Regular|7|0|s11;Metropolis SemiBold|7|0|s11;Metropolis SemiBold Italic|7|0|s11;Metropolis Thin|7|0.1|s11;Metropolis Thin Italic|7|0.1|s11",
+    "Micaroline Regular|12|0|s11;Michaela Script|18|0.1|c11;Mighty Mountain Regular|12|0|h11;Mighty Mtn Multiple Regular|12|0|h00;Mightype Bold Serif|8|0|m11;Mightype Brush|8|0|m11;Mightype Casual|9|0|m11;Mightype Cursive|11|0|m11;Mightype Sans|9|0|m11;Mightype Script-Italic|12|0|m11;Mightype Serif|11|0|m11;Mightype Slab Serif|9|0|m11;Migueto|10|0.1|r11;Milanesa Serif Thin|8|0|r11;Milano Sky|23|0|h11;Milestone Script Regular|16|0|m00;Milestones Serif Regular|24|0|m00;Millik|9|0|r11;Minion Pro Medium|9|0|r11;Minion Pro Medium Italic|9|0|r11;Minion Pro Regular|9|0|r11;Minion Pro Semibold|9|0|r11;Minion Pro Semibold Italic|9|0|r11;Minted Signature|14|0|h11;Mirabela|10|0.1|r11;Mirabella|14|0.1|c11;Mirosa|7|0|d11;Misguided Two|17|0|h11;Miss Fajardose|24|0|c11;Miss Le Gatees|16|0.1|c11;Mistrully Regular|13|0|h11;Mittwoch|7|0|r11;Moche Bold|8|0|d11;Moche Light|8|0|d11;Moche Regular|8|0|d11;Modern 20 BT Roman|9|0|r11;Modern Avenue|10|0.2|d11;Modern Script|10|0|c11;Modern Symphony Script|28|0.2|c11;Modern Symphony Serif|7|0|m11;Modernist|28|0|c11;Modernline|10|0|h11;Modernline Bold|10|0|h11;Modisframe Script|19|0.1|h11;Mogilte Italic|8|0|r11",
+    "Mogilte Regular|8|0|r11;Molle|10|0|c11;Mollie Glaston|9|0|r11;Molly Script|15|0|c11;Molly Script Slant|15|0|c11;Monalisa Script Bold|13|0.1|c11;Monalisa Script Regular|13|0.2|c11;Mondia Thin|9|0|r11;Monfem Regular|12|0.1|d11;Monologues Sans Italic|7|0|m11;Monologues Sans Regular|7|0|m11;Monologues Script Regular|24|0|m11;Monopolix Bold|10|0|s11;Monopolix Inline|10|0|s11;Monopolix Light|10|0|s11;Monoton|9|0|d00;Monsieur La Doulaise|16|0.1|c11;Montage Serif|8|0|r11;Montana Regular|15|0|h00;Montana Rough|15|0|h00;Monte Carlo Regular|12|0|c11;Monterio Bold|13|0|s11;Monterio Light|13|0.1|s11;Monterio Regular|13|0|s11;Monterio Semibold|13|0|s11;Month Glade|12|0.1|c11;Mood 14 Pt|8|0|s11;Moon Chin|17|0|c11;Moonfrost|12|0|c11;Moonlight Sailing Script|13|0|c11;Moonstone|16|0|h11;Morgan Script|19|0|m11;Morgan Serif|10|0.2|m11;Moric|8|0.1|d11;Morise|8|0.1|d11;Morison Display Light|8|0.1|r11;Morison Display Regular|8|0.1|r11;Morison Regular|8|0|r11;Mortdecai Script|18|0|c11;MORVA Italic|10|0|d11;MORVA Ornaments|0|0|o00;MORVA Regular|10|0|d11;Moscato Script|14|0|h11;Mothenary|17|0.1|c11;Mozart Script Black|12|0.25|c10",
+    "Mozart Script Bold|12|0.25|c10;Mozart Script Ext Black|12|0.25|c10;Mozart Script Ext Bold|12|0.25|c10;Mozart Script Ext Regular|12|0.25|c10;Mozart Script Ext Thin|12|0.25|c10;Mozart Script Regular|12|0.25|c10;Mozart Script Thin|12|0.25|c10;Mr Christo|14|0.1|c11;Mr. Sheffield|18|0.1|c11;Mrs Butler Regular|12|0|h11;Mrs Saint Delafield|15|0|c11;Mrs Von Eckley Pro|14|0|c11;Mrs. Blackfort|11|0.1|c11;Mrs. Eaves All Petite Caps|12|0|r11;Mrs. Eaves Bold|9|0|r11;Mrs. Eaves Italic|11|0|r11;Mrs. Eaves Petite Caps|12|0|r11;Mrs. Eaves Roman|9|0|r11;Mrs. Eaves Small Caps|9|0|r11;Ms Augustine Regular|17|0.1|h11;Ms Claudy|25|0.3|c11;Ms Jollie|26|0.1|c11;Musalina|11|0.1|c11;Museo 300 Regular|8|0|m11;Museo 500 Regular|8|0|m11;Museo 700 Regular|8|0|m11;Museo Sans 500|8|0|m11;Museo Sans 500 Italic|8|0|m11;Museo Sans Rounded 300|8|0|m11;Mussica Italic|9|0|r11;Mustadelic|17|0|c11;My Dear|14|0.1|c10;My Everything|14|0|h11;Myriad Pro Bold|8|0|s11;Myriad Pro Italic|8|0|s11;Myriad Pro Regular|8|0|s11;Myriad Pro Semibold|8|0|s11;Mythshire Regular|14|0|h11;Naive Bold|9|0|m11;Naive Deco Sans Double|10|0|m11;Naive Deco Sans Part 1|10|0|m10;Naive Deco Sans Part 2|10|0|m00;Naive Deco Sans Part 3|10|0|m00;Naive Deco Sans Triple|10|0|m11;Naive Fantaisies Bold|10|0|m00",
+    "Naive Fantaisies Light|10|0.1|m00;Naive Fantaisies Medium|10|0|m00;Naive Inline Bold|10|0|m11;Naive Inline Full|10|0|m00;Naive Inline Half|10|0|m00;Naive Inline Light|12|0.1|m11;Naive Inline Medium|11|0|m11;Naive Inline Sans Bold|10|0|m11;Naive Inline Sans Demi|10|0|m00;Naive Inline Sans Diamond|10|0|m00;Naive Inline Sans Full|10|0|m00;Naive Inline Sans Half|10|0|m00;Naive Inline Sans Light|12|0.1|m11;Naive Inline Sans Medium|11|0|m11;Naive Light|9|0|m11;Naive Medium|9|0|m11;Naive Sans Black|9|0|m11;Naive Sans Bold|9|0|m11;Naive Sans Extra Black|9|0|m11;Naive Sans Light|9|0.1|m11;Naive Sans Medium|9|0|m11;Narnia|12|0|d00;Native Medium Instapress|9|0|d11;Naughty Dogs Regular|9|0|m11;Naughty Dogs Script|12|0|m11;Nazeefa Script|13|0|c11;NCL Amhiney Regular|12|0|c11;Negaroa Black|9|0|r11;Negaroa Bold|9|0|r11;Negaroa Extra Bold|9|0|r11;Negaroa Light|9|0|r11;Negaroa Medium|9|0|r11;Negaroa Regular|9|0|r11;Negaroa Thin|9|0.1|r11;Negaroa Ultra Light|9|0.1|r11;Neue Haas Unica Regular|8|0|s11;Neumann|10|0|n11;Neuton Bold|9|0|r11;Neuton ExtraBold|9|0|r11;Neuton ExtraLight|9|0.1|r11;Neuton Italic|10|0|r11;Neuton Light|9|0|r11;Neuton Regular|9|0|r11;Neva|15|0|h00;New Century Schoolbook 56 Italic|8|0|r11",
+    "New Icon Script|11|0.3|m11;New Icon Serif Condensed|11|0|m11;New Icon Serif Regular|11|0|m11;New York|9|0|r11;News Gothic Bold|7|0|s11;News Gothic Bold Oblique|7|0|s11;News Gothic Medium|8|0|s11;News Gothic Oblique|8|0|s11;Newsreader Italic|8|0|r11;Newsreader Regular|8|0|r11;Next Southerland Script|20|0|m11;Next Southerland Serif|6|0|m11;Nickainley Script|14|0|c11;Nicole White Alt|27|0|c11;Nicole White Alt Slanted|27|0|c11;Nicole White Jilid 2|25|0|c11;Nicole White Jilid 2 Alt|25|0|c11;Nicole White Jilid 2 Alt Slanted|25|0|c11;Nicole White Jilid 2 Slanted|25|0|c11;Nicole White Regular|25|0|c11;Nicole White Slanted|25|0|c11;Nirotica|10|0|r11;Nirotica Bold|10|0|r11;Nomark|7|0.1|r11;Nometica|15|0|c11;Norffo Italic|14|0|c11;Norffo Regular|14|0|c11;North Carossela|10|0|n11;Northern Soul Caps|12|0|m11;Northern Soul Script|15|0|m11;Northwell|15|0|c11;Northwell Alternates|15|0|c11;Nostalgia Regular|15|0|c11;Nostalgic Words Italic|15|0.1|h11;Nostalgic Words Regular|15|0.1|h11;Notera|22|0.1|c10;Noto Sans Hebrew Black|7|0|s11;Noto Sans Hebrew Bold|7|0|s11;Noto Sans Hebrew ExtraBold|7|0|s11;Noto Sans Hebrew ExtraLight|7|0.1|s11;Noto Sans Hebrew Light|7|0|s11;Noto Sans Hebrew Medium|7|0|s11;Noto Sans Hebrew Regular|7|0|s11;Noto Sans Hebrew SemiBold|7|0|s11;Noto Sans Hebrew Thin|7|0.1|s11",
+    "Noto Sans SemiBold|7|0|s11;Noto Sans SemiBold Italic|7|0|s11;Noto Serif Condensed|7|0|r11;Noto Serif Condensed Italic|7|0|r11;Noto Serif Display Condensed Light|7|0.1|r11;Noto Serif Display Condensed Light Italic|7|0.1|r11;Noto Serif Display Light|8|0.1|r11;Noto Serif Display Light Italic|8|0.1|r11;Noto Serif Hebrew Black|7|0|r11;Noto Serif Hebrew Bold|7|0|r11;Noto Serif Hebrew ExtraBold|7|0|r11;Noto Serif Hebrew ExtraLight|7|0.1|r11;Noto Serif Hebrew Light|7|0|r11;Noto Serif Hebrew Medium|7|0|r11;Noto Serif Hebrew Regular|7|0|r11;Noto Serif Hebrew SemiBold|7|0|r11;Noto Serif Hebrew Thin|7|0.1|r11;Noto Serif Italic|7|0|r11;Noto Serif Light|7|0|r11;Noto Serif Light Italic|7|0|r11;Noto Serif Medium|7|0|r11;Noto Serif Medium Italic|7|0|r11;Noto Serif Regular|7|0|r11;Noto Serif Semi Bold|7|0|r11;Noto Serif Semi Bold Italic|7|0|r11;Novara|9|0.1|r11;November Starlight|16|0|c11;Nunito Black|9|0|s11;Nunito Black Italic|9|0|s11;Nunito Bold|9|0|s11;Nunito Bold Italic|9|0|s11;Nunito Extra Bold|9|0|s11;Nunito Extra Bold Italic|9|0|s11;Nunito Extra Light|9|0|s11;Nunito Extra Light Italic|9|0|s11;Nunito Italic|9|0|s11;Nunito Light|9|0|s11;Nunito Light Italic|9|0|s11;Nunito Medium|9|0|s11;Nunito Medium Italic|9|0|s11;Nunito Regular|9|0|s11;Nunito SemiBold|9|0|s11;Nunito SemiBold Italic|9|0|s11;Nuptial Script|14|0.1|r11;Nyam Complete|8|0|d11",
+    "Nyam Regular|8|0|d11;Nyam Shape|10|0|d11;Nyam Topping 1|8|0|d11;Nyam Topping 2|8|0|d11;Oakland|9|0|r11;Octavia Script|21|0.1|c11;Octin Vintage Free|8|0|b11;Oh Darling|15|0|h11;Oh Samantha|12|0.1|c11;Oh Savannah Alt|26|0|h11;Oh Savannah Regular|26|0|h11;Oh Wonder Regular|14|0|m11;Oh Wonder Sans|8|0|m11;Oh Wonder Sans Bold|8|0|m11;Oh Wonder Upright|14|0|m11;Ojuju Bold|10|0|d11;Ojuju ExtraBold|10|0|d11;Ojuju ExtraLight|10|0.1|d11;Ojuju Light|10|0.1|d11;Ojuju Medium|10|0|d11;Ojuju Regular|10|0|d11;Ojuju SemiBold|10|0|d11;Old Claude LP Std|8|0|r11;Oliver Notes|18|0|h11;Oliver Quin|20|0.1|c10;Olivie Script|26|0|h11;Ondise|16|0.1|c11;Only You Regular|23|0.1|c11;Open Sans SemiBold|8|0|s11;Open Sans SemiBold Italic|8|0|s11;Optima Bold|8|0|s11;Optima LT Italic|8|0|s11;Optima LT Roman|8|0|s11;Opulent Brush|20|0|h11;Opulent Brush Alt|20|0|h11;Opulent Solid|20|0|h11;Opulent Solid Alt|20|0|h11;Oranienbaum|9|0|r11;Orator Std Medium|8|0|s11;Orlando Regular|13|0.1|r11;Osbourne 01 Bold|8|0|r11;Ostrich Sans Black|11|0|n10;Ostrich Sans Bold|11|0|n11;Ostrich Sans Condensed Light|11|0.3|n11;Ostrich Sans Dashed|11|0.4|n11",
+    "Ostrich Sans Inline Italic|11|0|n11;Ostrich Sans Inline Regular|11|0|n11;Ostrich Sans Medium|11|0|n11;Ostrich Sans Rounded|11|0|n10;Oswald Light|8|0|n11;Otentic Signature Alt|25|0|h11;Otentic Signature Regular|25|0|h11;Ottanta|8|0|d00;Outfit Black|9|0|s11;Outfit Bold|9|0|s11;Outfit Extra Bold|9|0|s11;Outfit Extra light|9|0|s11;Outfit Light|9|0|s11;Outfit Medium|9|0|s11;Outfit Regular|9|0|s11;Outfit SemiBold|9|0|s11;Outfit Thin|9|0.1|s11;Overpass Black|7|0|s11;Overpass Black Italic|7|0|s11;Overpass Bold|7|0|s11;Overpass Bold Italic|7|0|s11;Overpass Extra Bold|7|0|s11;Overpass Extra Bold Italic|7|0|s11;Overpass Extra Light|7|0|s11;Overpass Extra Light Italic|7|0|s11;Overpass Italic|7|0|s11;Overpass Light|7|0|s11;Overpass Light Italic|7|0|s11;Overpass Regular|7|0|s11;Overpass Semi Bold|7|0|s11;Overpass Semi Bold Italic|7|0|s11;Overpass Thin|7|0|s11;Overpass Thin Italic|7|0|s11;Ovo|9|0|r11;Oxtail Black|8|0|r11;Oxtail Medium|8|0|r11;Oxtail Medium Italic|8|0|r11;P22 Allyson|20|0.1|c10;P22 Cezanne Regular|15|0.1|c11;Pacific Coast|16|0|c11;Pacific Northwest Letters|10|0|h11;Pacific Northwest Regular|10|0|h11;Pacific Northwest Rough|24|0|h11;Pacific Northwest Rough Letters|24|0|h11;Palash|7|0|r11",
+    "Palatino Linotype Bold|8|0|r11;Palatino Linotype Bold Italic|8|0|r11;Palatino Linotype Italic|9|0|r11;Palatino Linotype Roman|9|0|r11;Palm Beach Sans Clean|6|0|m11;Palm Beach Sans Rough|6|0|m11;Palm Beach Script Clean|11|0|m11;Palm Beach Script Rough|11|0|m11;Palm Canyon Drive Regular|15|0|c11;Palmer Lake Print|17|0|m11;Palmer Lake Script|15|0|m11;Palmore Bold|14|0|r11;Palmore Light|14|0.1|r11;Palmore Regular|14|0|r11;Palmore Semibold|14|0|r11;Palomino Sans One|12|0|m11;Palomino Sans Two|9|0|m11;Palomino Script|9|0|m11;Pangram Black|7|0|s11;Pangram Extra Light|8|0.1|s11;Pangram Regular|7|0|s11;Papercute Regular|10|0|h11;Paradine Alt|18|0|h10;Paradine Regular|18|0|h11;Paradise Thoughts Alternate|25|0|h11;Paradise Thoughts Regular|25|0|h11;Paris|22|0.1|h11;Paris Pro Hairline|9|0.2|s11;Paris Sans Regular|8|0|m11;Paris Sans Slant|8|0|m11;Paris Script|11|0|m11;Paris Serif Black|12|0|h00;Parisian|14|0|d11;Parker|10|0|h00;Parlour|8|0|n11;Parlour Pro|8|0|n11;Passion One Black|11|0|s11;Passion One Bold|9|0|s11;Passion One Regular|9|0|s11;Patricia Dorothy|16|0.1|c11;Patriciana Thin|8|0.1|s11;Patrick Hand|9|0|h11;Patrick Hand SC|10|0|h11;Pauraque Sans Regular|9|0|s11;Pauraque Sans Rough|9|0|s11",
+    "Pauraque Serif Regular|9|0|s11;Pauraque Serif Rough|9|0|s11;Pea Jane In A Hurry|7|0|h00;Peach Cobbler|9|0.1|h11;Pearl District|7|0|h00;Pearlone Bold|9|0|d11;Pearlone Regular|9|0|d11;Pecita|11|0|h11;Peignot Light|10|0|d11;Pen Swan|22|0|c11;Pen Swan Monoline Italic|24|0.1|c11;Peoni Pro Regular|16|0.1|c11;Perfect Sunset All Caps|8|0|h11;Perfect Sunset Alt|15|0|h11;Perfect Sunset Regular|15|0|h11;Perfect Thoughts Regular|15|0|b00;Perfect Thoughts Stamp Regular|16|0|b00;Perfect Thoughts Straight Regular|15|0|b00;Perfecta Liner|17|0|h11;Perfections Regular|14|0.25|c11;Perfectly Nineties Italic|9|0|r11;Perfectly Nineties Regular|9|0|r11;Perfetto|18|0|h11;Perfograma|7|0|d11;Permanent Marker|9|0|h11;Peter Jhons Regular|27|0|h11;Petit Formal Script|8|0.1|c11;Petit Nuage Signature|13|0.1|c10;Photograph Signature Regular|15|0|h11;Pineapple|20|0|h00;Pink Script Bold|18|0|h11;Pink Script Regular|18|0|h11;Pink Script Slant|18|0|h11;Pink Script Slant Bold|18|0|h11;Pinyon Script|14|0.1|c11;Pirata One Regular|11|0|d11;Pitaloka|8|0|c11;Playfair Display Black|8|0|r11;Playfair Display Black Italic|8|0|r11;Playfair Display Bold|8|0|r11;Playfair Display Bold Italic|8|0|r11;Playfair Display Italic|8|0|r11;Playfair Display Regular|8|0|r11;Playlist Caps|9|0|m00;Playlist Script|13|0|m11",
+    "Pluma Primeyra|13|0.1|d11;Poem Script|18|0.2|c11;Poetica Chancery IV|11|0|d11;Poiret One|8|0.1|s11;Pop Warner|9|0|d11;Poppins Black|7|0|s11;Poppins Black Italic|7|0|s11;Poppins Bold|7|0|s11;Poppins Bold Italic|7|0|s11;Poppins Extra Bold|7|0|s11;Poppins Extra Bold Italic|7|0|s11;Poppins Extra Light|8|0|s11;Poppins Extra Light Italic|8|0|s11;Poppins Italic|7|0|s11;Poppins Light|7|0|s11;Poppins Light Italic|7|0|s11;Poppins Medium|7|0|s11;Poppins Medium Italic|7|0|s11;Poppins Regular|7|0|s11;Poppins Semi Bold|7|0|s11;Poppins SemiBold Italic|8|0|s11;Poppins Thin|8|0.1|s11;Poppins Thin Italic|8|0.1|s11;Popstone Black|11|0|d11;Popstone Bold|11|0|d11;Popstone ExtraBold|11|0|d11;Popstone ExtraLight|10|0|d11;Popstone Heavy|11|0|d11;Popstone Light|10|0|d11;Popstone Medium|10|0|d11;Popstone Regular|10|0|d11;Popstone SemiBold|11|0|d11;Popstone Thin|10|0|d11;Populaire|12|0|h11;Portrait Script Alts|18|0|c10;Portrait Script Alts Bold|18|0|c10;Portrait Script Bold|21|0|c10;Portrait Script Bounce|16|0|c10;Portrait Script Bounce Bold|16|0|c10;Portrait Script Regular|21|0|c10;Prequel Italic|6|0|s11;Prequel Regular|6|0|s11;Press Start 2P Regular|6|0|d11;Prestige Elite Std Bold|8|0|b11;Prestigious|14|0|s11",
+    "Pretty Rose|8|0|c11;Pringleton Bold|13|0|h11;Pringleton Bold Wide|13|0|h11;Pringleton Regular|13|0|h11;Printed Moments|9|0|h11;Priscilla Script|14|0|c11;Promenade de la Croisette|15|0|n00;Proprietor Open Regular|9|0|m11;Proprietor Roman Regular|8|0|m11;Proprietor Script Regular|16|0.1|m11;Proprietor Wide Open Regular|6|0|m11;Proprietor Wide Regular|6|0|m11;PT Mono Regular|8|0|r11;PT Serif Bold|7|0|r11;PT Serif Bold Italic|7|0|r11;PT Serif Caption|7|0|r11;PT Serif Caption Italic|7|0|r11;PT Serif Italic|7|0|r11;PT Serif Regular|7|0|r11;PW Perspective|14|0|d00;Qara|9|0.1|r11;Qellia Oblique|11|0.1|r11;Qellia Regular|11|0.1|r11;Quadrian Regular|16|0.1|c11;Quagera|9|0.1|r11;Queen|18|0|c11;Queen California Regular|11|0|m11;Queen California Script|12|0.1|m11;Queensila|9|0.1|s11;Quentin|13|0|c11;Questa Whitte Script|12|0|c11;Questrial Regular|8|0|s11;Quiche Display Black|8|0|s11;Quiche Display Black Italic|8|0|s11;Quiche Display Bold|8|0|s11;Quiche Display Bold Italic|8|0|s11;Quiche Display Extra Bold|8|0|s11;Quiche Display Extra Bold Italic|8|0|s11;Quiche Display Italic|8|0|s11;Quiche Display Light|8|0|s11;Quiche Display Light Italic|8|0|s11;Quiche Display Medium|8|0|s11;Quiche Display Medium Italic|8|0|s11;Quiche Display Regular|8|0|s11;Quiche Display Thin|8|0|s11",
+    "Quiche Display Thin Italic|8|0|s11;Quiche Fine Black|8|0|s11;Quiche Fine Black Italic|8|0|s11;Quiche Fine Bold|8|0|s11;Quiche Fine Bold Italic|8|0|s11;Quiche Fine Extra Bold|8|0|s11;Quiche Fine Extra Bold Italic|8|0|s11;Quiche Fine Italic|8|0|s11;Quiche Fine Light Italic|8|0|s11;Quiche Fine Medium|8|0|s11;Quiche Fine Medium Italic|8|0|s11;Quiche Fine Regular|8|0|s11;Quiche Fine Thin|8|0|s11;Quiche Fine Thin Italic|8|0|s11;Quiche Flare Medium|8|0|r11;Quiche Flare Regular|8|0|r11;Quiche Sans Bold|8|0|s11;Quiche Sans Italic|8|0|s11;Quiche Sans Light|8|0|s11;Quiche Sans Light Italic|8|0|s11;Quiche Sans Medium|8|0|s11;Quiche Sans Medium Italic|8|0|s11;Quiche Sans Regular|8|0|s11;Quiche Sans Thin|8|0|s11;Quiche Stencil Black|8|0|s11;Quiche Stencil Black Italic|8|0|s11;Quiche Stencil Bold|8|0|s11;Quiche Stencil Bold Italic|8|0|s11;Quiche Stencil Extra Bold|8|0|s11;Quiche Stencil Extra Bold Italic|8|0|s11;Quiche Stencil Italic|8|0|s11;Quiche Stencil Light|8|0|s11;Quiche Stencil Light Italic|8|0|s11;Quiche Stencil Medium|8|0|s11;Quiche Stencil Medium Italic|8|0|s11;Quiche Stencil Regular|8|0|s11;Quiche Stencil Thin|8|0|s11;Quiche Stencil Thin Italic|8|0|s11;Quiche Text Bold|8|0|s11;Quiche Text Bold Italic|8|0|s11;Quiche Text Extra Bold|8|0|s11;Quiche Text Extra Bold Italic|8|0|s11;Quiche Text Italic|8|0|s11;Quiche Text Light|8|0|s11;Quiche Text Light Italic|8|0|s11",
+    "Quiche Text Medium|8|0|s11;Quiche Text Medium Italic|8|0|s11;Quiche Text Regular|8|0|s11;Quick Bold|6|0|s11;Quick Bold Italic|6|0|s11;Quick Italic|6|0|s11;Quick Light|6|0.1|s11;Quick Light Italic|6|0.1|s11;Quick Regular|6|0.1|s11;Quickbrush|12|0|c11;Quickfox|11|0|h11;Quickpen|12|0.1|c11;Quicksand Bold|8|0|s11;Quicksand Bold Oblique|8|0|s11;Quicksand Book|8|0.1|s11;Quicksand Book Oblique|8|0.1|s11;Quicksand Dash|8|0.1|s11;Quicksand Light|8|0.2|s11;Quincy CF Black|8|0|r11;Quincy CF Bold|8|0|r11;Quincy CF Light|8|0.1|r11;Quincy CF Light Italic|8|0|r11;Quincy CF Regular|8|0|r11;Quinn|7|0|h00;Quipley|9|0|d00;Quotable Font Vector|11|0|h11;Rabble Italic|10|0.2|s11;Rabble Regular|10|0.2|s11;Rabble Style 1|10|0.2|s11;Rabble Style 2|10|0.2|s11;Radiograph Regular|9|0|r11;Raleway Black|9|0|s11;Raleway Black Italic|9|0|s11;Raleway Bold|9|0|s11;Raleway Bold Italic|9|0|s11;Raleway Extra Bold|9|0|s11;Raleway Extra Bold Italic|9|0|s11;Raleway Extra Light|9|0|s11;Raleway Extra Light Italic|9|0|s11;Raleway Italic|9|0|s11;Raleway Light|9|0|s11;Raleway Light Italic|9|0|s11;Raleway Medium|9|0|s11;Raleway Medium Italic|9|0|s11;Raleway Regular|9|0|s11",
+    "Raleway Semibold|9|0|s11;Raleway Semibold Italic|9|0|s11;Raleway Thin|9|0.1|s11;Raleway Thin Italic|9|0.1|s11;Raluxe Bold|8|0|m11;Raluxe Medium|8|0|m11;Raluxe Medium Italic|8|0|m11;Raluxe Regular|8|0|m11;Raluxe Script|28|0|m11;Rampage Monoline Regular|12|0|c11;Rampage Monoline Rounded|12|0|c00;Rampage Monoline Swashes|0|0|o00;Rampage Monoline Swashes Round|0|0|o00;Ranuella Regular|26|0|c11;Rare Bird Specimen II|21|0.1|c11;Rather Pale Script|19|0.1|c10;Ravensara Sans Bold|9|0|s11;Ravensara Sans Light|9|0.1|s11;Ravensara Sans Medium|9|0|s11;Ravensara Sans Regular|9|0|s11;Ravensara Sans Thin|9|0.1|s11;Rawengulk Bold|7|0|b11;Real Kindly Bold|14|0|h11;Real Kindly Regular|14|0|h11;Recoleta Alt Bold|8|0|r11;Recoleta Alt Regular|8|0|r11;Recoleta Regular|8|0|r11;Recoleta Semi Bold|8|0|r11;Redmarch|21|0.1|c11;Reenie Beanie Regular|14|0|h11;Regina|15|0.1|c11;Regoza|9|0.1|r11;Regoza Italic|9|0.1|r11;Regular 39 Smooth|10|0|h11;Regulator Thin|8|0.2|s11;Remember Script|15|0|m11;Remember Two|14|0|m00;Reshuffle Alternate Regular|12|0|c11;Reshuffle Regular|12|0|c11;Reshuffle Sans Regular|9|0|m11;Reshuffle Slant Regular|12|0|c11;Restgold|6|0|d11;Restora Extra Light|8|0|r11;Retro Vintage Regular|10|0|c11;Retro Vintage Shadow|10|0|c10",
+    "Revelstoke Bold|9|0|s11;Revelstoke Bold Grunge|9|0|s11;Revelstoke Condensed|10|0|s11;Revelstoke Grunge|9|0|s11;Revelstoke Regular|9|0|s11;Revisella|12|0|h11;Revista Regular|8|0|r11;Revista Stencil Regular|8|0.1|r11;Ribbon Monogram Regular|13|0|d00;Ribbon Regular|9|0|d11;Ricardo Montero|17|0|h11;Right Circle Monogram|20|0|d00;Right Hand Bold|9|0|s11;Right Hand Bold Dash|9|0|s11;Right Hand Bold Italic|9|0|s11;Right Hand Bold Italic Dash|9|0|s11;Right Hand Extra Bold|9|0|s11;Right Hand Extra Bold Dash|9|0|s11;Right Hand Extra Bold Italic|9|0|s11;Right Hand Extra Bold Italic Dash|9|0|s11;Right Hand Hairline|9|0.1|s11;Right Hand Hairline Dash|9|0.1|s11;Right Hand Hairline Italic|9|0.1|s11;Right Hand Hairline Italic Dash|9|0.1|s11;Right Hand Italic|9|0|s11;Right Hand Italic Dash|9|0|s11;Right Hand Light|9|0.1|s11;Right Hand Light Dash|9|0.1|s11;Right Hand Light Italic|9|0.1|s11;Right Hand Light Italic Dash|9|0.1|s11;Right Hand Regular|9|0|s11;Right Hand Regular Dash|9|0|s11;Rion Light|9|0.1|r11;Rionaldo Angelo|29|0|h11;Risuali|12|0.1|d11;River Jade|19|0|h11;Riverside Avenue Alt|24|0|h11;Riverside Avenue Regular|24|0|h11;Road Crew Regular|12|0|c11;RoadTripPrint Medium|8|0|s11;Roben Elegante Script|10|0|m11;Roben Elegante Serif|12|0|m11;Roboto Black|8|0|s11;Roboto Black Italic|8|0|s11;Roboto Bold|8|0|s11",
+    "Roboto Bold Italic|8|0|s11;Roboto Condensed Black|8|0|s11;Roboto Condensed Black Italic|8|0|s11;Roboto Condensed Bold|8|0|s11;Roboto Condensed Bold Italic|8|0|s11;Roboto Condensed ExtraBold|8|0|s11;Roboto Condensed ExtraBold Italic|8|0|s11;Roboto Condensed ExtraLight|8|0.1|s11;Roboto Condensed ExtraLight Italic|8|0.1|s11;Roboto Condensed Italic|8|0|s11;Roboto Condensed Light|8|0.1|s11;Roboto Condensed Light Italic|8|0.1|s11;Roboto Condensed Medium|8|0|s11;Roboto Condensed Medium Italic|8|0|s11;Roboto Condensed Regular|8|0|s11;Roboto Condensed SemiBold|8|0|s11;Roboto Condensed SemiBold Italic|8|0|s11;Roboto Condensed Thin|8|0.1|s11;Roboto Condensed Thin Italic|8|0.1|s11;Roboto Italic|8|0|s11;Roboto Light|8|0.1|s11;Roboto Light Italic|8|0.1|s11;Roboto Medium|8|0|s11;Roboto Medium Italic|8|0|s11;Roboto Mono Bold|8|0|s11;Roboto Mono Bold Italic|8|0|s11;Roboto Mono ExtraLight|8|0.1|s11;Roboto Mono ExtraLight Italic|8|0.1|s11;Roboto Mono Italic|8|0|s11;Roboto Mono Light|8|0.1|s11;Roboto Mono Light Italic|8|0.1|s11;Roboto Mono Medium|8|0|s11;Roboto Mono Medium Italic|8|0|s11;Roboto Mono Regular|8|0|s11;Roboto Mono SemiBold|8|0|s11;Roboto Mono SemiBold Italic|8|0|s11;Roboto Mono Thin|8|0.1|s11;Roboto Mono Thin Italic|8|0.1|s11;Roboto Regular|8|0|s11;Roboto Slab Bold|8|0|b11;Roboto Slab Light|8|0|b11;Roboto Slab Regular|8|0|b11;Roboto Thin|8|0.1|s11;Roboto Thin Italic|8|0.1|s11;Rochemont|12|0|h11",
+    "Rockeby Script One Bold|10|0|c11;Rocking Horse|12|0|h11;Rockwell Bold|8|0|b11;Rockwell Regular|8|0|b11;Rodeo Cowgirls|9|0|h11;Rodetta|8|0.25|m11;Rodetta Rossie Script|12|0|m11;Rollgates Luxury Italic|8|0|s11;Rollgates Luxury Regular|8|0|s11;Rolling Pen Basic One|10|0.1|c11;Rolling Pen Basic Two|10|0.1|c11;Rolling Pen Complete|10|0.1|c11;Rolling Pen Curly|10|0.1|c11;Romance Sunday|16|0|h11;Romans R Examples Long Serif|7|0|r11;Romantic Italic|25|0|h00;Romantic Regular|25|0|h00;Romantique Classico Regular|25|0|d00;Romeral|8|0|b11;Ronachy Italic|10|0.1|n11;Ronachy Regular|10|0.1|n11;Rondal Bold|9|0|r11;Rondal Regular|10|0|r11;Rondal Semibold|9|0|r11;Roper Press Heavy|9|0|d11;Roper Press Light|9|0|d11;Rosalia|12|0.1|d11;RosaliaItalic Italic|9|0.1|r11;RosaliaRegular Regular|9|0.1|r11;Rosalina|18|0|h11;Rose Mary Regular|19|0|h11;Rose Orchard Garden Bold|12|0|c11;Rose Orchard Garden Regular|12|0.1|c11;Roseberry Beatrice|14|0|c11;Roseberry Beatrice Swashes|14|0|c00;Roseblade|13|0|d10;Rosefield Alt Regular|17|0|h11;Rosefield Regular|17|0|h11;Roselife|20|0|c11;Rosella Deco|7|0|d11;Rosella Engraved|7|0|d11;Roselyne Script|26|0.1|c11;Roseritta Regular|8|0|r11;Roseritta Standard|8|0|r11;Rotterburg Stylish Display|9|0|r11",
+    "Rough Puff|9|0|h11;Roxale Story Calligraphy|9|0|r11;Roxale Story Italic|9|0|r11;Roxale Story Regular|9|0|r11;Roxie Rossa|9|0|r11;Royal Castle Black|9|0|s11;Royal Castle Bold|9|0|s11;Royal Castle Extra Black|9|0|s11;Royal Castle ExtraBold|9|0|s11;Royal Castle Medium|9|0|s11;Royal Castle Regular|9|0|s11;Royal Castle SemiBold|9|0|s11;Royale 30|13|0|d11;Royale Couture Sans|8|0|m11;Royale Couture Script|15|0|m11;Royale Couture Serif|8|0|m11;Rufina Bold|8|0|r11;Rufina Regular|8|0|r11;Rumble Brave|10|0|m11;Rumble Brave Outline|10|0|m11;Rumble Brave Rough|10|0|m11;Rumble Brave Rough Script Italic|12|0|m11;Rumble Brave Script Italic|12|0|m11;Rumble Brave Shadow 3D|10|0|m10;Ruminate Alternate|10|0.1|r11;Ruminate Italic|10|0.1|r11;Ruminate Regular|10|0.1|r11;Run Wild|14|0|c11;Runalto|9|0|r11;Rushistly|12|0|c11;Rushistly Ornaments|12|0|o00;Rust and Nails Regular|10|0|b11;Rust and Nails Rough|10|0|b10;Rusty Bucket|14|0|h11;Rye Regular|12|0|d10;Rylan Serif|8|0|r11;SA Nevada|8|0|s00;SA Verona|9|0.1|r11;Sabon LT Std Roman|8|0|r11;Sackers Open Antique Regular|12|0|d11;Sacred Letter Regular|16|0.1|c11;Saint Agnes|14|0|h11;Saint Amour Regular|27|0.1|c11;Saint Viet Regular|27|0|c11;Saissant|31|0.1|c11",
+    "Sallie|17|0|h11;Salonikia VKF|8|0|h11;Saloon Girl|11|0|d11;Salted Caramel|15|0|c11;Salted Mocha|14|0|c00;Salty Dish Sans|8|0|m11;Salty Dish Script|9|0|m11;Salty Feathers|19|0|h11;Salvalyn|9|0.1|r11;Samshel Alt Regular|17|0.1|h00;Samshel Regular|19|0.1|h00;Samshen Alt Regular|17|0.1|h00;Samshen Regular|19|0.1|h00;Sanchez Italic|8|0|b11;Sanchez Regular|8|0|b11;Sancreek Regular|8|0|d10;Sanrossi Script Italic|16|0.1|c11;Santa Fe Spring|13|0|h11;Santorini Regular|12|0|h10;Sarcastic Inline|12|0|d11;Sarcastic Regular|12|0|d11;Sarina Regular|9|0|c11;Sarlotte Bold|10|0|r11;Sarlotte Bold Italic|10|0|r11;Sarlotte Italic|10|0|r11;Sarlotte Regular|10|0|r11;Satisfy Regular|10|0|c11;Saturday Champagne|22|0|c11;Saturday Vibes|18|0|h11;Saudagar|9|0.1|s11;Savannah Alternate|18|0|c11;Savannah Regular|22|0|c11;Savate Black|9|0|d11;Savate Black Italic|9|0|d11;Savate Bold|9|0|d11;Savate Bold Italic|9|0|d11;Savate Extra Bold|9|0|d11;Savate Extra Bold Italic|9|0|d11;Savate Extra Light|8|0.1|d11;Savate Extra Light Italic|8|0.1|d11;Savate Italic|8|0|d11;Savate Light|8|0|d11;Savate Light Italic|8|0|d11;Savate Medium|8|0|d11;Savate Medium Italic|8|0|d11",
+    "Savate Regular|8|0|d11;Savate SemiBold|8|0|d11;Savate SemiBold Italic|8|0|d11;Scallion|17|0|c11;Scheherazade Bold|10|0|r11;Scheherazade Regular|10|0|r11;Schooner Script|21|0.1|c11;Scoder Hand|8|0|h00;Scotch Roman MT Std Italic|9|0|r11;Scotch Roman MT Std Regular|9|0|r11;Scrumptious One|23|0|h11;Scrumptious Three|23|0|h11;Scrumptious Two|23|0|h11;Seaspray|9|0.1|d00;Sebastian Bobby Alt|20|0|h11;Sebastian Bobby Alt Slanted|20|0|h11;Sebastian Bobby Regular|19|0|h11;Sebastian Bobby Slanted|19|0|h11;Segatha|13|0.2|c11;Selfie Light|15|0|c11;Selfie Regular|15|0|c11;Sen Bold|9|0|s11;Sen Extra Bold|9|0|s11;Sen Regular|9|0|s11;Senja Mentari|25|0.1|c11;Senja Santuy|15|0|h11;Serameyer|17|0.1|h11;Serlio Regular|11|0|r11;Sexsmith Regular|11|0|n11;SF Collegiate Regular|15|0|d00;SF Collegiate Solid Regular|11|0|d00;SF Kingston Black|9|0|d11;SF Kingston Bold|9|0|d11;SF Kingston Extra Light|11|0|d11;SF Kingston Light|11|0|d11;SF Kingston Medium|10|0|d11;SF Kingston Regular|10|0|d11;SG Sunblum Regular|11|0|d11;Shallou|15|0.1|h11;Shameless Deluxe|15|0.1|c11;Shanika Regular|19|0|c11;Sheer Beauty Regular|15|0.1|c11;Sheilova Script|15|0|c11;Shelley Allegro Script|14|0.1|c11;Sheraton Script|13|0.1|c11",
+    "Sherin Brush Script Regular|15|0|h11;Shopping Script|27|0.2|c10;Shorelines Script Bold|8|0|m11;Shorelines Script Light|8|0|m11;Shortblack|18|0|h11;Showcase Script|12|0.1|c10;Showguide Normal|12|0|d00;Shrikhand|10|0|r11;Shutter Stone Bold|18|0|h11;Shutter Stone Italic|18|0|h11;Shutter Stone Regular|18|0|h11;Sidaghis|14|0|c11;Signatie|11|0|h11;Signature Flavour ALT|21|0|h11;Signature Flavour Regular|21|0|h11;Signature Flavour Slant|21|0|h11;Signature Flavour Slant ALT|21|0|h11;Signika Bold|8|0|s11;Signika Light|8|0|s11;Signika Regular|8|0|s11;Signika Semibold|8|0|s11;Silenter|17|0.1|c11;Silk Serif Bold|8|0.1|r11;Silk Serif Regular|8|0.1|r11;Silk Serif SemiBold|8|0.1|r11;Silkscreen Bold|8|0|d11;Silkscreen Normal|9|0|d11;Silver South Script|19|0|m11;Silver South Script Alternate|19|0|m11;Silver South Script Ligatures|19|0|m00;Silver South Serif|7|0.1|m11;Silver South Serif Lowercase|8|0.1|m11;Silverkids|11|0|h00;Simphony Cinta Sans|11|0|m11;Simphony Cinta Script|18|0|m11;Simple Beauty Alt Regular|17|0|h11;Simple Beauty Regular|16|0|h11;Simple Serenity Script|20|0|m11;Simple Serenity Serif|9|0|m11;Simplicity Angela|29|0.1|c11;Sketchbook Set Two|23|0|h11;Skinny Joe Bold|9|0.1|d11;Skinny Joe Light|9|0.1|d11;Skinny Joe Medium|9|0.1|d11;Skinny Joe Regular|9|0.1|d11",
+    "Skinny Joe Thin|9|0.2|d11;Skitch Fill|9|0|h00;Skitch Regular|9|0|h11;Skylight Bold|9|0|s11;Skylight Regular|9|0|s11;Slight Regular|10|0.2|c11;Sloop Script One|14|0.1|c11;Small Business Club Display|15|0|m11;Small Business Club Script|13|0|m11;Smoothie|14|0|h11;Snell Roundhand|11|0.1|c11;Soage Modern|9|0|r11;Sofa Sans Hand Monoline|8|0|s11;Sofa Sans Hand Regular|8|0|s11;Sofia Pro Bold|9|0|s11;Sofia Pro Regular|9|0|s11;Sofia Pro Semi Bold|9|0|s11;Sokatiga|25|0|c11;Solasta|16|0.1|h11;Solidaritha Script|14|0.3|c11;Solmet Brush|14|0|h00;Solo Bold|9|0|s11;Solo Italic Bold|9|0|s11;Solo Italic Regular|9|0|s11;Solo Outline Regular|14|0|s11;Solo Regular|9|0|s11;Somerset Garden Regular|15|0|c11;Somersette Script|13|0.1|h11;Sonata Serif Regular|10|0|r11;Songstar Italic|22|0.1|c11;Songstar Ligature|22|0.1|c00;Songstar Ligature Italic|22|0.1|c00;Songstar Regular|22|0.1|c11;Sophia EXT Bold|16|0|c10;Sophia EXT Medium|16|0|c10;Sophia EXT Regular|16|0|c10;Sophia Martini|8|0.1|c11;Sophia Ronald|25|0.1|c11;Sophia Script Bold|16|0|c10;Sophia Script Extra Bold|16|0|c10;Sophia Script Medium|16|0.1|c10;Sophia Script Regular|16|0.1|c10;Sophie Comic Regular|12|0|h00;Sophiscated Regular|17|0|c11;Soulbeams Regular|16|0.1|c11",
+    "Soulmater|25|0.1|c11;Source Serif Pro Bold|8|0|r11;Source Serif Pro Bold Italic|8|0|r11;Source Serif Pro Italic|8|0|r11;Source Serif Pro Regular|8|0|r11;Source Serif Pro SemiBold|8|0|r11;Source Serif Pro SemiBold Italic|8|0|r11;South and North Sans|12|0|m11;South and North Solid|19|0|m11;South Rose|11|0|d00;South Wind Script|19|0|h11;South Wind Script 1 No Ligatures|19|0|h11;South Wind Script 2 Alternates 1|19|0|h11;South Wind Script 3 Alternates 2|19|0|h11;South Wind Script 4 Alternates 3|19|0|h11;South Wind Script Italic|19|0|h11;Southern Margarita|28|0.2|c11;Space Mono Bold|9|0|s11;Space Mono Bold Italic|9|0|s11;Space Mono Italic|9|0|s11;Space Mono Regular|9|0|s11;Special Elite|8|0|b11;Sporting Grotesque Gras|7|0|s11;Sporting Grotesque Normal|7|0|s11;Sprimosk Regular|8|0|h11;Sprout Sans Serif|13|0.1|n11;Square Peg|15|0|h11;SS Nickson Eight|12|0|m11;SS Nickson Five|8|0|s11;SS Nickson Four|7|0|r11;SS Nickson One|11|0|r11;SS Nickson Seven|13|0|c11;SS Nickson Six|10|0|s11;SS Nickson Three|12|0|s11;SS Nickson Two|8|0|s11;Staiger|24|0|c11;Stalemate|18|0|c11;Stanley|5|0|d00;Starlit Drive|22|0|h11;Stateface|0|0|o00;Stay Classy Duo Script|16|0|m11;Stay Classy Duo Script Brush|16|0|m11;Stay Classy Duo Serif|8|0|m11;Stay Dreaming|17|0|h11;Stay Dreaming Alt|17|0|h11",
+    "Steelfish Regular|11|0|n11;Stickwithu Regular|18|0|h11;Sticky Lollipop|12|0|h11;Stigmature|13|0|h11;Stitches|18|0|d10;STIX Two Text Italic|9|0|r11;STIX Two Text Regular|9|0|r11;Stoic|15|0|c11;Stolen Love Black|10|0|r11;Stolen Love Bold|10|0|r11;Stolen Love Extra Bold|10|0|r11;Stolen Love Light|10|0|r11;Stolen Love Regular|10|0|r11;Stolen Love Rough|10|0|r11;Stone Harbour Italic|11|0|h10;Stone Harbour Regular|11|0|h10;Stone Harbour Swash|0|0|o00;Storyteller Sans Condensed Contrast Bold|10|0|s11;Storywells|14|0|c11;Strangelove Text|15|0.3|h11;Stranger Inline|9|0|m11;Stranger Regular|9|0|m11;Stranger Script Caps|10|0|m11;Stranger Script Inline|10|0|m10;Stranger Script Texture|10|0|m11;Stranger Slim|10|0|m11;Stranger Slim Texture|10|0|m11;Stranger Texture|9|0|m11;Stranger Wide|7|0|m11;Stranger Wide Texture|7|0|m11;Strawberry Dreams|9|0|m11;Strawberry Dreams Alternate|9|0|m11;Strawberry Dreams Block|9|0|m11;Stud|7|0|b11;Stuyvesant|14|0.1|d00;Styled Concept|21|0|h11;Stylish Brush|14|0|c11;Stylish Calligraphy|15|0.1|c11;Stylish Delight|9|0.1|d11;Suddenly Bold|18|0|h11;Suddenly Italic|18|0|h11;Suddenly Regular|18|0|h11;Sue Ellen Francisco|10|0|h11;Sugary Pancake|8|0|h11;Sulphur Point Bold|8|0|s11",
+    "Sulphur Point Light|8|0.1|s11;Sulphur Point Regular|8|0|s11;Summer Friday|10|0|h11;Summer Vibes Bold|10|0|h00;Summer Vibes Light|10|0|h00;Summer Vibes Regular|10|0|h00;Summer Vibes Solid|9|0|h11;Summer Wave|11|0|c11;Sundays|9|0.3|r11;Sunydale Regular|14|0|h11;Sunydale Serif|10|0|h11;Super Fantastic Regular|12|0|h11;Svarga|9|0.1|r11;Swanish|26|0|c11;Swanish Two|26|0|c11;Sweater Weather|12|0|h11;Sweet and Salty|11|0|d11;Sweet Apricot|13|0|h11;Sweet Autumn Regular|9|0|m11;Sweet Autumn Script|10|0|m11;Sweet Lilly|13|0|h00;Sweet Lollipop|12|0|h11;Sweet Water|11|0|h00;Sweet Waves Regular|18|0|c11;Sydney Alternate|14|0|m11;Sydney Regular|14|0|m11;Sydney Sans Serif|9|0|s11;Symphony Script|17|0.1|c11;Synopsis Deco One|13|0|r11;Synopsis Deco Two|13|0|r11;Synopsis Solid|13|0|r11;Taken By Vultures|25|0|h11;Taken By Vultures Alternates|25|0|h11;Tall Dark and Handsome|12|0|n11;Tamoro Script Black|10|0|c11;Tamoro Script Bold|10|0|c11;Tamoro Script Regular|10|0.1|c11;Tamoro Script Thin|10|0.1|c11;Tant Gertrud Regular|16|0|d10;Telegraphem Regular|7|0|s11;Ten Pounds|9|0|r11;Tenez Bold|9|0|r11;Tenez Bold Italic|9|0|r11;Tenez Italic|9|0|r11;Tenez Light|9|0|r11",
+    "Tenez Light Italic|9|0|r11;Tenez Reguar|9|0|r11;Tenor Sans|8|0|s11;Texas Hero|12|0.1|c11;TF Hillmark|16|0|h11;Thankful Display Filigree|7|0|m00;Thankful Display Plain|7|0|m00;Thankful Display Rough|7|0|m00;Thankful Display Shadow|7|0|m00;Thankful Extras Catchwords|0|0|o00;Thankful Extras Centers|0|0|o00;Thankful Extras Sides|0|0|o00;Thankful Modern Decorative|7|0|m00;Thankful Modern Filigree|7|0|m00;Thankful Modern Illuminated|7|0|m00;Thankful Modern Outline|7|0|m00;Thankful Modern Plain|7|0|m00;Thankful Modern Shadow|7|0|m00;Thankful Modern Woodcut|7|0|m00;Thankful Modern Woodcut Simple|7|0|m00;Thankful Ornate Plain|9|0|m00;Thankful Ornate Plain Pro|9|0|m00;Thankful Ornate Shaded|9|0|m00;Thankful Ornate Shaded Pro|9|0|m00;Thankful Sans Fancy|9|0|m11;Thankful Sans Plain|9|0|m11;Thankful Sans Slim|9|0|m11;Thankful Script Regular|10|0|m00;Thankful Serif Engraved|8|0|m11;Thankful Serif Regular|8|0|m11;Thankful Slab Bold|7|0|m11;Thankful Slab Bold Engraved|7|0|m11;Thankful Slab Bold Outlined|7|0|m11;Thankful Slab Regular|7|0|m11;The Artist|12|0|h00;The Billion|15|0|h11;The Billion Monoline|15|0|h11;The Coastal|21|0|h11;The Editorial Method Bold|10|0|h11;The Editorial Method Regular|10|0|h11;The Essential|11|0|c11;The Fioresque|18|0.1|h11;The Florist Handwriting|16|0|c11;The Franky Dunkey|12|0|d11;The Goblick|14|0|h10",
+    "The Great Sunday|10|0|c11;The Hand Extra Black|10|0|h11;The Impressionist|10|0|h11;The Moritza Bold|18|0|c10;The Moritza Italic|18|0.1|c11;The Moritza Regular|18|0.1|c11;The Rivers Regular|9|0|s11;The Rose Atelier Bold|16|0|d11;The Rose Atelier Regular|16|0|d11;The Sangria|22|0|h11;The Seasons Light|9|0|r11;The Secret Library|6|0.1|d11;The Secret PP|14|0|c11;The Secret Regular|14|0|c11;The Secret Things|15|0|h11;The Stockholm Font|15|0|h11;The Styled Edit Ligatures|16|0|h11;The Styled Edit Regular|16|0|h11;The Stylish Babes|18|0|h11;The Wedding Script Bold|10|0.1|c10;The Wedding Script Bold Bold|10|0.1|c10;The Wedding Script Medium|10|0.1|c10;The Wedding Script Medium Medium|10|0.1|c10;The Wedding Script PT Bold|10|0.1|c10;The Wedding Script PT Medium|10|0.1|c10;The Wedding Script PT Regular|10|0.3|c10;The Wedding Script Regular|10|0.3|c10;The Wedding Script Regular Regular|10|0.3|c10;The Yoshi|12|0|h10;Theano Didot Regular|8|0|r11;TheanoModernRegular|8|0|r11;Theater Brillion Regular|11|0.1|r11;Theodore|10|0|c11;Think Pink|16|0|h11;Think Regular|10|0|s11;Thirsty Rough Bold|9|0|c11;Thirsty Rough Bold Two|9|0|c11;Thirsty Rough Light|9|0|c11;Thirsty Rough Light One|9|0|c11;Thirsty Rough Regular|9|0|c11;Thirsty Rough Regular One|9|0|c11;Thirsty Script Black|9|0|c11;Thirsty Script Regular|9|0|c11;Thirsty Soft Light|9|0|c11;Thistails Regular|12|0|m11",
+    "Thistails Rough|12|0|m11;Thistails Sans Regular|8|0|m11;Thistails Sans Rough|8|0|m11;Thrift Italic|10|0|r11;Thrift Regular|10|0|r11;Thriftshop Brush Serif|10|0|d00;Thunderpants|8|0|d11;Times New Italic|9|0|r11;Times New Roman|8|0|r11;Tinos Bold|8|0|r11;Tinos Bold Italic|8|0|r11;Tinos Italic|8|0|r11;Tinos Regular|8|0|r11;Toddler Writing|9|0|h11;Tokyo Digs Trace|16|0.2|d11;Tokyo Merged|7|0|s11;Tokyo Outline|8|0|s11;Tokyo Regular|7|0|s11;Torino Modern|9|0|r11;Torple|15|0|h00;Tostada|8|0|d00;Tostada Italic|8|0|d00;Trade Gothic LT|8|0|s11;Trade Gothic LT Bold|8|0|s11;Trade Gothic LT Std Bold Condensed No. 20|8|0|s11;Trade Gothic LT Std Condensed No. 18|9|0|s11;Trajan Pro Regular|8|0|r11;Trend Sans One|8|0|m11;Trend Slab One|8|0|m11;Trendencia|20|0.1|c11;Trendsetter Alt|13|0|h11;Trendsetter Regular|13|0|h11;Triester Sans Outline|12|0|m10;Triester Sans Regular|10|0|m11;Triester Vector|22|0|m11;Tropical Brush Script|15|0|m11;Tropical Hard Brush|17|0|m11;Tropical Hard Brush Caps|14|0|m11;Tropical Monoline Script|17|0|m11;Tropical Sans|12|0|m11;Troye Sans|7|0|m11;Troye Script|14|0|m11;Troye Serif|8|0.3|m11;True North Rough Black|7|0|d11;True North Rough Inline|7|0|d11",
+    "True North Textures|9|0|d11;Truelike|15|0|c11;TT Drugs Regular|7|0|s11;TT Knickerbockers Grotesk|11|0|n11;TT Ramillas Bold|8|0|r11;TT Ramillas Light|8|0|r11;TT Ramillas Medium Italic|8|0|r11;TT Rounds Condensed Regular|8|0|n11;Tuesday Script|10|0|c11;Tutti Frutti|8|0|s11;Typnic Headline Slab|8|0|b11;Typnic Headline Slab Fill|8|0.1|b11;Typnic Headline Slab Highlighted|8|0|b11;Typnic Headline Slab Inline|8|0|b11;Typnic Headline Slab Shadow|8|0|b00;Typnic Titling|7|0|d00;Ubuntu Bold|8|0|s11;Ubuntu Bold Italic|8|0|s11;Ubuntu Light|8|0|s11;Ubuntu Light Italic|8|0|s11;Ubuntu Medium|8|0|s11;Ubuntu Medium Italic|8|0|s11;Ubuntu Mono Bold|9|0|s11;Ubuntu Mono Bold Italic|9|0|s11;Ubuntu Mono Italic|9|0|s11;Ubuntu Mono Regular|9|0|s11;Ubuntu Regular|8|0|s11;Ubuntu Regular Italic|8|0|s11;Ultimate Class Script|15|0.1|c11;Unicorn Flakes|9|0|h11;Univers 45 Light Bold|8|0|s11;Unna Italic|9|0|r11;Unna Regular|9|0|r11;Urania Czech|9|0|b00;Vagabond Bold|8|0|s11;Valen Valentine Script|17|0|m11;Valen Valentine Serif|8|0|m11;Valencia Black|20|0|n00;Valencia Black Oblique|20|0|n00;Valencia Bold|20|0|n00;Valencia Bold Oblique|20|0|n00;Valencia Hairline|20|0.1|n00;Valencia Hairline Oblique|20|0.1|n00;Valencia Light|20|0|n00;Valencia Light Oblique|20|0|n00",
+    "Valencia Regular|20|0|n00;Valencia Regular Oblique|20|0|n00;Valo Condensed|7|0|s11;Vanilla Ravioli|10|0|r11;Vanitas|9|0.2|s11;Vanitas Bold|9|0.1|s11;Varsity Team Bold|8|0|b11;Vedorra Stania Script|11|0|c10;Vektra|11|0|d11;Vellesa Script|18|0.1|c11;Velour Regular|9|0|r11;Vena Amoris|14|0|c11;Vendetta Bold|10|0|r11;Vendetta Medium|10|0|r11;Veneer Clean Regular|9|0|n11;Veneer Regular|10|0|d11;Veneer Two|10|0|d11;Venera 100|6|0.1|s00;Venera 300|6|0|s00;Venera 500|6|0|s00;Venera 700|6|0|s00;Venera 900|6|0|s00;Venetian 301 BT Regular|10|0|r11;Venice|10|0.1|r11;Ventura|9|0.1|c11;Vermandois|34|0.1|c11;Versailles|8|0|s11;Vevey|11|0|n11;Victoria Bold|14|0|c11;Victoria Ext|14|0|c11;Victoria Regular|14|0|c11;Victorianna Thin Italic|9|0.1|r11;Victorianna Thin Regular|9|0.1|r11;Vintage Goods|16|0|c11;Violetta Sans|7|0|m11;Violetta Script|13|0|m11;Violetta Script Alternate|13|0|m11;Violetta Script Extended|12|0|m10;Voire Display Bold|8|0.1|r11;Voire Display Extra Light|8|0.1|r11;Voire Display Light|8|0.1|r11;Voire Display Medium|8|0.1|r11;Voire Display Regular|8|0.1|r11;Volina App Regular|25|0|c10;Volt Deco V02 Bold|10|0|s11",
+    "Volt Deco V02 Bold Italic|10|0|s11;Volt Deco V02 Italic|10|0|s11;Volt Deco V02 Regular|10|0|s11;Voltaire Regular|8|0|s11;Voster|8|0|s11;VTypewriter Telegram|13|0|d00;Walkway Black|8|0|s11;Walkway Bold|8|0.1|s11;Walkway Rounded|9|0|s11;Waltus|16|0.1|c10;Wanderlust Decorative Pro|13|0|h11;Washington|10|0|h00;Watercoral Regular|17|0.1|h00;Wedding Monograms Wide Back|30|0|d00;Wedding Monograms Wide Line|30|0|d00;Wendy Medium|13|0|c11;Westbury Signature Alt 1|23|0|h11;Westbury Signature Alt 2|23|0|h11;Westbury Signature Swash 1|23|0|h00;Westbury Signature Swash 2 Italic|23|0|h00;Weston Free|8|0|b00;Weston Light Free|8|0.1|b00;What I Want for Christmas|12|0|c11;Whimsical Romance Sans|12|0|m10;Whimsical Romance Script|12|0|m11;Whistlewoods Bold|14|0|h11;Whistlewoods Regular|14|0.1|h11;White Angelica Signature|10|0|c11;White Garden Regular|18|0.1|c11;White Garden Script Three|16|0.1|c11;White Garden Script Two|16|0.1|c11;White Garden Wide Regular|18|0.1|c10;White Star|11|0|h11;Wholler|16|0.1|c11;Wild and Folk Serif|7|0|r00;Wild Chance Italic|7|0|b11;Wild Chance Regular|7|0|b11;Wild Magnolia|20|0|c11;Wild Spirit|20|0|h11;Wild Spirit Alternate|20|0|h11;Wilde Rosa|9|0|r11;Wildflower|19|0|h11;WindSong Medium|13|0|c10;WindSong Regular|13|0|c10;Windsore Regular|7|0|m11",
+    "Windsore Script|16|0|m11;Windsore Serif|10|0|m11;Wink Wink Cursive|15|0|m11;Wink Wink Print|7|0|m11;Winterlady|8|0.1|h11;Wisdom Script|10|0|c11;With Love Mercy|13|0|h11;Wonder Bay|12|0|c11;Wonder Garden Sans|7|0|m11;Wonder Garden Script|32|0|m11;Wonderfall Dingbats|0|0|o00;Wonderfall Script|14|0|h11;Wondershine|9|0.1|r11;Wood Font Four|16|0|d00;Work Sans Black|8|0|s11;Work Sans Bold|7|0|s11;Work Sans Extra Bold|8|0|s11;Work Sans Extra Light|7|0.1|s11;Work Sans Light|7|0|s11;Work Sans Medium|7|0|s11;Work Sans Regular|7|0|s11;Work Sans Semi Bold|7|0|s11;Work Sans Thin|7|0.1|s11;WUB Salira Regular|12|0.2|m11;WUB Salira Sans|9|0|m11;Yadon Black|8|0|s11;Yadon Bold|8|0|s11;Yadon Heavy Distorted|8|0|s11;Yadon Light|9|0|s11;Yadon Medium|9|0|s11;Yadon Regular|9|0.1|s11;Yadont Thin|9|0.1|s11;Yantramanav Black|9|0|s11;Yantramanav Bold|9|0|s11;Yantramanav Light|9|0.1|s11;Yantramanav Medium|9|0|s11;Yantramanav Regular|9|0|s11;Yantramanav Thin|9|0.1|s11;Yellowtail Regular|11|0|c11;Yeseva One|8|0|r11;Yorkshire|27|0|c10;Young Baroque Plain|23|0.1|c00;Young Morin|10|0|d10;Young Vigor Regular|13|0|m11;Young Vigor Sans|10|0|m11",
+    "Your Life Bold|8|0|r11;Your Life Bold Italic|8|0|r11;Your Life Italic|8|0|r11;Your Life Light|8|0|r11;Your Life Light Italic|8|0|r11;Your Life Medium|8|0|r11;Your Life Medium Italic|8|0|r11;Your Life Regular|8|0|r11;Your Life Semibold|8|0|r11;Your Life Semibold Italic|8|0|r11;Youthness Bold|17|0|h00;Youthness Italic|17|0.1|h00;Youthness Regular|17|0.1|h00;Yuji Syuku Regular|9|0|r11;ZCOOL QingKe HuangYou|10|0|d11;Zeanica Regular|8|0|h10;Zesta Italic|7|0|r11;Zesta Light|7|0.1|r11;Zesta Medium|7|0|r11;Zesta Regular|7|0|r11;Ziernitialen|7|0|d00;Zilla Slab Bold|8|0|b11;Zilla Slab Bold Italic|8|0|b11;Zilla Slab Highlight Bold|8|0|b11;Zilla Slab Highlight Regular|8|0|b11;Zilla Slab Light|8|0|b11;Zilla Slab Light Italic|8|0|b11;Zilla Slab Medium|8|0|b11;Zilla Slab Medium Italic|8|0|b11;Zilla Slab Regular|8|0|b11;Zilla Slab Regular Italic|8|0|b11;Zilla Slab Semi Bold|8|0|b11;Zilla Slab Semi Bold Italic|8|0|b11;Zofiere Italic|9|0|r11;Zofiere Regular|9|0|r11;Zooja Light|15|0|h11;Zoxi|11|0.1|c11;ZP April Bold|10|0.1|d11;ZP April Bold Italic|10|0.1|d11;ZP April Italic|10|0.1|d11;ZP April Regular|10|0.1|d11"
+  ];
+
+  var MINTED_FONT_INDEX = null;
+
+  function normFontKey(str) {
+    return String(str || "")
+      .toLowerCase()
+      .replace(/\u00e9/g, "e")
+      .replace(/[^a-z0-9]/g, "");
+  }
+
+  function canonicalStyleKey(str) {
+    var s = String(str || "")
+      .toLowerCase()
+      .replace(/\u00e9/g, "e")
+      .replace(/([a-z])([A-Z])/g, "$1 $2")
+      .replace(/[\-_\.]+/g, " ");
+    // Expand common PostScript abbreviations
+    s = s
+      .replace(/\b(semibd|smbd|semibold|semi bold)\b/g, "semibold")
+      .replace(/\b(demibd|demibold|demi bold|demi)\b/g, "semibold")
+      .replace(/\b(extbd|xbd|extrabold|extra bold)\b/g, "extrabold")
+      .replace(/\b(ultlt|ultralight|ultra light)\b/g, "ultralight")
+      .replace(/\b(extlt|xlt|extralight|extra light)\b/g, "extralight")
+      .replace(/\b(cond|cn|condensed)\b/g, "condensed")
+      .replace(/\b(obl|oblique)\b/g, "oblique")
+      .replace(/\b(it|ital|italic)\b/g, "italic")
+      .replace(/\b(bd|bold)\b/g, "bold")
+      .replace(/\b(lt|light)\b/g, "light")
+      .replace(/\b(med|medium)\b/g, "medium")
+      .replace(/\b(rg|reg|rom|roman|normal|book|regular)\b/g, "regular")
+      .replace(/\b(std|pro|mt|bq|ps)\b/g, " ")
+      .replace(/\b\d{2}\b/g, " ");
+    return s.replace(/[^a-z0-9]/g, "");
+  }
+
+  function baseFamilyKey(str) {
+    var s = String(str || "")
+      .toLowerCase()
+      .replace(/\u00e9/g, "e")
+      .replace(/[\-_\.]+/g, " ");
+    s = s.replace(
+      /\b(regular|bold|italic|light|medium|semibold|semi|black|thin|extra|ultra|condensed|narrow|oblique|roman|book|slant|normal|demi|heavy|std|pro|mt|lt|bq|\d{2})\b/g,
+      " "
+    );
+    return s.replace(/[^a-z0-9]/g, "");
+  }
+
+  function buildMintedFontIndex() {
+    if (MINTED_FONT_INDEX) return MINTED_FONT_INDEX;
+    var exactMap = {};
+    var aliasMap = {};
+    var canonMap = {};
+    var familyMap = {};
+    var allList = [];
+
+    var styleNames = {
+      s: "sans serif",
+      r: "serif",
+      c: "script",
+      h: "hand drawn",
+      m: "multi style",
+      d: "decorative",
+      n: "condensed",
+      b: "slab serif",
+      o: "other"
+    };
+
+    function registerFontEntry(name, minSize, minStroke, styleCat, specialOk, envOk) {
+      var isScript = (styleCat === "script") || looksLikeScriptFont(name);
+      var spec = {
+        matched: true,
+        name: name,
+        minSize: minSize,
+        minStroke: minStroke,
+        style: styleCat,
+        isScript: isScript,
+        specialOk: specialOk,
+        envOk: envOk
+      };
+      allList.push(spec);
+
+      var k = normFontKey(name);
+      if (!k) return;
+      exactMap[k] = spec;
+
+      // Alias with/without trailing "regular"
+      if (k.length > 7 && k.substring(k.length - 7) === "regular") {
+        var stripped = k.substring(0, k.length - 7);
+        if (!aliasMap[stripped]) aliasMap[stripped] = spec;
+      } else {
+        var withReg = k + "regular";
+        if (!aliasMap[withReg]) aliasMap[withReg] = spec;
+      }
+
+      // Alias without 2-digit weight numbers (e.g., "Avenir LT Std 55 Roman")
+      var noNum = normFontKey(name.replace(/\b\d{2}\b/g, ""));
+      if (noNum && noNum !== k && !aliasMap[noNum]) {
+        aliasMap[noNum] = spec;
+      }
+
+      var ck = canonicalStyleKey(name);
+      if (ck && !canonMap[ck]) canonMap[ck] = spec;
+      if (ck && ck.length > 7 && ck.substring(ck.length - 7) === "regular") {
+        var ckBase = ck.substring(0, ck.length - 7);
+        if (!canonMap[ckBase]) canonMap[ckBase] = spec;
+      }
+
+      var fk = baseFamilyKey(name);
+      if (fk) {
+        if (!familyMap[fk] || /regular|roman|book/i.test(name)) {
+          familyMap[fk] = spec;
+        }
+      }
+    }
+
+    for (var c = 0; c < MINTED_FONT_DATA_CHUNKS.length; c++) {
+      var items = MINTED_FONT_DATA_CHUNKS[c].split(";");
+      for (var i = 0; i < items.length; i++) {
+        var parts = items[i].split("|");
+        if (parts.length < 4) continue;
+        var fName = parts[0];
+        var minSz = parseFloat(parts[1]) || 0;
+        var minSt = parseFloat(parts[2]) || 0;
+        var flags = parts[3] || "o11";
+        var sCat = styleNames[flags.charAt(0)] || "other";
+        var spOk = flags.charAt(1) !== "0";
+        var evOk = flags.charAt(2) !== "0";
+        registerFontEntry(fName, minSz, minSt, sCat, spOk, evOk);
+      }
+    }
+
+    // Optional live override if doc/font_minimum_size.csv sits beside the script
+    try {
+      var scriptFile = new File($.fileName);
+      var csvFile = new File(scriptFile.parent.fsName + "/doc/font_minimum_size.csv");
+      if (csvFile.exists && csvFile.open("r")) {
+        var lineIdx = 0;
+        while (!csvFile.eof) {
+          var line = csvFile.readln();
+          lineIdx++;
+          if (lineIdx <= 3 || !line) continue;
+          var cols = line.split(",");
+          if (cols.length >= 7 && trimStr(cols[0]).length > 0) {
+            var csvName = trimStr(cols[0]).replace(/^"|"$/g, "");
+            var csvMin = parseFloat(trimStr(cols[1])) || 0;
+            var rawStroke = trimStr(cols[2]);
+            var csvStroke = (rawStroke === "9" || rawStroke === "-") ? 0 : (parseFloat(rawStroke) || 0);
+            var csvStyle = trimStr(cols[3]).toLowerCase();
+            var csvSp = trimStr(cols[5]).toLowerCase() === "yes";
+            var csvEv = trimStr(cols[6]).toLowerCase() === "yes";
+            registerFontEntry(csvName, csvMin, csvStroke, csvStyle, csvSp, csvEv);
+          }
+        }
+        csvFile.close();
+      }
+    } catch (e) {}
+
+    MINTED_FONT_INDEX = {
+      exactMap: exactMap,
+      aliasMap: aliasMap,
+      canonMap: canonMap,
+      familyMap: familyMap,
+      allList: allList
+    };
+    return MINTED_FONT_INDEX;
+  }
+
+  function lookupMintedFontSpec(textFont) {
+    var idx = buildMintedFontIndex();
+    var psName = "";
+    var family = "";
+    var style = "";
+    try {
+      if (textFont) {
+        psName = textFont.name || "";
+        family = textFont.family || "";
+        style = textFont.style || "";
+      }
+    } catch (e) {}
+
+    var displayLabel = family
+      ? (style ? (family + " " + style) : family)
+      : (psName || "Unknown Font");
+
+    var candidates = [];
+    if (family && style) candidates.push(family + " " + style);
+    if (psName) candidates.push(psName);
+    if (family) {
+      candidates.push(family + " Regular");
+      candidates.push(family);
+    }
+
+    // 1. Exact & direct alias lookup
+    for (var i = 0; i < candidates.length; i++) {
+      var k = normFontKey(candidates[i]);
+      if (!k) continue;
+      if (idx.exactMap.hasOwnProperty(k)) return idx.exactMap[k];
+      if (idx.aliasMap.hasOwnProperty(k)) return idx.aliasMap[k];
+    }
+
+    // 2. Canonical style lookup (handles PostScript abbreviations like SemiBd, It, Cond, Std/Pro)
+    for (var j = 0; j < candidates.length; j++) {
+      var ck = canonicalStyleKey(candidates[j]);
+      if (ck && idx.canonMap.hasOwnProperty(ck)) return idx.canonMap[ck];
+    }
+
+    // 3. Base family lookup
+    var fk = baseFamilyKey(family || psName);
+    if (fk && idx.familyMap.hasOwnProperty(fk)) {
+      return idx.familyMap[fk];
+    }
+
+    return {
+      matched: false,
+      name: displayLabel,
+      minSize: MIN_FONT_SIZE_STD,
+      minStroke: 0,
+      style: "unlisted",
+      isScript: looksLikeScriptFont(displayLabel + " " + psName),
+      specialOk: true,
+      envOk: true
+    };
+  }
+
 
   // Auto-detects Product Mode from document layer structure
   function autoDetectProductMode() {
@@ -359,9 +703,35 @@
     return false;
   }
 
+  // Checks if a Color object is White (0/0/0/0 CMYK, 0% Gray, 255/255/255 RGB, or [Paper]/White Spot)
+  function isWhiteColor(col) {
+    if (!col) return false;
+    try {
+      var t = col.typename;
+      if (t === "CMYKColor") {
+        return (col.cyan <= 0.5 && col.magenta <= 0.5 && col.yellow <= 0.5 && col.black <= 0.5);
+      }
+      if (t === "GrayColor") {
+        return (col.gray <= 0.5);
+      }
+      if (t === "RGBColor") {
+        return (col.red >= 254 && col.green >= 254 && col.blue >= 254);
+      }
+      if (t === "SpotColor") {
+        if (isFoilSpotColor(col)) return false;
+        if (col.tint <= 0.5) return true;
+        var spName = (col.spot && col.spot.name) ? col.spot.name.toLowerCase() : "";
+        if (spName === "[paper]" || spName === "white" || spName === "paper") return true;
+        if (col.spot && col.spot.color) return isWhiteColor(col.spot.color);
+      }
+    } catch (e) {}
+    return false;
+  }
+
   // Zooms and selects a specific PageItem on the Illustrator canvas
   function selectAndZoomToItem(item) {
     if (!item) return;
+    syncActiveDocument();
     try {
       doc.selection = null;
       item.selected = true;
@@ -386,6 +756,7 @@
   // 0.225" VISUAL SAFETY GUIDES LAYER TOGGLE
   // --------------------------------------------------------------------------
   function hasSafetyGuidesLayer() {
+    if (!syncActiveDocument()) return false;
     for (var i = 0; i < doc.layers.length; i++) {
       if (doc.layers[i].name === SAFETY_GUIDE_LAYER_NAME) return true;
     }
@@ -393,6 +764,7 @@
   }
 
   function removeSafetyGuidesLayer() {
+    if (!syncActiveDocument()) return;
     for (var i = doc.layers.length - 1; i >= 0; i--) {
       if (doc.layers[i].name === SAFETY_GUIDE_LAYER_NAME) {
         doc.layers[i].locked = false;
@@ -403,6 +775,7 @@
   }
 
   function toggleSafetyGuidesLayer() {
+    if (!syncActiveDocument()) return false;
     if (hasSafetyGuidesLayer()) {
       removeSafetyGuidesLayer();
       return false;
@@ -435,6 +808,7 @@
   // MAIN AUDIT ENGINE
   // --------------------------------------------------------------------------
   function runChecklistAudit(productMode) {
+    syncActiveDocument();
     var report = {
       entries: [], // { status: "FAIL"|"WARN"|"PASS", category: string, message: string, location: string, item: PageItem|null }
       failCount: 0,
@@ -444,6 +818,7 @@
       fixablePrimeMarks: 0,
       fixableScriptTracking: 0,
       fixableScriptStrokeJoins: 0,
+      fixableWhiteStrokes: 0,
       offendingItems: [],
       detectedURLs: []
     };
@@ -469,7 +844,8 @@
     var isCFT = (productMode === "Custom Foil Text");
     var isLetterpress = (productMode === "Standard Letterpress");
     var isPhotoMount = (productMode === "Photo Mount");
-    var minFontPt = isCFT ? MIN_FONT_SIZE_CFT : MIN_FONT_SIZE_STD;
+    var isEnvelope = (productMode === "Envelope / Addressing");
+    var minFontPt = isEnvelope ? (MIN_FONT_SIZE_STD + 2) : (isCFT ? MIN_FONT_SIZE_CFT : MIN_FONT_SIZE_STD);
 
     // 1. Document Color Profile / Color Space Check
     if (doc.documentColorSpace !== DocumentColorSpace.CMYK) {
@@ -485,7 +861,11 @@
     var hadPlaceholders = false;
     var hadOverset = false;
     var hadSmallFont = false;
+    var hadSmallStroke = false;
+    var hadWhiteText = false;
+    var hadWhiteStrokeIssue = false;
     var hadScriptTracking = false;
+    var verifiedFontsMap = {}; // fontName -> minPtRequired
     var hadScriptMiterJoin = false;
     var hadSafetyMargin = false;
     var hadHyphenBreak = false;
@@ -581,26 +961,118 @@
         }
       } catch (e) {}
 
-      // 2h. Character-level checks: Min Font Size, Script Tracking, Script Round Stroke Join, CMYK sampling
+      // 2h. Character-level checks: Official Minted Font Minimum Size & Stroke Weight, White Text Stroke >= 0.1pt, Script Tracking, CFT Stroke Join, CMYK sampling
       try {
         var tr = tf.textRange;
-        var minFoundInFrame = 9999;
         var frameHasScriptTracking = false;
         var frameHasUnroundedScriptStroke = false;
+        var frameScriptFontName = "";
+        var frameFontSizeViolations = {};    // fontName -> { actualPt, reqPt, matched, modeNote }
+        var frameStrokeViolations = {};      // fontName -> { actualStroke, reqStroke }
+        var frameWhiteStrokeViolations = {}; // fontName -> { actualStroke, reqStroke }
+        var frameSpecialCharWarnings = {};   // fontName -> true
+        var frameEnvelopeViolations = {};    // fontName -> true
 
         var words = tf.words;
         var checkUnits = (words && words.length > 0) ? words : [tr];
         for (var w = 0; w < checkUnits.length; w++) {
-          var ca = checkUnits[w].characterAttributes;
+          var unitObj = checkUnits[w];
+          var ca = unitObj.characterAttributes;
           var sz = ca.size;
-          if (sz < minFoundInFrame) minFoundInFrame = sz;
 
-          var fName = "";
-          try { fName = ca.textFont ? ca.textFont.name : ""; } catch (e) {}
-          var isScript = looksLikeScriptFont(fName);
+          var tFont = null;
+          try { tFont = ca.textFont; } catch (e) {}
+          var fontSpec = lookupMintedFontSpec(tFont);
+          var isScript = fontSpec.isScript;
+
+          var isFoilWord = isCFT && (lyrName === "id:foil_artwork" || isFoilSpotColor(ca.fillColor) || isFoilSpotColor(ca.strokeColor));
+          var reqMinPt = minFontPt;
+          var modeNote = "";
+          if (fontSpec.matched) {
+            if (fontSpec.minSize > 0) {
+              reqMinPt = fontSpec.minSize;
+              if (isFoilWord) {
+                reqMinPt = fontSpec.minSize + 1;
+                modeNote = " [+1pt CFT]";
+              } else if (isEnvelope) {
+                reqMinPt = fontSpec.minSize + 2;
+                modeNote = " [+2pt Envelope]";
+              }
+            } else {
+              // Swashes / ornaments / monograms with "-" in Minted Font Minimums sheet
+              reqMinPt = 0;
+            }
+          }
+
+          if (reqMinPt > 0) {
+            verifiedFontsMap[fontSpec.name] = reqMinPt;
+            // Allow 0.05pt floating-point tolerance in Illustrator
+            if (sz + 0.05 < reqMinPt) {
+              var existingV = frameFontSizeViolations[fontSpec.name];
+              if (!existingV || sz < existingV.actualPt) {
+                frameFontSizeViolations[fontSpec.name] = {
+                  actualPt: sz,
+                  reqPt: reqMinPt,
+                  matched: fontSpec.matched,
+                  modeNote: modeNote
+                };
+              }
+            }
+          }
+
+          // Check Stroke Weight:
+          // - White text ALWAYS requires at least 0.1pt stroke (or higher if fontSpec.minStroke > 0.1)
+          // - Non-white text checks fontSpec.minStroke from Minted Font Minimums sheet
+          var hasStrokeApplied = false;
+          try {
+            hasStrokeApplied = (ca.strokeColor && ca.strokeColor.typename !== "NoColor");
+          } catch (e) {}
+          var actualSt = (hasStrokeApplied && ca.strokeWeight) ? ca.strokeWeight : 0;
+          var isWhiteTextWord = isWhiteColor(ca.fillColor);
+
+          if (isWhiteTextWord) {
+            hadWhiteText = true;
+            var reqWhiteStroke = (fontSpec.matched && fontSpec.minStroke > MIN_WHITE_TEXT_STROKE)
+              ? fontSpec.minStroke
+              : MIN_WHITE_TEXT_STROKE;
+            if (actualSt + 0.01 < reqWhiteStroke) {
+              var existingWSt = frameWhiteStrokeViolations[fontSpec.name];
+              if (!existingWSt || actualSt < existingWSt.actualStroke) {
+                frameWhiteStrokeViolations[fontSpec.name] = {
+                  actualStroke: actualSt,
+                  reqStroke: reqWhiteStroke
+                };
+              }
+            }
+          } else if (fontSpec.matched && fontSpec.minStroke > 0) {
+            if (actualSt + 0.01 < fontSpec.minStroke) {
+              var existingSt = frameStrokeViolations[fontSpec.name];
+              if (!existingSt || actualSt < existingSt.actualStroke) {
+                frameStrokeViolations[fontSpec.name] = {
+                  actualStroke: actualSt,
+                  reqStroke: fontSpec.minStroke
+                };
+              }
+            }
+          }
+
+          // Check Special Characters support (&, #, @, -, +, ')
+          if (fontSpec.matched && !fontSpec.specialOk) {
+            var unitTxt = "";
+            try { unitTxt = unitObj.contents || raw; } catch (e) { unitTxt = raw; }
+            if (/[&#@\-\+'\u2019]/.test(unitTxt)) {
+              frameSpecialCharWarnings[fontSpec.name] = true;
+            }
+          }
+
+          // Check Envelope Eligibility when in Envelope / Addressing mode
+          if (isEnvelope && fontSpec.matched && !fontSpec.envOk) {
+            frameEnvelopeViolations[fontSpec.name] = true;
+          }
 
           if (isScript && ca.tracking !== 0) {
             frameHasScriptTracking = true;
+            frameScriptFontName = fontSpec.name;
           }
 
           if (isCFT && isScript && ca.strokeWeight > 0) {
@@ -631,14 +1103,95 @@
           }
         }
 
-        if (minFoundInFrame < minFontPt) {
-          hadSmallFont = true;
-          addEntry("WARN", "Typography", 'Font size ' + minFoundInFrame.toFixed(1) + 'pt < ' + minFontPt + 'pt min in: "' + snippet + '"', tf);
+        // Font Minimum Size violations:
+        // - Within 1pt below minimum (reqPt - actualPt <= 1.05): WARN
+        // - More than 1pt below minimum (reqPt - actualPt > 1.05): FAIL
+        for (var vfName in frameFontSizeViolations) {
+          if (frameFontSizeViolations.hasOwnProperty(vfName)) {
+            hadSmallFont = true;
+            var vInfo = frameFontSizeViolations[vfName];
+            var deficit = vInfo.reqPt - vInfo.actualPt;
+            var isWithinOnePt = (deficit <= 1.05);
+            if (vInfo.matched) {
+              var severity = isWithinOnePt ? "WARN" : "FAIL";
+              var msgDetail = isWithinOnePt
+                ? ("within 1pt of Minted " + vInfo.reqPt + "pt min" + vInfo.modeNote)
+                : ("Minted minimum is " + vInfo.reqPt + "pt" + vInfo.modeNote);
+              addEntry(
+                severity,
+                "Font Minimum",
+                'Font "' + vfName + '" is ' + vInfo.actualPt.toFixed(1) + "pt (" + msgDetail + ') in: "' + snippet + '"',
+                tf
+              );
+            } else {
+              addEntry(
+                "WARN",
+                "Font Minimum",
+                'Unlisted font "' + vfName + '" is ' + vInfo.actualPt.toFixed(1) + "pt (< " + vInfo.reqPt + 'pt fallback min) in: "' + snippet + '"',
+                tf
+              );
+            }
+          }
         }
+
+        // White Text Stroke violations (>= 0.1pt required)
+        var frameHadWhiteStrokeFlag = false;
+        for (var wfName in frameWhiteStrokeViolations) {
+          if (frameWhiteStrokeViolations.hasOwnProperty(wfName)) {
+            hadWhiteStrokeIssue = true;
+            frameHadWhiteStrokeFlag = true;
+            var wInfo = frameWhiteStrokeViolations[wfName];
+            addEntry(
+              "WARN",
+              "White Text Stroke",
+              'White text ("' + wfName + '") requires >= ' + wInfo.reqStroke + "pt stroke weight (currently " + wInfo.actualStroke.toFixed(2).replace(/\.?0+$/, "") + 'pt) in: "' + snippet + '"',
+              tf
+            );
+          }
+        }
+        if (frameHadWhiteStrokeFlag) {
+          report.fixableWhiteStrokes++;
+        }
+
+        for (var sfName in frameStrokeViolations) {
+          if (frameStrokeViolations.hasOwnProperty(sfName)) {
+            hadSmallStroke = true;
+            var sInfo = frameStrokeViolations[sfName];
+            addEntry(
+              "WARN",
+              "Font Stroke Min",
+              'Font "' + sfName + '" requires >= ' + sInfo.reqStroke + "pt stroke weight (currently " + sInfo.actualStroke.toFixed(2).replace(/\.?0+$/, "") + 'pt) in: "' + snippet + '"',
+              tf
+            );
+          }
+        }
+
+        for (var spName in frameSpecialCharWarnings) {
+          if (frameSpecialCharWarnings.hasOwnProperty(spName)) {
+            addEntry(
+              "WARN",
+              "Font Special Chars",
+              'Font "' + spName + '" does not support special characters (&, #, @, -, +, \\\') -- verify glyphs in: "' + snippet + '"',
+              tf
+            );
+          }
+        }
+
+        for (var envName in frameEnvelopeViolations) {
+          if (frameEnvelopeViolations.hasOwnProperty(envName)) {
+            addEntry(
+              "FAIL",
+              "Envelope Font",
+              'Font "' + envName + '" is NOT eligible for Envelopes per Minted Font List in: "' + snippet + '"',
+              tf
+            );
+          }
+        }
+
         if (frameHasScriptTracking) {
           hadScriptTracking = true;
           report.fixableScriptTracking++;
-          addEntry("FAIL", "Fonts", 'Script font tracking is not 0 in: "' + snippet + '"', tf);
+          addEntry("FAIL", "Fonts", 'Script font (' + frameScriptFontName + ') tracking is not 0 in: "' + snippet + '"', tf);
         }
         if (frameHasUnroundedScriptStroke) {
           hadScriptMiterJoin = true;
@@ -673,7 +1226,21 @@
     if (!hadPrimeMarks) addEntry("PASS", "Typography", "No straight prime marks (' or \") found.", null);
     if (!hadDateMismatches) addEntry("PASS", "Text / Dates", "Written dates match calendar days of the week.", null);
     if (!hadPlaceholders) addEntry("PASS", "Copy", "No unedited stock/placeholder text detected.", null);
-    if (!hadSmallFont) addEntry("PASS", "Typography", "All visible text meets the " + minFontPt + " pt minimum size.", null);
+    if (!hadSmallFont) {
+      var verifiedList = [];
+      for (var kFont in verifiedFontsMap) {
+        if (verifiedFontsMap.hasOwnProperty(kFont)) {
+          verifiedList.push(kFont + " [min " + verifiedFontsMap[kFont] + "pt]");
+        }
+      }
+      var fontSummaryMsg = verifiedList.length > 0
+        ? ("All visible text meets Minted Font Minimums (" + verifiedList.slice(0, 4).join(", ") + (verifiedList.length > 4 ? ", +" + (verifiedList.length - 4) + " more" : "") + ").")
+        : ("All visible text meets the " + minFontPt + " pt minimum size.");
+      addEntry("PASS", "Font Minimum", fontSummaryMsg, null);
+    }
+    if (hadWhiteText && !hadWhiteStrokeIssue) {
+      addEntry("PASS", "White Text Stroke", "All white text has >= 0.1 pt stroke weight.", null);
+    }
     if (!hadScriptTracking) addEntry("PASS", "Fonts", "All script font tracking is set to 0.", null);
     if (!hadSafetyMargin) addEntry("PASS", "Safety Zone", 'All visible text is >= 0.225" inside artboard edges.', null);
     if (spelledYearHyphenated !== null && spelledTimeHyphenated !== null && spelledYearHyphenated !== spelledTimeHyphenated) {
@@ -844,10 +1411,12 @@
   // SAFE IN-PLACE AUTO-FIX (Preserves mixed fonts, sizes & colors in a frame!)
   // --------------------------------------------------------------------------
   function autoFixTextAndTypography(productMode) {
+    syncActiveDocument();
     var fixedSpaces = 0;
     var fixedPrimes = 0;
     var fixedTracking = 0;
     var fixedJoins = 0;
+    var fixedWhiteStrokes = 0;
     var isCFT = (productMode === "Custom Foil Text");
 
     for (var t = 0; t < doc.textFrames.length; t++) {
@@ -890,14 +1459,34 @@
         if (framePrimeFixed) fixedPrimes++;
       } catch (e) {}
 
-      // 3. Reset script font tracking to 0 & round script stroke joins in CFT
+      // 3. Reset script font tracking to 0, round script stroke joins in CFT, & apply >= 0.1pt stroke on white text
       try {
         var words = tf.words;
+        var frameWhiteFixed = false;
         for (var w = 0; w < words.length; w++) {
           var ca = words[w].characterAttributes;
-          var fName = "";
-          try { fName = ca.textFont ? ca.textFont.name : ""; } catch (e) {}
-          if (looksLikeScriptFont(fName)) {
+          var fSpec = lookupMintedFontSpec(ca.textFont);
+
+          if (isWhiteColor(ca.fillColor)) {
+            var reqWSt = (fSpec.matched && fSpec.minStroke > MIN_WHITE_TEXT_STROKE)
+              ? fSpec.minStroke
+              : MIN_WHITE_TEXT_STROKE;
+            var hasSt = false;
+            try { hasSt = (ca.strokeColor && ca.strokeColor.typename !== "NoColor"); } catch (e) {}
+            var curWSt = (hasSt && ca.strokeWeight) ? ca.strokeWeight : 0;
+            if (curWSt + 0.01 < reqWSt) {
+              try {
+                ca.strokeColor = ca.fillColor;
+                ca.strokeWeight = reqWSt;
+                if (fSpec.isScript) {
+                  ca.strokeJoin = StrokeJoin.ROUNDENDJOIN;
+                }
+                frameWhiteFixed = true;
+              } catch (e) {}
+            }
+          }
+
+          if (fSpec.isScript) {
             if (ca.tracking !== 0) {
               ca.tracking = 0;
               fixedTracking++;
@@ -912,6 +1501,7 @@
             }
           }
         }
+        if (frameWhiteFixed) fixedWhiteStrokes++;
       } catch (e) {}
     }
 
@@ -920,13 +1510,15 @@
       spaces: fixedSpaces,
       primes: fixedPrimes,
       tracking: fixedTracking,
-      joins: fixedJoins
+      joins: fixedJoins,
+      whiteStrokes: fixedWhiteStrokes
     };
   }
 
   // Saves the active file directly into its own directory as Illustrator CS6 (v16)
   // without opening a folder browser dialog.
   function saveDownToCS6() {
+    syncActiveDocument();
     // Remove temporary non-printing safety guides before saving down to CS6
     if (hasSafetyGuidesLayer()) {
       removeSafetyGuidesLayer();
@@ -965,7 +1557,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // UI DIALOG (Theme-Responsive to Illustrator Light / Medium / Dark UI)
+  // UI PALETTE (Always-Open Floating Window + Theme-Responsive to Illustrator UI)
   // --------------------------------------------------------------------------
   var ICON_PASS = "\u2714"; // ✔
   var ICON_FAIL = "\u2716"; // ✖
@@ -996,21 +1588,41 @@
     } catch (e) {}
   }
 
-  var dlg = new Window("dialog", "Minted Checklist Preflight & Auto-Fixer");
+  var dlg = new Window("palette", "Minted Checklist Preflight & Auto-Fixer  (Always Open)");
   dlg.orientation = "column";
   dlg.alignChildren = ["fill", "top"];
   dlg.spacing = 12;
   dlg.margins = 18;
+  $.global.__MintedPreflightPalette = dlg;
 
-  // Detect Illustrator's active UI brightness theme from the native dialog background
-  function detectThemePalette(win) {
-    var base = [0.92, 0.92, 0.92];
+  // Detect Illustrator's active UI brightness theme reliably (Note: Window("palette")
+  // reports [0,0,0] before show() on Windows, so we read Illustrator's uiBrightness
+  // preference and/or probe a temporary "dialog" surface).
+  function detectThemePalette() {
+    var base = [0.94, 0.94, 0.94];
+    var gotPref = false;
+
     try {
-      var c = win.graphics.backgroundColor.color;
-      if (c && c.length >= 3) {
-        base = [c[0], c[1], c[2]];
+      var uiBright = app.preferences.getRealPreference("uiBrightness");
+      if (typeof uiBright === "number" && !isNaN(uiBright)) {
+        gotPref = true;
+        if (uiBright > 0.8) base = [0.94, 0.94, 0.94];       // Light
+        else if (uiBright > 0.5) base = [0.72, 0.72, 0.72];  // Medium Light
+        else if (uiBright > 0.25) base = [0.33, 0.33, 0.33]; // Medium Dark
+        else base = [0.20, 0.20, 0.20];                      // Dark
       }
     } catch (e) {}
+
+    if (!gotPref) {
+      try {
+        var probeDlg = new Window("dialog");
+        var c = probeDlg.graphics.backgroundColor.color;
+        // Ignore [0,0,0] uninitialized brush on Windows
+        if (c && c.length >= 3 && (c[0] > 0.05 || c[1] > 0.05 || c[2] > 0.05)) {
+          base = [c[0], c[1], c[2]];
+        }
+      } catch (e) {}
+    }
 
     var lum = (base[0] * 0.299) + (base[1] * 0.587) + (base[2] * 0.114);
     var isDark = (lum < 0.5);
@@ -1027,7 +1639,8 @@
     if (isDark) {
       return {
         isDark: true,
-        headerBg:   shiftBg(-0.05),
+        baseBg:     base,
+        headerBg:   shiftBg(0.04),
         cardBg:     shiftBg(0.05),
         textMain:   [0.95, 0.95, 0.93],
         textMuted:  [0.72, 0.72, 0.70],
@@ -1043,8 +1656,9 @@
     } else {
       return {
         isDark: false,
-        headerBg:   shiftBg(0.05),
-        cardBg:     shiftBg(0.05),
+        baseBg:     base,
+        headerBg:   base,
+        cardBg:     shiftBg(0.04),
         textMain:   [0.13, 0.13, 0.12],
         textMuted:  [0.42, 0.42, 0.40],
         failFg:     [0.76, 0.15, 0.13],
@@ -1059,7 +1673,9 @@
     }
   }
 
-  var THEME = detectThemePalette(dlg);
+  var THEME = detectThemePalette();
+  // Explicitly paint the palette window background so compact/resize never shows black (#000000)
+  setBgColor(dlg, THEME.baseBg);
 
   // ==========================================================================
   // 1. HEADER BANNER
@@ -1075,6 +1691,7 @@
   titleCol.orientation = "column";
   titleCol.alignChildren = ["left", "center"];
   titleCol.spacing = 2;
+  setBgColor(titleCol, THEME.headerBg);
 
   var appTitle = titleCol.add("statictext", undefined, "MINTED PREFLIGHT & AUTO-FIXER");
   setFont(appTitle, "BOLD", 14);
@@ -1093,6 +1710,7 @@
   headerRight.alignment = ["right", "center"];
   headerRight.alignChildren = ["right", "center"];
   headerRight.spacing = 4;
+  setBgColor(headerRight, THEME.headerBg);
 
   var readinessBadge = headerRight.add("statictext", undefined, "SCANNING...                     ");
   setFont(readinessBadge, "BOLD", 12);
@@ -1107,6 +1725,7 @@
   kpiRow.orientation = "row";
   kpiRow.alignChildren = ["fill", "fill"];
   kpiRow.spacing = 10;
+  setBgColor(kpiRow, THEME.baseBg);
 
   function createScoreCard(parent, labelText) {
     var card = parent.add("panel", undefined, "");
@@ -1141,6 +1760,7 @@
   toolbarPanel.alignChildren = ["left", "center"];
   toolbarPanel.margins = [12, 8, 12, 8];
   toolbarPanel.spacing = 12;
+  setBgColor(toolbarPanel, THEME.baseBg);
 
   var modeLabel = toolbarPanel.add("statictext", undefined, "Product Mode:");
   setFont(modeLabel, "BOLD", 11);
@@ -1150,7 +1770,8 @@
     "Standard / General (DA & QC)",
     "Custom Foil Text (CFT)",
     "Standard Letterpress",
-    "Photo Mount"
+    "Photo Mount",
+    "Envelope / Addressing (+2pt Min)"
   ]);
   modeDropdown.preferredSize = [210, 26];
 
@@ -1164,10 +1785,13 @@
 
   var toolbarSpacer = toolbarPanel.add("group");
   toolbarSpacer.alignment = ["fill", "center"];
+  setBgColor(toolbarSpacer, THEME.baseBg);
 
   var safetyGuidesBtn = toolbarPanel.add("button", undefined, 'Toggle 0.225" Safety Guides');
   var notesGuideBtn = toolbarPanel.add("button", undefined, "Notes & Limits Guide");
   var rescanBtn = toolbarPanel.add("button", undefined, "Re-Scan");
+  var compactBtn = toolbarPanel.add("button", undefined, "Compact");
+  compactBtn.preferredSize = [72, 26];
 
   // ==========================================================================
   // 4. INTERACTIVE MULTI-COLUMN FINDINGS TABLE (Sorted: FAIL -> WARN -> PASS)
@@ -1176,6 +1800,7 @@
   tableGroup.orientation = "column";
   tableGroup.alignChildren = ["fill", "top"];
   tableGroup.spacing = 6;
+  setBgColor(tableGroup, THEME.baseBg);
 
   var issueList = tableGroup.add("listbox", [0, 0, 780, 275], [], {
     numberOfColumns: 4,
@@ -1197,11 +1822,12 @@
   inspectorPanel.alignChildren = ["fill", "center"];
   inspectorPanel.margins = [12, 12, 12, 10];
   inspectorPanel.spacing = 10;
+  setBgColor(inspectorPanel, THEME.baseBg);
 
   var detailBox = inspectorPanel.add(
     "edittext",
     [0, 0, 585, 44],
-    "Click any row above to inspect full details, or double-click a flagged row to jump directly to that object on the artboard.",
+    "Click any row above to inspect full details, or double-click a flagged row to jump directly to that object on the artboard (window stays open!).",
     { multiline: true, readonly: true }
   );
 
@@ -1210,6 +1836,7 @@
   inspectorBtnCol.alignChildren = ["fill", "center"];
   inspectorBtnCol.spacing = 6;
   inspectorBtnCol.preferredSize = [165, 56];
+  setBgColor(inspectorBtnCol, THEME.baseBg);
 
   var zoomSelectedBtn = inspectorBtnCol.add("button", undefined, "Zoom & Select Item");
   var openUrlBtn = inspectorBtnCol.add("button", undefined, "Open Website URL");
@@ -1221,6 +1848,7 @@
   footerGroup.orientation = "row";
   footerGroup.alignChildren = ["left", "center"];
   footerGroup.spacing = 10;
+  setBgColor(footerGroup, THEME.baseBg);
 
   var autoFixBtn = footerGroup.add("button", undefined, "Auto-Fix Text & Typography (0)");
   autoFixBtn.preferredSize = [235, 32];
@@ -1230,18 +1858,47 @@
 
   var footerSpacer = footerGroup.add("group");
   footerSpacer.alignment = ["fill", "center"];
+  setBgColor(footerSpacer, THEME.baseBg);
 
   var saveCS6Btn = footerGroup.add("button", undefined, "Save Down to CS6 (.ai)");
   saveCS6Btn.preferredSize = [185, 32];
 
-  var closeBtn = footerGroup.add("button", undefined, "Close", { name: "ok" });
+  var closeBtn = footerGroup.add("button", undefined, "Close");
   closeBtn.preferredSize = [90, 32];
+  closeBtn.onClick = function () {
+    dlg.close();
+  };
 
   // ==========================================================================
-  // STATE & RENDER LOGIC
+  // STATE, BRIDGETALK PALETTE DISPATCHER & RENDER LOGIC
   // ==========================================================================
   var currentAudit = null;
   var displayedEntries = [];
+  var isCompactMode = false;
+
+  // Compact / Expand toggle so the always-open floating palette can collapse to a slim bar
+  compactBtn.onClick = function () {
+    isCompactMode = !isCompactMode;
+    kpiRow.visible = !isCompactMode;
+    tableGroup.visible = !isCompactMode;
+    inspectorPanel.visible = !isCompactMode;
+    footerGroup.visible = !isCompactMode;
+
+    kpiRow.maximumSize = isCompactMode ? [0, 0] : [10000, 10000];
+    tableGroup.maximumSize = isCompactMode ? [0, 0] : [10000, 10000];
+    inspectorPanel.maximumSize = isCompactMode ? [0, 0] : [10000, 10000];
+    footerGroup.maximumSize = isCompactMode ? [0, 0] : [10000, 10000];
+
+    setBgColor(dlg, THEME.baseBg);
+    setBgColor(headerBanner, THEME.headerBg);
+    setBgColor(titleCol, THEME.headerBg);
+    setBgColor(headerRight, THEME.headerBg);
+    setBgColor(toolbarPanel, THEME.baseBg);
+
+    compactBtn.text = isCompactMode ? "Expand" : "Compact";
+    dlg.layout.layout(true);
+    dlg.layout.resize();
+  };
 
   function getSelectedProductMode() {
     if (!modeDropdown.selection) return "Standard";
@@ -1249,6 +1906,7 @@
     if (txt.indexOf("Custom Foil Text") !== -1) return "Custom Foil Text";
     if (txt.indexOf("Standard Letterpress") !== -1) return "Standard Letterpress";
     if (txt.indexOf("Photo Mount") !== -1) return "Photo Mount";
+    if (txt.indexOf("Envelope") !== -1) return "Envelope / Addressing";
     return "Standard";
   }
 
@@ -1259,6 +1917,19 @@
   }
 
   function refreshAuditDisplay() {
+    if (!syncActiveDocument()) {
+      readinessBadge.text = ICON_WARN + " NO OPEN DOCUMENT";
+      return;
+    }
+
+    // Update header subtitle in case the user switched active .ai tabs while the palette stayed open
+    try {
+      docSubtitle.text =
+        "Document: " + doc.name +
+        "   |   Color Space: " + (doc.documentColorSpace === DocumentColorSpace.CMYK ? "CMYK" : "RGB") +
+        "   |   Artboards: " + doc.artboards.length;
+    } catch (e) {}
+
     var mode = getSelectedProductMode();
     currentAudit = runChecklistAudit(mode);
 
@@ -1266,7 +1937,8 @@
       currentAudit.fixableDoubleSpaces +
       currentAudit.fixablePrimeMarks +
       currentAudit.fixableScriptTracking +
-      currentAudit.fixableScriptStrokeJoins;
+      currentAudit.fixableScriptStrokeJoins +
+      currentAudit.fixableWhiteStrokes;
 
     // Update KPI Scorecards with theme-aware colors
     cardFail.value.text = String(currentAudit.failCount);
@@ -1355,6 +2027,95 @@
       : 'Show 0.225" Safety Guides';
   }
 
+  // Register Illustrator DOM actions on $.global so BridgeTalk callbacks from the modeless
+  // palette execute inside an active Illustrator script transaction while keeping the window open!
+  $.global.__MintedPreflightActions = {
+    rescan: function () {
+      refreshAuditDisplay();
+    },
+    zoomToSelectedRow: function (rowIndex) {
+      var entry = displayedEntries[rowIndex];
+      if (entry && entry.item) {
+        selectAndZoomToItem(entry.item);
+        detailBox.text =
+          ICON_PASS + ' Selected & zoomed to item on ' + entry.location + ': ' + entry.message +
+          "\r\n(Edit the object on the artboard, then click 'Re-Scan' to verify!)";
+      }
+    },
+    toggleGuides: function () {
+      var created = toggleSafetyGuidesLayer();
+      safetyGuidesBtn.text = created
+        ? 'Hide 0.225" Safety Guides'
+        : 'Show 0.225" Safety Guides';
+      detailBox.text = created
+        ? ICON_PASS + ' Added non-printing layer "' + SAFETY_GUIDE_LAYER_NAME + '" with 0.225" safety guides on all artboards.'
+        : ICON_PASS + ' Removed "' + SAFETY_GUIDE_LAYER_NAME + '" safety guides layer.';
+    },
+    autoFix: function () {
+      var fixed = autoFixTextAndTypography(getSelectedProductMode());
+      refreshAuditDisplay();
+      detailBox.text =
+        ICON_PASS + " Auto-Fix Complete (Mixed Fonts & Colors Preserved): " +
+        "Spaces: " + fixed.spaces + "  |  " +
+        "Quotes/Primes: " + fixed.primes + "  |  " +
+        "Script Tracking: " + fixed.tracking + "  |  " +
+        "White >=0.1pt Stroke: " + fixed.whiteStrokes + "  |  " +
+        "CFT Joins: " + fixed.joins;
+    },
+    selectAllFlagged: function () {
+      if (!currentAudit || currentAudit.offendingItems.length === 0) return;
+      syncActiveDocument();
+      try {
+        doc.selection = null;
+        for (var i = 0; i < currentAudit.offendingItems.length; i++) {
+          try {
+            currentAudit.offendingItems[i].selected = true;
+          } catch (e) {}
+        }
+        app.redraw();
+        detailBox.text = ICON_PASS + " Selected all " + currentAudit.offendingItems.length + " flagged item(s) on the active document.";
+      } catch (e) {
+        alert("Could not select flagged items: " + e.message);
+      }
+    },
+    saveCS6: function () {
+      try {
+        var savedPath = saveDownToCS6();
+        if (savedPath) {
+          safetyGuidesBtn.text = 'Show 0.225" Safety Guides';
+          detailBox.text = ICON_PASS + " Saved down to Illustrator CS6 in file directory:\r\n" + savedPath;
+          readinessBadge.text = ICON_PASS + " SAVED AS CS6 (.AI)";
+          setFgColor(readinessBadge, THEME.passFg);
+        }
+      } catch (e) {
+        alert("Error saving as CS6:\n" + e.message);
+      }
+    }
+  };
+
+  function runPaletteAction(actionName, arg) {
+    try {
+      if (typeof BridgeTalk !== "undefined") {
+        var bt = new BridgeTalk();
+        bt.target = "illustrator";
+        var argStr = (typeof arg === "number") ? String(arg) : "undefined";
+        bt.body =
+          "if ($.global.__MintedPreflightActions && $.global.__MintedPreflightActions." +
+          actionName +
+          ") { $.global.__MintedPreflightActions." +
+          actionName +
+          "(" +
+          argStr +
+          "); }";
+        bt.send();
+        return;
+      }
+    } catch (e) {}
+    if ($.global.__MintedPreflightActions && $.global.__MintedPreflightActions[actionName]) {
+      $.global.__MintedPreflightActions[actionName](arg);
+    }
+  }
+
   issueList.onChange = function () {
     if (!issueList.selection) {
       zoomSelectedBtn.enabled = false;
@@ -1372,25 +2133,31 @@
 
   issueList.onDoubleClick = function () {
     if (!issueList.selection) return;
-    var entry = displayedEntries[issueList.selection.index];
+    var idx = issueList.selection.index;
+    var entry = displayedEntries[idx];
     if (entry && entry.item) {
-      selectAndZoomToItem(entry.item);
-      dlg.close();
+      runPaletteAction("zoomToSelectedRow", idx);
     }
   };
 
   zoomSelectedBtn.onClick = function () {
     if (!issueList.selection) return;
-    var entry = displayedEntries[issueList.selection.index];
+    var idx = issueList.selection.index;
+    var entry = displayedEntries[idx];
     if (entry && entry.item) {
-      selectAndZoomToItem(entry.item);
-      dlg.close();
+      runPaletteAction("zoomToSelectedRow", idx);
     }
   };
 
-  modeDropdown.onChange = refreshAuditDisplay;
-  showPassedChk.onClick = refreshAuditDisplay;
-  rescanBtn.onClick = refreshAuditDisplay;
+  modeDropdown.onChange = function () {
+    runPaletteAction("rescan");
+  };
+  showPassedChk.onClick = function () {
+    runPaletteAction("rescan");
+  };
+  rescanBtn.onClick = function () {
+    runPaletteAction("rescan");
+  };
 
   // Companion Reference Dialog: Customer Notes (doc/note), Product Limits (doc/product_limit), Proofing Guide (doc/proof_guide.md)
   var PROOF_NOTES_LIBRARY = [
@@ -1520,6 +2287,65 @@
     custNameInput.onChanging = updateNoteText;
     updateNoteText();
 
+    // Font Minimums Instant Lookup Panel inside Reference Dialog
+    var fontPanel = refDlg.add("panel", undefined, "Minted Font Minimums Lookup (4,091 Fonts)");
+    fontPanel.orientation = "column";
+    fontPanel.alignChildren = ["fill", "top"];
+    fontPanel.margins = [12, 12, 12, 10];
+    fontPanel.spacing = 6;
+
+    var fontSearchRow = fontPanel.add("group");
+    fontSearchRow.orientation = "row";
+    fontSearchRow.alignChildren = ["left", "center"];
+    fontSearchRow.spacing = 8;
+    fontSearchRow.add("statictext", undefined, "Search Font Name:");
+    var fontSearchInput = fontSearchRow.add("edittext", [0, 0, 260, 24], "");
+    fontSearchRow.add("statictext", undefined, "(Envelope min = Stationery min + 2pt | CFT min = Stationery min + 1pt)");
+
+    var fontResultBox = fontPanel.add("edittext", [0, 0, 660, 110], "", {
+      multiline: true,
+      readonly: true,
+      scrolling: true
+    });
+
+    function updateFontSearch() {
+      var q = trimStr(fontSearchInput.text).toLowerCase();
+      var idx = buildMintedFontIndex();
+      var lines = [];
+      if (q.length === 0) {
+        lines.push("Type any font name above (e.g., Abramo, Caslon, Belluccia, Brandon) to check its Minted Minimum Size, Minimum Stroke Weight, Style Category, Special Chars, and Envelope Eligibility.");
+      } else {
+        var matches = 0;
+        for (var i = 0; i < idx.allList.length; i++) {
+          var f = idx.allList[i];
+          if (f.name.toLowerCase().indexOf(q) !== -1) {
+            matches++;
+            if (matches <= 35) {
+              var szStr = f.minSize > 0 ? (f.minSize + "pt (CFT: " + (f.minSize + 1) + "pt / Env: " + (f.minSize + 2) + "pt)") : "N/A (Ornament/Swash)";
+              var stStr = f.minStroke > 0 ? (f.minStroke + "pt") : "None";
+              lines.push(
+                "\u2022 " + f.name +
+                "  |  Min Size: " + szStr +
+                "  |  Min Stroke: " + stStr +
+                "  |  Style: " + f.style +
+                "  |  Special Chars: " + (f.specialOk ? "Yes" : "NO") +
+                "  |  Envelopes: " + (f.envOk ? "Yes" : "NO")
+              );
+            }
+          }
+        }
+        if (matches === 0) {
+          lines.push('No Minted font matching "' + fontSearchInput.text + '" found in the 4,091-font database.');
+        } else if (matches > 35) {
+          lines.push("...and " + (matches - 35) + " more matching fonts (refine your search).");
+        }
+      }
+      fontResultBox.text = lines.join("\r\n");
+    }
+
+    fontSearchInput.onChanging = updateFontSearch;
+    updateFontSearch();
+
     var refFooter = refDlg.add("group");
     refFooter.orientation = "row";
     refFooter.alignment = ["right", "center"];
@@ -1531,40 +2357,15 @@
   };
 
   safetyGuidesBtn.onClick = function () {
-    var created = toggleSafetyGuidesLayer();
-    safetyGuidesBtn.text = created
-      ? 'Hide 0.225" Safety Guides'
-      : 'Show 0.225" Safety Guides';
-    detailBox.text = created
-      ? ICON_PASS + ' Added non-printing layer "' + SAFETY_GUIDE_LAYER_NAME + '" with 0.225" safety guides on all artboards.'
-      : ICON_PASS + ' Removed "' + SAFETY_GUIDE_LAYER_NAME + '" safety guides layer.';
+    runPaletteAction("toggleGuides");
   };
 
   autoFixBtn.onClick = function () {
-    var fixed = autoFixTextAndTypography(getSelectedProductMode());
-    refreshAuditDisplay();
-    detailBox.text =
-      ICON_PASS + " Auto-Fix Complete (Mixed Fonts & Colors Preserved): " +
-      "Spaces cleaned in " + fixed.spaces + " frame(s)  |  " +
-      "Primes/quotes fixed in " + fixed.primes + " frame(s)  |  " +
-      "Script tracking reset in " + fixed.tracking + " group(s)  |  " +
-      "Script stroke joins rounded in " + fixed.joins + " group(s).";
+    runPaletteAction("autoFix");
   };
 
   selectAllFlaggedBtn.onClick = function () {
-    if (!currentAudit || currentAudit.offendingItems.length === 0) return;
-    try {
-      doc.selection = null;
-      for (var i = 0; i < currentAudit.offendingItems.length; i++) {
-        try {
-          currentAudit.offendingItems[i].selected = true;
-        } catch (e) {}
-      }
-      app.redraw();
-      dlg.close();
-    } catch (e) {
-      alert("Could not select flagged items: " + e.message);
-    }
+    runPaletteAction("selectAllFlagged");
   };
 
   openUrlBtn.onClick = function () {
@@ -1584,17 +2385,7 @@
   };
 
   saveCS6Btn.onClick = function () {
-    try {
-      var savedPath = saveDownToCS6();
-      if (savedPath) {
-        safetyGuidesBtn.text = 'Show 0.225" Safety Guides';
-        detailBox.text = ICON_PASS + " Saved down to Illustrator CS6 in file directory:\r\n" + savedPath;
-        readinessBadge.text = ICON_PASS + " SAVED AS CS6 (.AI)";
-        setFgColor(readinessBadge, THEME.passFg);
-      }
-    } catch (e) {
-      alert("Error saving as CS6:\n" + e.message);
-    }
+    runPaletteAction("saveCS6");
   };
 
   refreshAuditDisplay();
