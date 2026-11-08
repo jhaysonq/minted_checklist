@@ -182,7 +182,7 @@
       december: 11, dec: 11
     };
 
-    var regex = /\b(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b[\s,\.\-—]*(?:the\s+)?(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2})(?:st|nd|rd|th)?[\s,\.\-—]+(\d{4})\b/ig;
+    var regex = /\b(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b[\s,\.\-\u2014]*(?:the\s+)?(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2})(?:st|nd|rd|th)?[\s,\.\-\u2014]+(\d{4})\b/ig;
     var match;
     while ((match = regex.exec(text)) !== null) {
       var statedDayName = match[1].toLowerCase();
@@ -852,70 +852,280 @@
   }
 
   // --------------------------------------------------------------------------
-  // UI DIALOG (Interactive Multi-Column Table + Zoom/Select + Safety Guides)
+  // UI DIALOG (Theme-Responsive to Illustrator Light / Medium / Dark UI)
   // --------------------------------------------------------------------------
-  var dlg = new Window("dialog", "Minted Checklist Preflight & Auto-Fixer v2.0");
+  var ICON_PASS = "\u2714"; // ✔
+  var ICON_FAIL = "\u2716"; // ✖
+  var ICON_WARN = "\u26A0"; // ⚠
+  var ICON_DOT  = "\u2022"; // •
+
+  function clamp01(v) {
+    return Math.max(0, Math.min(1, v));
+  }
+
+  function setBgColor(ctrl, rgbArray) {
+    try {
+      var g = ctrl.graphics;
+      g.backgroundColor = g.newBrush(g.BrushType.SOLID_COLOR, [rgbArray[0], rgbArray[1], rgbArray[2], 1]);
+    } catch (e) {}
+  }
+
+  function setFgColor(ctrl, rgbArray) {
+    try {
+      var g = ctrl.graphics;
+      g.foregroundColor = g.newPen(g.PenType.SOLID_COLOR, [rgbArray[0], rgbArray[1], rgbArray[2], 1], 1);
+    } catch (e) {}
+  }
+
+  function setFont(ctrl, style, size) {
+    try {
+      ctrl.graphics.font = ScriptUI.newFont("dialog", style, size);
+    } catch (e) {}
+  }
+
+  var dlg = new Window("dialog", "Minted Checklist Preflight & Auto-Fixer");
   dlg.orientation = "column";
   dlg.alignChildren = ["fill", "top"];
-  dlg.spacing = 10;
-  dlg.margins = 16;
+  dlg.spacing = 12;
+  dlg.margins = 18;
 
-  // Top Controls Row
-  var topRow = dlg.add("group");
-  topRow.orientation = "row";
-  topRow.alignChildren = ["left", "center"];
-  topRow.spacing = 10;
+  // Detect Illustrator's active UI brightness theme from the native dialog background
+  function detectThemePalette(win) {
+    var base = [0.92, 0.92, 0.92];
+    try {
+      var c = win.graphics.backgroundColor.color;
+      if (c && c.length >= 3) {
+        base = [c[0], c[1], c[2]];
+      }
+    } catch (e) {}
 
-  topRow.add("statictext", undefined, "Product Mode:");
-  var modeDropdown = topRow.add("dropdownlist", undefined, [
+    var lum = (base[0] * 0.299) + (base[1] * 0.587) + (base[2] * 0.114);
+    var isDark = (lum < 0.5);
+
+    // Offset helper so panels/cards stay harmonious with the exact Illustrator UI shade
+    function shiftBg(delta) {
+      return [
+        clamp01(base[0] + delta),
+        clamp01(base[1] + delta),
+        clamp01(base[2] + delta)
+      ];
+    }
+
+    if (isDark) {
+      return {
+        isDark: true,
+        headerBg:   shiftBg(-0.05),
+        cardBg:     shiftBg(0.05),
+        textMain:   [0.95, 0.95, 0.93],
+        textMuted:  [0.72, 0.72, 0.70],
+        failFg:     [1.00, 0.48, 0.44],
+        failBg:     [0.29, 0.15, 0.14],
+        warnFg:     [0.98, 0.80, 0.40],
+        warnBg:     [0.28, 0.22, 0.13],
+        passFg:     [0.50, 0.86, 0.58],
+        passBg:     [0.14, 0.25, 0.17],
+        fixFg:      [0.56, 0.80, 0.98],
+        fixBg:      [0.14, 0.21, 0.28]
+      };
+    } else {
+      return {
+        isDark: false,
+        headerBg:   shiftBg(0.05),
+        cardBg:     shiftBg(0.05),
+        textMain:   [0.13, 0.13, 0.12],
+        textMuted:  [0.42, 0.42, 0.40],
+        failFg:     [0.76, 0.15, 0.13],
+        failBg:     [0.99, 0.91, 0.90],
+        warnFg:     [0.68, 0.39, 0.04],
+        warnBg:     [0.99, 0.95, 0.86],
+        passFg:     [0.13, 0.52, 0.23],
+        passBg:     [0.90, 0.97, 0.92],
+        fixFg:      [0.15, 0.42, 0.68],
+        fixBg:      [0.90, 0.95, 0.99]
+      };
+    }
+  }
+
+  var THEME = detectThemePalette(dlg);
+
+  // ==========================================================================
+  // 1. HEADER BANNER
+  // ==========================================================================
+  var headerBanner = dlg.add("panel", undefined, "");
+  headerBanner.orientation = "row";
+  headerBanner.alignChildren = ["fill", "center"];
+  headerBanner.margins = [14, 10, 14, 10];
+  headerBanner.spacing = 12;
+  setBgColor(headerBanner, THEME.headerBg);
+
+  var titleCol = headerBanner.add("group");
+  titleCol.orientation = "column";
+  titleCol.alignChildren = ["left", "center"];
+  titleCol.spacing = 2;
+
+  var appTitle = titleCol.add("statictext", undefined, "MINTED PREFLIGHT & AUTO-FIXER");
+  setFont(appTitle, "BOLD", 14);
+  setFgColor(appTitle, THEME.textMain);
+
+  var docMetaStr =
+    "Document: " + doc.name +
+    "   |   Color Space: " + (doc.documentColorSpace === DocumentColorSpace.CMYK ? "CMYK" : "RGB") +
+    "   |   Artboards: " + doc.artboards.length;
+  var docSubtitle = titleCol.add("statictext", undefined, docMetaStr);
+  setFont(docSubtitle, "REGULAR", 11);
+  setFgColor(docSubtitle, THEME.textMuted);
+
+  var headerRight = headerBanner.add("group");
+  headerRight.orientation = "column";
+  headerRight.alignment = ["right", "center"];
+  headerRight.alignChildren = ["right", "center"];
+  headerRight.spacing = 4;
+
+  var readinessBadge = headerRight.add("statictext", undefined, "SCANNING...                     ");
+  setFont(readinessBadge, "BOLD", 12);
+  setFgColor(readinessBadge, THEME.textMain);
+
+  var healthBar = headerRight.add("progressbar", [0, 0, 180, 8], 0, 100);
+
+  // ==========================================================================
+  // 2. KPI SCORECARDS ROW (Fails / Warnings / Passed / Fixable)
+  // ==========================================================================
+  var kpiRow = dlg.add("group");
+  kpiRow.orientation = "row";
+  kpiRow.alignChildren = ["fill", "fill"];
+  kpiRow.spacing = 10;
+
+  function createScoreCard(parent, labelText) {
+    var card = parent.add("panel", undefined, "");
+    card.orientation = "column";
+    card.alignChildren = ["center", "center"];
+    card.margins = [14, 8, 14, 8];
+    card.spacing = 2;
+    card.preferredSize = [180, 56];
+    setBgColor(card, THEME.cardBg);
+
+    var valTxt = card.add("statictext", undefined, "0     ");
+    setFont(valTxt, "BOLD", 18);
+    setFgColor(valTxt, THEME.textMain);
+
+    var lblTxt = card.add("statictext", undefined, labelText);
+    setFont(lblTxt, "BOLD", 10);
+    setFgColor(lblTxt, THEME.textMuted);
+
+    return { panel: card, value: valTxt, label: lblTxt };
+  }
+
+  var cardFail = createScoreCard(kpiRow, "CRITICAL FAILS");
+  var cardWarn = createScoreCard(kpiRow, "WARNINGS / CHECK");
+  var cardPass = createScoreCard(kpiRow, "PASSED CHECKS");
+  var cardFix  = createScoreCard(kpiRow, "1-CLICK FIXABLE");
+
+  // ==========================================================================
+  // 3. WORKFLOW & FILTER TOOLBAR (Uses native panel surface so checkbox is crisp)
+  // ==========================================================================
+  var toolbarPanel = dlg.add("panel", undefined, "");
+  toolbarPanel.orientation = "row";
+  toolbarPanel.alignChildren = ["left", "center"];
+  toolbarPanel.margins = [12, 8, 12, 8];
+  toolbarPanel.spacing = 12;
+
+  var modeLabel = toolbarPanel.add("statictext", undefined, "Product Mode:");
+  setFont(modeLabel, "BOLD", 11);
+  setFgColor(modeLabel, THEME.textMain);
+
+  var modeDropdown = toolbarPanel.add("dropdownlist", undefined, [
     "Standard / General (DA & QC)",
-    "Custom Foil Text",
+    "Custom Foil Text (CFT)",
     "Standard Letterpress",
     "Photo Mount"
   ]);
+  modeDropdown.preferredSize = [210, 26];
 
   var detectedMode = autoDetectProductMode();
   if (detectedMode === "Custom Foil Text") modeDropdown.selection = 1;
   else if (detectedMode === "Standard Letterpress") modeDropdown.selection = 2;
   else modeDropdown.selection = 0;
 
-  var showPassedChk = topRow.add("checkbox", undefined, "Show Passed Checks");
+  var showPassedChk = toolbarPanel.add("checkbox", undefined, "Show Passed Checks");
   showPassedChk.value = true;
 
-  var rescanBtn = topRow.add("button", undefined, "Re-Scan");
-  var safetyGuidesBtn = topRow.add("button", undefined, 'Toggle 0.225" Safety Guides');
+  var toolbarSpacer = toolbarPanel.add("group");
+  toolbarSpacer.alignment = ["fill", "center"];
 
-  // Summary Banner
-  var summaryText = dlg.add("statictext", undefined, "Scanning document...");
-  summaryText.graphics.font = ScriptUI.newFont("dialog", "BOLD", 12);
+  var safetyGuidesBtn = toolbarPanel.add("button", undefined, 'Toggle 0.225" Safety Guides');
+  var rescanBtn = toolbarPanel.add("button", undefined, "Re-Scan");
 
-  // Interactive Multi-Column Issue Table
-  var issueList = dlg.add("listbox", [0, 0, 760, 310], [], {
+  // ==========================================================================
+  // 4. INTERACTIVE MULTI-COLUMN FINDINGS TABLE (Sorted: FAIL -> WARN -> PASS)
+  // ==========================================================================
+  var tableGroup = dlg.add("group");
+  tableGroup.orientation = "column";
+  tableGroup.alignChildren = ["fill", "top"];
+  tableGroup.spacing = 6;
+
+  var issueList = tableGroup.add("listbox", [0, 0, 780, 275], [], {
     numberOfColumns: 4,
     showHeaders: true,
-    columnTitles: ["Status", "Category", "Checklist Finding (Double-click row to Zoom & Select)", "Location"],
-    columnWidths: [65, 115, 455, 110]
+    columnTitles: [
+      "Status",
+      "Checklist Area",
+      "Finding Details  (Double-click any flagged row to Zoom & Select)",
+      "Artboard / Layer"
+    ],
+    columnWidths: [80, 125, 445, 115]
   });
 
-  // Selected Row Inspector Box (shows full text when a row is clicked)
-  var detailBox = dlg.add("edittext", [0, 0, 760, 44], "Tip: Click any row above to view full details, or double-click a flagged row to select and zoom to it on the artboard.", {
-    multiline: true,
-    readonly: true
-  });
+  // ==========================================================================
+  // 5. SELECTED FINDING INSPECTOR PANEL
+  // ==========================================================================
+  var inspectorPanel = dlg.add("panel", undefined, "Selected Finding Inspector");
+  inspectorPanel.orientation = "row";
+  inspectorPanel.alignChildren = ["fill", "center"];
+  inspectorPanel.margins = [12, 12, 12, 10];
+  inspectorPanel.spacing = 10;
 
-  // Action Buttons Row
-  var btnRow = dlg.add("group");
-  btnRow.orientation = "row";
-  btnRow.alignChildren = ["left", "center"];
-  btnRow.spacing = 8;
+  var detailBox = inspectorPanel.add(
+    "edittext",
+    [0, 0, 585, 44],
+    "Click any row above to inspect full details, or double-click a flagged row to jump directly to that object on the artboard.",
+    { multiline: true, readonly: true }
+  );
 
-  var autoFixBtn = btnRow.add("button", undefined, "Auto-Fix Spaces, Primes & Script Tracking");
-  var zoomSelectedBtn = btnRow.add("button", undefined, "Zoom & Select Highlighted Issue");
-  var selectAllFlaggedBtn = btnRow.add("button", undefined, "Select All Flagged");
-  var openUrlBtn = btnRow.add("button", undefined, "Open Detected URL");
-  var saveCS6Btn = btnRow.add("button", undefined, "Save Down to CS6 (.ai)");
-  var closeBtn = btnRow.add("button", undefined, "Close", { name: "ok" });
+  var inspectorBtnCol = inspectorPanel.add("group");
+  inspectorBtnCol.orientation = "column";
+  inspectorBtnCol.alignChildren = ["fill", "center"];
+  inspectorBtnCol.spacing = 6;
+  inspectorBtnCol.preferredSize = [165, 56];
 
+  var zoomSelectedBtn = inspectorBtnCol.add("button", undefined, "Zoom & Select Item");
+  var openUrlBtn = inspectorBtnCol.add("button", undefined, "Open Website URL");
+
+  // ==========================================================================
+  // 6. BOTTOM ACTION FOOTER (Auto-Fix + Select All + 1-Click CS6 Save)
+  // ==========================================================================
+  var footerGroup = dlg.add("group");
+  footerGroup.orientation = "row";
+  footerGroup.alignChildren = ["left", "center"];
+  footerGroup.spacing = 10;
+
+  var autoFixBtn = footerGroup.add("button", undefined, "Auto-Fix Text & Typography (0)");
+  autoFixBtn.preferredSize = [235, 32];
+
+  var selectAllFlaggedBtn = footerGroup.add("button", undefined, "Select All Flagged (0)");
+  selectAllFlaggedBtn.preferredSize = [165, 32];
+
+  var footerSpacer = footerGroup.add("group");
+  footerSpacer.alignment = ["fill", "center"];
+
+  var saveCS6Btn = footerGroup.add("button", undefined, "Save Down to CS6 (.ai)");
+  saveCS6Btn.preferredSize = [185, 32];
+
+  var closeBtn = footerGroup.add("button", undefined, "Close", { name: "ok" });
+  closeBtn.preferredSize = [90, 32];
+
+  // ==========================================================================
+  // STATE & RENDER LOGIC
+  // ==========================================================================
   var currentAudit = null;
   var displayedEntries = [];
 
@@ -928,31 +1138,15 @@
     return "Standard";
   }
 
+  function getStatusPriority(status) {
+    if (status === "FAIL") return 1;
+    if (status === "WARN") return 2;
+    return 3;
+  }
+
   function refreshAuditDisplay() {
     var mode = getSelectedProductMode();
     currentAudit = runChecklistAudit(mode);
-
-    summaryText.text =
-      "FAILS: " + currentAudit.failCount +
-      "   |   WARNINGS: " + currentAudit.warnCount +
-      "   |   PASSED: " + currentAudit.passCount +
-      "   |   Mode: " + mode +
-      "   (Doc: " + doc.name + ")";
-
-    issueList.removeAll();
-    displayedEntries = [];
-
-    for (var i = 0; i < currentAudit.entries.length; i++) {
-      var entry = currentAudit.entries[i];
-      if (!showPassedChk.value && entry.status === "PASS") continue;
-
-      var statusTag = entry.status === "FAIL" ? "[FAIL]" : (entry.status === "WARN" ? "[WARN]" : "[PASS]");
-      var row = issueList.add("item", statusTag);
-      row.subItems[0].text = entry.category;
-      row.subItems[1].text = entry.message;
-      row.subItems[2].text = entry.location;
-      displayedEntries.push(entry);
-    }
 
     var totalFixable =
       currentAudit.fixableDoubleSpaces +
@@ -960,10 +1154,91 @@
       currentAudit.fixableScriptTracking +
       currentAudit.fixableScriptStrokeJoins;
 
+    // Update KPI Scorecards with theme-aware colors
+    cardFail.value.text = String(currentAudit.failCount);
+    cardWarn.value.text = String(currentAudit.warnCount);
+    cardPass.value.text = String(currentAudit.passCount);
+    cardFix.value.text  = String(totalFixable);
+
+    if (currentAudit.failCount > 0) {
+      setFgColor(cardFail.value, THEME.failFg);
+      setBgColor(cardFail.panel, THEME.failBg);
+    } else {
+      setFgColor(cardFail.value, THEME.passFg);
+      setBgColor(cardFail.panel, THEME.cardBg);
+    }
+
+    if (currentAudit.warnCount > 0) {
+      setFgColor(cardWarn.value, THEME.warnFg);
+      setBgColor(cardWarn.panel, THEME.warnBg);
+    } else {
+      setFgColor(cardWarn.value, THEME.textMuted);
+      setBgColor(cardWarn.panel, THEME.cardBg);
+    }
+
+    setFgColor(cardPass.value, THEME.passFg);
+    setBgColor(cardPass.panel, currentAudit.failCount === 0 && currentAudit.warnCount === 0 ? THEME.passBg : THEME.cardBg);
+
+    setFgColor(cardFix.value, totalFixable > 0 ? THEME.fixFg : THEME.textMuted);
+    setBgColor(cardFix.panel, totalFixable > 0 ? THEME.fixBg : THEME.cardBg);
+
+    // Update Readiness Header Badge & Health Bar
+    var totalChecks = currentAudit.failCount + currentAudit.warnCount + currentAudit.passCount;
+    var passRatio = totalChecks > 0 ? Math.round((currentAudit.passCount / totalChecks) * 100) : 100;
+    healthBar.value = passRatio;
+
+    if (currentAudit.failCount > 0) {
+      readinessBadge.text = ICON_FAIL + " ACTION REQUIRED (" + currentAudit.failCount + " FAIL)";
+      setFgColor(readinessBadge, THEME.failFg);
+    } else if (currentAudit.warnCount > 0) {
+      readinessBadge.text = ICON_WARN + " REVIEW WARNINGS (" + currentAudit.warnCount + ")";
+      setFgColor(readinessBadge, THEME.warnFg);
+    } else {
+      readinessBadge.text = ICON_PASS + " ALL CHECKS PASSED";
+      setFgColor(readinessBadge, THEME.passFg);
+    }
+
+    // Sort entries so FAIL is always at the top, then WARN, then PASS
+    var sorted = currentAudit.entries.slice(0);
+    sorted.sort(function (a, b) {
+      return getStatusPriority(a.status) - getStatusPriority(b.status);
+    });
+
+    issueList.removeAll();
+    displayedEntries = [];
+
+    for (var i = 0; i < sorted.length; i++) {
+      var entry = sorted[i];
+      if (!showPassedChk.value && entry.status === "PASS") continue;
+
+      var statusTag =
+        entry.status === "FAIL" ? (ICON_FAIL + " FAIL") :
+        (entry.status === "WARN" ? (ICON_WARN + " WARN") : (ICON_PASS + " PASS"));
+
+      var row = issueList.add("item", statusTag);
+      row.subItems[0].text = entry.category;
+      row.subItems[1].text = entry.message;
+      row.subItems[2].text = entry.location;
+      displayedEntries.push(entry);
+    }
+
+    // Auto-select first row if an issue exists so the inspector is populated immediately
+    if (displayedEntries.length > 0 && (displayedEntries[0].status === "FAIL" || displayedEntries[0].status === "WARN")) {
+      issueList.selection = 0;
+    } else {
+      zoomSelectedBtn.enabled = false;
+    }
+
+    autoFixBtn.text = "Auto-Fix Text & Typography (" + totalFixable + ")";
     autoFixBtn.enabled = totalFixable > 0;
+
+    selectAllFlaggedBtn.text = "Select All Flagged (" + currentAudit.offendingItems.length + ")";
     selectAllFlaggedBtn.enabled = currentAudit.offendingItems.length > 0;
-    zoomSelectedBtn.enabled = false;
+
     openUrlBtn.enabled = currentAudit.detectedURLs.length > 0;
+    safetyGuidesBtn.text = hasSafetyGuidesLayer()
+      ? 'Hide 0.225" Safety Guides'
+      : 'Show 0.225" Safety Guides';
   }
 
   issueList.onChange = function () {
@@ -974,11 +1249,13 @@
     var idx = issueList.selection.index;
     var entry = displayedEntries[idx];
     if (!entry) return;
-    detailBox.text = "[" + entry.status + " - " + entry.category + " @ " + entry.location + "] " + entry.message;
+    detailBox.text =
+      "[" + entry.status + "  " + ICON_DOT + "  " + entry.category + "  " + ICON_DOT + "  " + entry.location + "]\r\n" +
+      entry.message +
+      (entry.item ? "   (Double-click row or click 'Zoom & Select Item' to jump to this object)" : "");
     zoomSelectedBtn.enabled = (entry.item !== null);
   };
 
-  // Double-clicking a row selects & zooms to that exact object on the artboard
   issueList.onDoubleClick = function () {
     if (!issueList.selection) return;
     var entry = displayedEntries[issueList.selection.index];
@@ -1003,21 +1280,23 @@
 
   safetyGuidesBtn.onClick = function () {
     var created = toggleSafetyGuidesLayer();
+    safetyGuidesBtn.text = created
+      ? 'Hide 0.225" Safety Guides'
+      : 'Show 0.225" Safety Guides';
     detailBox.text = created
-      ? 'Created non-printing layer "' + SAFETY_GUIDE_LAYER_NAME + '" with 0.225" safety guides on all artboards.'
-      : 'Removed "' + SAFETY_GUIDE_LAYER_NAME + '" safety guides layer.';
+      ? ICON_PASS + ' Added non-printing layer "' + SAFETY_GUIDE_LAYER_NAME + '" with 0.225" safety guides on all artboards.'
+      : ICON_PASS + ' Removed "' + SAFETY_GUIDE_LAYER_NAME + '" safety guides layer.';
   };
 
   autoFixBtn.onClick = function () {
     var fixed = autoFixTextAndTypography(getSelectedProductMode());
     refreshAuditDisplay();
-    alert(
-      "In-Place Auto-Fix Complete (Mixed Fonts & Colors Preserved):\n" +
-      "- Extra / double spaces cleaned in " + fixed.spaces + " text frame(s)\n" +
-      "- Straight prime marks/quotes converted in " + fixed.primes + " text frame(s)\n" +
-      "- Script font tracking reset to 0 in " + fixed.tracking + " word group(s)\n" +
-      "- Script stroke joins rounded in " + fixed.joins + " word group(s)"
-    );
+    detailBox.text =
+      ICON_PASS + " Auto-Fix Complete (Mixed Fonts & Colors Preserved): " +
+      "Spaces cleaned in " + fixed.spaces + " frame(s)  |  " +
+      "Primes/quotes fixed in " + fixed.primes + " frame(s)  |  " +
+      "Script tracking reset in " + fixed.tracking + " group(s)  |  " +
+      "Script stroke joins rounded in " + fixed.joins + " group(s).";
   };
 
   selectAllFlaggedBtn.onClick = function () {
@@ -1040,9 +1319,8 @@
     if (!currentAudit || currentAudit.detectedURLs.length === 0) return;
     var rawUrl = currentAudit.detectedURLs[0];
     var fullUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : ("https://" + rawUrl);
-    alert("Detected Event/Wedding URL(s) in design:\n\n" + currentAudit.detectedURLs.join("\n") + "\n\nPlease verify the URL loads properly and check if a password is required.");
+    detailBox.text = "Opening detected URL in browser: " + fullUrl + " (Verify it loads and check if a password is required).";
     try {
-      // Attempt to launch URL via a temporary .url shortcut file on Windows/Mac
       var tempShortcut = new File(Folder.temp.fsName + "/minted_url_check.url");
       if (tempShortcut.open("w")) {
         tempShortcut.writeln("[InternetShortcut]");
@@ -1057,7 +1335,10 @@
     try {
       var savedPath = saveDownToCS6();
       if (savedPath) {
-        alert("Saved down to Illustrator CS6:\n" + savedPath);
+        safetyGuidesBtn.text = 'Show 0.225" Safety Guides';
+        detailBox.text = ICON_PASS + " Saved down to Illustrator CS6 in file directory:\r\n" + savedPath;
+        readinessBadge.text = ICON_PASS + " SAVED AS CS6 (.AI)";
+        setFgColor(readinessBadge, THEME.passFg);
       }
     } catch (e) {
       alert("Error saving as CS6:\n" + e.message);
