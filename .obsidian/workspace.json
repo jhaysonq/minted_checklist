@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "doc/letterpress_automation_guide.md",
+                "file": "doc/letterpress_file_setup_layers.md",
                 "mode": "preview",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "letterpress_automation_guide"
+              "title": "letterpress_file_setup_layers"
             }
           }
         ]
@@ -99,7 +99,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "doc/letterpress_automation_guide.md",
+                "file": "doc/letterpress_file_setup_layers.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -118,7 +118,7 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "doc/letterpress_automation_guide.md",
+                "file": "doc/letterpress_file_setup_layers.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
@@ -161,7 +161,7 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "doc/letterpress_automation_guide.md",
+                "file": "doc/letterpress_file_setup_layers.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
@@ -190,6 +190,10 @@
   },
   "active": "9a2eab3c664bd316",
   "lastOpenFiles": [
+    "=minted_letterpress_setup_automation = (1).jsx",
+    "doc/letterpress_file_setup_details.md",
+    "doc/letterpress_file_setup_layers.md",
+    "doc/letterpress_automation_guide.md",
     "README.md"
   ]
 }

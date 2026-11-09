@@ -602,9 +602,9 @@
         shapeLayerCount++;
       }
 
-      // Also detect Letterpress if a layer has both a "compound" path and an "editable" group
+      // Also detect Letterpress if a layer has both a compound path and an "editable" group
       try {
-        var hasCp = (lyr.compoundPathItems.length > 0 && /^compound$/i.test(trimStr(lyr.compoundPathItems[0].name)));
+        var hasCp = (lyr.compoundPathItems.length > 0);
         var hasEd = false;
         for (var g = 0; g < lyr.groupItems.length; g++) {
           if (/^editable$/i.test(trimStr(lyr.groupItems[g].name))) {
@@ -1649,12 +1649,13 @@
           if (cp.locked || cp.hidden) {
             addEntry("FAIL", "LP Compound Path", 'Compound path on "' + lName + '" must be unlocked and visible.', cp);
           }
-          if (cp.name !== "compound") {
+          // Compound path natively displays as <Compound Path> (name == "") or "compound"
+          if (cp.name && cp.name !== "compound" && cp.name !== "<Compound Path>") {
             report.fixableLetterpressSetup++;
             addEntry(
               "WARN",
               "LP Compound Path",
-              'Compound path on "' + lName + '" is named "' + (cp.name || "<unnamed>") + '" (must be named "compound" -- 1-click Auto-Fixable).',
+              'Compound path on "' + lName + '" is named "' + cp.name + '" (expected default <Compound Path> -- 1-click Auto-Fixable).',
               cp
             );
           }
@@ -2128,12 +2129,12 @@
         if (!isValidLetterpressLayerName(lyr.name)) continue;
 
         try {
-          // Ensure CompoundPathItem is named "compound"
+          // Ensure CompoundPathItem displays natively as <Compound Path>
           for (var ci = 0; ci < lyr.compoundPathItems.length; ci++) {
             var cp = lyr.compoundPathItems[ci];
             if (cp.pathItems.length > 0 && cp.pathItems[0].guides) continue;
-            if (!cp.locked && !cp.hidden && cp.name !== "compound") {
-              cp.name = "compound";
+            if (!cp.locked && !cp.hidden && cp.name && cp.name !== "<Compound Path>") {
+              cp.name = "";
               fixedLpSetup++;
             }
             break;

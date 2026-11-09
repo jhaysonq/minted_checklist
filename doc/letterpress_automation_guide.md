@@ -69,18 +69,15 @@ Here is the fastest, safest workflow from start to finish:
 
 When you open the **Wedding Letterpress Setup Wizard**, it automatically scans the active `.ai` document and displays two sections:
 
-### Section 1: Assign Pantone Spot Color to Each Color Layer (Max 3 Colors)
-For each detected color layer (`color 1`, `color 2`, `color 3`, etc.):
-- **Checkbox (`Layer #1 ("color 1")`)**: Check/uncheck which layers to process.
-- **Swatch Dropdown**:
-  - Lists any **Spot Swatches already loaded in your `.ai` document** at the top (`[Doc Swatch] ...`).
-  - Lists the **Minted Wedding Letterpress Pantone (`U`) Library presets** below (including the 3 official exceptions: `NeutralBlackU`, `WarmGray11U`, and `BlindDeboss`).
-
-  ![Minted Wedding Letterpress Swatch Library](../public/asset/wedding_letterpress_color_management/4.png)
-
-- **`Layer Name:` Input Box**:
-  - Automatically strips color names, hyphens, and spaces when you pick a swatch or type a code (e.g., selecting `"Merlot - 2041 U"` or typing `2041` automatically formats to **`2041U`**).
-  - Automatically applies the **3 Color Layer Name Exceptions** (`NeutralBlackU`, `WarmGray11U`, `BlindDeboss`).
+### Section 1: Enter Pantone Spot Color for Each Color Layer (Max 3 Colors)
+- **Direct Manual Color Input**: For each color layer, simply type the Pantone code or color name into the input field (e.g. `175`, `7762U`, `2041`, `Soft Black`, `Graphite`, `Blind Deboss`).
+- **Real-Time Name Auto-Formatting**: As you type or tab away, the wizard automatically normalizes the entry into Minted's exact layer naming standards:
+  - Numerical Pantone codes: typing `175` or `175 U` formats automatically as **`175U`**.
+  - **3 Official Exceptions:**
+    - `Soft Black` or `Neutral Black` $\rightarrow$ **`NeutralBlackU`**
+    - `Graphite` or `Warm Gray` $\rightarrow$ **`WarmGray11U`**
+    - `Blind Deboss` $\rightarrow$ **`BlindDeboss`** (no trailing `"U"`)
+- **Pantone Spot Resolution**: The automation automatically matches or creates the genuine 100% Pantone spot color in the document and applies it across all non-guide artwork on that layer.
 
 ### Section 2: Select Letterpress Setup Steps to Run
 You can toggle any combination of the 4 automated steps:
@@ -89,12 +86,17 @@ You can toggle any combination of the 4 automated steps:
 - [ ] **Step 3 (Fonts & Lines):** Apply Letterpress font strokes (`>= 0.1 pt` / `0.2 pt` Mrs. Eaves / `0.3 pt` Burgues Script) & fix lines `< 0.75 pt`.
 - [ ] **Step 4 (Finalize Structure):** Create locked/hidden `editable` group + outline text, Expand Stroke & Fill, make `compound` path & Overprint.
 
+### Real-Time Loading & Progress Indicator
+When running either setup mode, a dedicated **Progress Window** appears with a real-time progress bar and step-by-step descriptions:
+- Shows the current layer and task being processed (cleaning layers, applying Adobe spot swatches, outlining text, expanding strokes, assembling compound paths, setting Overprint).
+- Ensures Illustrator remains responsive and you always know the exact stage of automation.
+
 ### Action Buttons at the Bottom
 | Button | When to Use It |
 | :--- | :--- |
 | **`Revert to Editable (For Reproofs)`** | Deletes the expanded `compound` path on each color layer and unlocks/unhides the `editable` group so you can edit live text on a reproof. |
 | **`Run Steps 1-3 Only (Keep Text Live)`** | Cleans up `id:bg`, moves guides, renames layers, applies Pantone Spot swatches, and adds Letterpress font strokes while keeping text live for editing. |
-| **`Run Selected Setup Steps`** | Runs all checked steps (including **Step 4** to create the locked/hidden `editable` group and the expanded `compound` path with Overprint ON). |
+| **`Run Selected Setup Steps`** | Runs all checked steps (including **Step 4** to create the locked/hidden `editable` group and the expanded `compound` path with Overprint ON, without dropping or deleting any artwork). |
 
 ---
 
@@ -123,11 +125,13 @@ You can toggle any combination of the 4 automated steps:
 3. **Hides and locks** the original `editable` group.
 4. In the duplicate group:
    - Outlines all text (`createOutline()`).
-   - Runs **Expand Stroke & Fill** (`OffsetPath v22` + `Expand3`, repeating automatically if nested strokes remain) until all strokes are converted to filled outlines:
+   - Runs **Expand Stroke & Fill** (`Object > Path > Outline Stroke` + `Object > Expand Appearance`, repeating automatically until all strokes are converted to outline fills):
 
      ![Expand Dialog Box Options](../public/asset/letterpress_file_setup_layers/expand_panel.png)
 
-   - Combines all expanded paths on the layer into a single unlocked, visible **Compound Path** named **`compound`** with **zero stroke**:
+    - **Unites** (Pathfinder > Unite) each expanded letter/shape so its fill and expanded stroke become one solid shape before the compound path is made.
+
+   - Combines all expanded paths on the layer into a single unlocked, visible **Compound Path** displaying natively as **`<Compound Path>`** with **zero stroke**:
 
      ![Final Compound Path With No Stroke](../public/asset/letterpress_file_setup_layers/compound_path.png)
 
