@@ -43,11 +43,11 @@ Three colors in the Minted wedding letterpress swatch library use non-standard n
 
 This is an example of what you'll see when you first open up the WTP for a wedding letterpress order:
 
-![WTP Initial Layer Setup](../public/asset/layer_setup.png)
+![WTP Initial Layer Setup](../public/asset/letterpress_file_setup_layers/layer_setup.png)
 
 ### Correct Layer Setup
 
-![Correct Letterpress Layer Setup](../public/asset/correct_layer_setup.png)
+![Correct Letterpress Layer Setup](../public/asset/letterpress_file_setup_layers/correct_layer_setup.png)
 
 This is an example of the same file after the DA has adjusted the layer setup correctly:
 
@@ -98,20 +98,20 @@ This is an example of the same file after the DA has adjusted the layer setup co
 
 1. Here, the text has just been outlined, and you can see that this is a selection of mixed objects, some with a stroke and some without (represented by the `?`):
 
-   ![Mixed Object Panel After Outlining Text](../public/asset/mixed_object_panel.png)
+   ![Mixed Object Panel After Outlining Text](../public/asset/letterpress_file_setup_layers/mixed_object_panel.png)
 
 2. We must apply the stroke, so use the **Expand** command (`Object > Expand`). After doing that once, the stroke is still present:
 
-   ![Mixed Object Panel Still Showing Stroke](../public/asset/mixed_object_panel.png)
+   ![Mixed Object Panel Still Showing Stroke](../public/asset/letterpress_file_setup_layers/mixed_object_panel.png)
 
 3. Expand again (`Object > Expand`). This time it opens a dialog box—**select all options that aren't greyed out** (**Object**, **Fill**, **Stroke**), and click **OK**:
 
-   ![Expand Dialog Box Options](../public/asset/expand_panel.png)
+   ![Expand Dialog Box Options](../public/asset/letterpress_file_setup_layers/expand_panel.png)
 
 4. Now, you can see that the stroke has been applied (no stroke remains on the Group):
 
-   ![Group Panel After Expanding Stroke](../public/asset/group.png)
+   ![Group Panel After Expanding Stroke](../public/asset/letterpress_file_setup_layers/group.png)
 
 5. Finally, create the **Compound Path** (`Object > Compound Path > Make`). Notice that there is **no stroke** on the final compound path:
 
-   ![Final Compound Path With No Stroke](../public/asset/compound_path.png)
+   ![Final Compound Path With No Stroke](../public/asset/letterpress_file_setup_layers/compound_path.png)

@@ -60,6 +60,10 @@
   }
 
   var doc = app.activeDocument;
+  var SCRIPT_DIR = "";
+  try {
+    SCRIPT_DIR = File($.fileName).parent.fsName;
+  } catch (e) {}
 
   function syncActiveDocument() {
     try {
@@ -748,7 +752,7 @@
         /\b(?:fifteen|twenty|thirty|forty|forty[\s\-]?five|fifty)\s+o['\u2019]clock\b/i.test(text)) {
       findings.push({
         category: "Proof Guide / Time",
-        message: '"o\'clock" should only be used with exact hours (never with "half past" or minutes).'
+        message: "\"o'clock\" should only be used with exact hours (never with \"half past\" or minutes)."
       });
     }
 
@@ -1060,7 +1064,7 @@
       if (/['"]/.test(raw)) {
         hadPrimeMarks = true;
         if (canAutoFixFrame) report.fixablePrimeMarks++;
-        addEntry("WARN", "Typography", 'Straight prime mark (\' or ") in: "' + snippet + '"', tf);
+        addEntry("WARN", "Typography", "Straight prime mark (' or \") in: \"" + snippet + "\"", tf);
       }
 
       // 2d. Date vs. Day-of-Week check
@@ -1368,7 +1372,7 @@
             addEntry(
               "WARN",
               "Font Special Chars",
-              'Font "' + spName + '" does not support special characters (&, #, @, -, +, \\\') -- verify glyphs in: "' + snippet + '"',
+              "Font \"" + spName + "\" does not support special characters (&, #, @, -, +, ') - verify glyphs in: \"" + snippet + "\"",
               tf
             );
           }
@@ -1917,7 +1921,7 @@
           addEntry(
             "FAIL",
             "LP Layer Color",
-            'Item on layer "' + lName + '" uses mismatched swatch (' + layerMismatchSwatchName + ') -- all items on a layer must match the layer\'s Pantone code.',
+            'Item on layer "' + lName + '" uses mismatched swatch (' + layerMismatchSwatchName + ') - all items on a layer must match the layer\'s Pantone code.',
             layerMismatchSwatchItem
           );
         }
@@ -2242,7 +2246,15 @@
   }
 
   function setBgColor(ctrl, rgbArray) {
+    // In ScriptUI on Windows, setting graphics.backgroundColor on containers
+    // (Window, Palette, Panel, Group) corrupts GDI background erase and fills solid black (#000000).
+    // Native ScriptUI controls already inherit Illustrator's active theme natively.
     try {
+      if (!ctrl || !rgbArray) return;
+      var t = ctrl.type;
+      if (t === "window" || t === "palette" || t === "dialog" || t === "group" || t === "panel") {
+        return; // Preserve native theme background
+      }
       var g = ctrl.graphics;
       g.backgroundColor = g.newBrush(g.BrushType.SOLID_COLOR, [rgbArray[0], rgbArray[1], rgbArray[2], 1]);
     } catch (e) {}
@@ -2276,10 +2288,17 @@
     var gotPref = false;
 
     try {
-      var uiBright = app.preferences.getRealPreference("uiBrightness");
+      var uiBright;
+      try {
+        uiBright = app.preferences.getRealPreference("userInterfaceBrightness");
+      } catch (e1) {
+        try {
+          uiBright = app.preferences.getRealPreference("uiBrightness");
+        } catch (e2) {}
+      }
       if (typeof uiBright === "number" && !isNaN(uiBright)) {
         gotPref = true;
-        if (uiBright > 0.8) base = [0.94, 0.94, 0.94];       // Light
+        if (uiBright > 0.75) base = [0.94, 0.94, 0.94];       // Light
         else if (uiBright > 0.5) base = [0.72, 0.72, 0.72];  // Medium Light
         else if (uiBright > 0.25) base = [0.33, 0.33, 0.33]; // Medium Dark
         else base = [0.20, 0.20, 0.20];                      // Dark
@@ -2347,8 +2366,6 @@
   }
 
   var THEME = detectThemePalette();
-  // Explicitly paint the palette window background so compact/resize never shows black (#000000)
-  setBgColor(dlg, THEME.baseBg);
 
   // ==========================================================================
   // 1. HEADER BANNER
@@ -2358,13 +2375,11 @@
   headerBanner.alignChildren = ["fill", "center"];
   headerBanner.margins = [14, 10, 14, 10];
   headerBanner.spacing = 12;
-  setBgColor(headerBanner, THEME.headerBg);
 
   var titleCol = headerBanner.add("group");
   titleCol.orientation = "column";
   titleCol.alignChildren = ["left", "center"];
   titleCol.spacing = 2;
-  setBgColor(titleCol, THEME.headerBg);
 
   var appTitle = titleCol.add("statictext", undefined, "MINTED PREFLIGHT & AUTO-FIXER");
   setFont(appTitle, "BOLD", 14);
@@ -2383,7 +2398,6 @@
   headerRight.alignment = ["right", "center"];
   headerRight.alignChildren = ["right", "center"];
   headerRight.spacing = 4;
-  setBgColor(headerRight, THEME.headerBg);
 
   var readinessBadge = headerRight.add("statictext", undefined, "SCANNING...                     ");
   setFont(readinessBadge, "BOLD", 12);
@@ -2398,7 +2412,6 @@
   kpiRow.orientation = "row";
   kpiRow.alignChildren = ["fill", "fill"];
   kpiRow.spacing = 10;
-  setBgColor(kpiRow, THEME.baseBg);
 
   function createScoreCard(parent, labelText) {
     var card = parent.add("panel", undefined, "");
@@ -2433,7 +2446,6 @@
   toolbarPanel.alignChildren = ["left", "center"];
   toolbarPanel.margins = [12, 8, 12, 8];
   toolbarPanel.spacing = 12;
-  setBgColor(toolbarPanel, THEME.baseBg);
 
   var modeLabel = toolbarPanel.add("statictext", undefined, "Product Mode:");
   setFont(modeLabel, "BOLD", 11);
@@ -2458,7 +2470,6 @@
 
   var toolbarSpacer = toolbarPanel.add("group");
   toolbarSpacer.alignment = ["fill", "center"];
-  setBgColor(toolbarSpacer, THEME.baseBg);
 
   var safetyGuidesBtn = toolbarPanel.add("button", undefined, 'Toggle 0.225" Safety Guides');
   var notesGuideBtn = toolbarPanel.add("button", undefined, "Notes & Limits Guide");
@@ -2473,7 +2484,6 @@
   tableGroup.orientation = "column";
   tableGroup.alignChildren = ["fill", "top"];
   tableGroup.spacing = 6;
-  setBgColor(tableGroup, THEME.baseBg);
 
   var issueList = tableGroup.add("listbox", [0, 0, 780, 275], [], {
     numberOfColumns: 4,
@@ -2495,7 +2505,6 @@
   inspectorPanel.alignChildren = ["fill", "center"];
   inspectorPanel.margins = [12, 12, 12, 10];
   inspectorPanel.spacing = 10;
-  setBgColor(inspectorPanel, THEME.baseBg);
 
   var detailBox = inspectorPanel.add(
     "edittext",
@@ -2509,7 +2518,6 @@
   inspectorBtnCol.alignChildren = ["fill", "center"];
   inspectorBtnCol.spacing = 6;
   inspectorBtnCol.preferredSize = [165, 56];
-  setBgColor(inspectorBtnCol, THEME.baseBg);
 
   var zoomSelectedBtn = inspectorBtnCol.add("button", undefined, "Zoom & Select Item");
   var openUrlBtn = inspectorBtnCol.add("button", undefined, "Open Website URL");
@@ -2521,20 +2529,21 @@
   footerGroup.orientation = "row";
   footerGroup.alignChildren = ["left", "center"];
   footerGroup.spacing = 10;
-  setBgColor(footerGroup, THEME.baseBg);
 
   var autoFixBtn = footerGroup.add("button", undefined, "Auto-Fix Text & Typography (0)");
-  autoFixBtn.preferredSize = [235, 32];
+  autoFixBtn.preferredSize = [220, 32];
 
   var selectAllFlaggedBtn = footerGroup.add("button", undefined, "Select All Flagged (0)");
-  selectAllFlaggedBtn.preferredSize = [165, 32];
+  selectAllFlaggedBtn.preferredSize = [150, 32];
+
+  var lpSetupBtn = footerGroup.add("button", undefined, "LP Setup Wizard...");
+  lpSetupBtn.preferredSize = [125, 32];
 
   var footerSpacer = footerGroup.add("group");
   footerSpacer.alignment = ["fill", "center"];
-  setBgColor(footerSpacer, THEME.baseBg);
 
   var saveCS6Btn = footerGroup.add("button", undefined, "Save Down to CS6 (.ai)");
-  saveCS6Btn.preferredSize = [185, 32];
+  saveCS6Btn.preferredSize = [170, 32];
 
   var closeBtn = footerGroup.add("button", undefined, "Close");
   closeBtn.preferredSize = [90, 32];
@@ -2561,12 +2570,6 @@
     tableGroup.maximumSize = isCompactMode ? [0, 0] : [10000, 10000];
     inspectorPanel.maximumSize = isCompactMode ? [0, 0] : [10000, 10000];
     footerGroup.maximumSize = isCompactMode ? [0, 0] : [10000, 10000];
-
-    setBgColor(dlg, THEME.baseBg);
-    setBgColor(headerBanner, THEME.headerBg);
-    setBgColor(titleCol, THEME.headerBg);
-    setBgColor(headerRight, THEME.headerBg);
-    setBgColor(toolbarPanel, THEME.baseBg);
 
     compactBtn.text = isCompactMode ? "Expand" : "Compact";
     dlg.layout.layout(true);
@@ -2764,6 +2767,21 @@
         }
       } catch (e) {
         alert("Error saving as CS6:\n" + e.message);
+      }
+    },
+    openLetterpressSetup: function () {
+      try {
+        var lpScriptFile = new File(SCRIPT_DIR + "/minted_letterpress_setup_automation.jsx");
+        if (!lpScriptFile.exists) {
+          lpScriptFile = File.openDialog("Locate minted_letterpress_setup_automation.jsx", "*.jsx");
+        }
+        if (lpScriptFile && lpScriptFile.exists) {
+          $.evalFile(lpScriptFile);
+          modeDropdown.selection = 2; // Switch Product Mode to Standard Letterpress
+          refreshAuditDisplay();
+        }
+      } catch (e) {
+        alert("Error running Letterpress Setup Wizard:\n" + e.message);
       }
     }
   };
@@ -3061,6 +3079,10 @@
 
   selectAllFlaggedBtn.onClick = function () {
     runPaletteAction("selectAllFlagged");
+  };
+
+  lpSetupBtn.onClick = function () {
+    runPaletteAction("openLetterpressSetup");
   };
 
   openUrlBtn.onClick = function () {
