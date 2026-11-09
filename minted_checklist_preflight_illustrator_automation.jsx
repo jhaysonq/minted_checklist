@@ -20,8 +20,18 @@
  *  13. Photo Effective Resolution (>= 240 PPI) & Missing/Broken Links Check
  *  14. Custom Foil Text (CFT): id:foil_artwork visibility, live text check,
  *      rounded stroke joins on script fonts, and non-foil FOIL swatch misuse
- *  15. Standard Letterpress: Pantone layer naming (no spaces, capital U),
- *      unlocked visible compound path (no stroke) + locked hidden editable group
+ *  15. Standard Letterpress (Layers, Details & Color Management):
+ *      - Pantone layer naming (no spaces, capital U) + 3 official exceptions:
+ *        NeutralBlackU, WarmGray11U, and BlindDeboss (no "U")
+ *      - Optional Shape (die-cut) layer allowed at the very top above Pantone layers
+ *      - Maximum 3 Pantone spot colors per card; 1-color BlindDeboss QC customer alert
+ *      - Unlocked visible "compound" path (no stroke) + locked hidden "editable" group
+ *      - Overprint Fill & Overprint Stroke verification + 1-click Auto-Fix
+ *      - Line thickness >= 0.75 pt check; Heavy ink coverage (> 0.5") check
+ *      - Spot color validation (no CMYK/RGB process leftovers, no Bridge "UP" on LP,
+ *        no tints/screens/opacities < 100%, single matching Pantone swatch per layer)
+ *      - Letterpress font strokes (>= 0.1pt general, 0.3pt Burgues Script, 0.2pt Mrs. Eaves,
+ *        0.1pt Engravers MT) & Knockout Type (+2pt minimum size + stroke)
  *  16. Photo Mount: Foil layer visibility & 0.225" photo safety guide helper
  *
  * HOW TO USE IN ADOBE ILLUSTRATOR:
@@ -69,8 +79,19 @@
   var MIN_FONT_SIZE_STD = 6.0;                      // Fallback minimum font size (pt)
   var MIN_FONT_SIZE_CFT = 7.0;                      // Fallback CFT minimum (+1 pt above standard)
   var MIN_WHITE_TEXT_STROKE = 0.1;                  // White text must have at least 0.1 pt stroke
+  var MIN_LETTERPRESS_TEXT_STROKE = 0.1;            // Letterpress fonts require >= 0.1 pt stroke (or higher for thin/script fonts)
+  var MIN_LETTERPRESS_LINE_PT = 0.75;               // Letterpress lines must be >= 0.75 pt so they don't wash off plates
+  var MAX_LETTERPRESS_COLORS = 3;                   // Maximum 3 Pantone spot colors offered per Letterpress card
+  var HEAVY_INK_COVERAGE_PTS = 0.5 * 72;            // > 0.5 inch (36 pt) solid ink coverage threshold
   var MIN_PHOTO_PPI = 240;                          // Minimum effective photo resolution
   var SAFETY_GUIDE_LAYER_NAME = "_MINTED_SAFETY_GUIDES_0.225in";
+
+  // Three official Minted Wedding Letterpress color layer name exceptions (doc/letterpress_file_setup_layers.md)
+  var LETTERPRESS_LAYER_EXCEPTIONS = {
+    "NeutralBlackU": true, // Neutral Black (also listed as "Soft Black" on Minted website)
+    "WarmGray11U": true,   // Warm Gray (also listed as "Graphite")
+    "BlindDeboss": true    // Blind Deboss (no "U" is included in this layer name!)
+  };
 
   var PLACEHOLDER_PATTERNS = [
     /\blorem\b/i,
@@ -451,31 +472,153 @@
   }
 
 
+  // --------------------------------------------------------------------------
+  // LETTERPRESS HELPERS (doc/letterpress_file_setup_layers.md,
+  // doc/letterpress_file_setup_details.md, doc/wedding_letterpress_color_management.md)
+  // --------------------------------------------------------------------------
+  function isDieCutShapeLayerName(lName) {
+    return /^(shape|die[\s\-_]*cut|die|kiss[\s\-_]*cut)$/i.test(trimStr(lName));
+  }
+
+  function isValidLetterpressLayerName(lName) {
+    var s = String(lName || "");
+    if (LETTERPRESS_LAYER_EXCEPTIONS.hasOwnProperty(s) && LETTERPRESS_LAYER_EXCEPTIONS[s] === true) {
+      return true;
+    }
+    // Standard Pantone Solid Uncoated layer naming: numerals + "U" (no spaces, capital U, e.g. 7764U, 2178U, 877U)
+    if (/^[0-9]+[A-Za-z0-9]*U$/.test(s) && !/UP$/i.test(s)) {
+      return true;
+    }
+    return false;
+  }
+
+  function diagnoseLetterpressLayerName(lName) {
+    var s = String(lName || "");
+    if (/^blind\s*deboss\s*u$/i.test(s)) {
+      return 'Layer "' + s + '" must be named "BlindDeboss" (no "U" is included in the Blind Deboss layer name).';
+    }
+    if (/blind\s*deboss/i.test(s) && s !== "BlindDeboss") {
+      return 'Layer "' + s + '" must be named "BlindDeboss" (exact exception name: no spaces, no "U").';
+    }
+    if (/neutral\s*black|soft\s*black/i.test(s) && s !== "NeutralBlackU") {
+      return 'Layer "' + s + '" must be named "NeutralBlackU" (exception name for Neutral Black / Soft Black).';
+    }
+    if (/warm\s*gr[ae]y|graphite/i.test(s) && s !== "WarmGray11U") {
+      return 'Layer "' + s + '" must be named "WarmGray11U" (exception name for Warm Gray / Graphite).';
+    }
+    if (/UP$/i.test(s)) {
+      return 'Layer "' + s + '" uses a Pantone Bridge ("UP") suffix -- Letterpress layers must use Solid Uncoated ("U") spot colors.';
+    }
+    if (/background|^bg$/i.test(s)) {
+      return 'Delete extra background layer "' + s + '" (move any guides to the bottom of one of the color layers).';
+    }
+    if (/guides?/i.test(s)) {
+      return 'Move guides from layer "' + s + '" to the bottom of one of the color layers and delete "' + s + '".';
+    }
+    if (/\s/.test(s) || /-/.test(s)) {
+      return 'Layer "' + s + '" contains spaces or color names -- rename to the Pantone code only with no spaces (e.g., "2041U", "2178U", "NeutralBlackU", "WarmGray11U", or "BlindDeboss").';
+    }
+    return 'Improperly named layer "' + s + '" -- must be Pantone code with no spaces ending in "U" (or exception: NeutralBlackU, WarmGray11U, BlindDeboss).';
+  }
+
+  // Extracts the canonical Letterpress layer code from an Illustrator Spot Swatch name
+  // e.g. "Merlot - 2041 U" -> "2041U", "Matte Silver 877 U" -> "877U",
+  //      "Neutral Black - NeutralBlackU" / "Soft Black" -> "NeutralBlackU",
+  //      "Warm Gray 11 U" / "Graphite" -> "WarmGray11U", "Blind Deboss" -> "BlindDeboss"
+  function extractPantoneLayerCodeFromSpotName(spotName) {
+    var s = trimStr(spotName);
+    if (!s) return null;
+    if (/blind\s*deboss/i.test(s)) return "BlindDeboss";
+    if (/neutral\s*black|soft\s*black/i.test(s)) return "NeutralBlackU";
+    if (/warm\s*gr[ae]y|graphite/i.test(s)) return "WarmGray11U";
+    var m = s.match(/\b(\d{2,5})\s*(U|UP)\b/i) || s.match(/(\d{2,5})(U|UP)$/i);
+    if (m) {
+      return m[1] + m[2].toUpperCase();
+    }
+    return null;
+  }
+
+  // Checks if a TextFrame is inside the locked & hidden "editable" group on a visible Letterpress layer
+  // so that font sizes, strokes, and copy inside the "editable" group are still audited after outlining!
+  function isInsideLetterpressEditableGroup(item) {
+    try {
+      if (!item || !item.layer || !item.layer.visible) return false;
+      if (item.layer.name === SAFETY_GUIDE_LAYER_NAME) return false;
+      var cur = item.parent;
+      var foundEditableGroup = false;
+      while (cur && cur.typename !== "Layer" && cur.typename !== "Document") {
+        if (cur.typename === "GroupItem") {
+          if (/^editable$/i.test(trimStr(cur.name)) || (cur.locked && cur.hidden)) {
+            foundEditableGroup = true;
+          }
+        }
+        cur = cur.parent;
+      }
+      return foundEditableGroup;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Returns the required minimum stroke weight for a font in Letterpress mode
+  // per doc/letterpress_file_setup_details.md:
+  // - Burgues Script: 0.3 pt stroke
+  // - Mrs. Eaves: 0.2 pt stroke
+  // - Engravers MT: 0.1 pt stroke
+  // - General Letterpress fonts: >= 0.1 pt stroke (or higher if Minted Font Minimums specifies > 0.1 pt)
+  function getLetterpressMinStroke(fontName, fontSpec) {
+    var lower = String(fontName || "").toLowerCase();
+    var sheetStroke = (fontSpec && fontSpec.matched && fontSpec.minStroke > 0) ? fontSpec.minStroke : 0;
+    if (lower.indexOf("burgues") !== -1) return Math.max(0.3, sheetStroke);
+    if (/mrs\.?\s*eaves/.test(lower)) return Math.max(0.2, sheetStroke);
+    if (lower.indexOf("engravers mt") !== -1 || lower.indexOf("engraversmt") !== -1) return Math.max(0.1, sheetStroke);
+    return Math.max(MIN_LETTERPRESS_TEXT_STROKE, sheetStroke);
+  }
+
   // Auto-detects Product Mode from document layer structure
   function autoDetectProductMode() {
     var hasFoilArtworkLayer = false;
-    var hasPantoneULayers = false;
     var nonGuideLayerCount = 0;
     var pantoneLayerCount = 0;
+    var shapeLayerCount = 0;
+    var hasCompoundAndEditable = false;
 
     for (var i = 0; i < doc.layers.length; i++) {
-      var lName = doc.layers[i].name;
+      var lyr = doc.layers[i];
+      var lName = lyr.name;
       if (lName === SAFETY_GUIDE_LAYER_NAME) continue;
       nonGuideLayerCount++;
 
       if (lName === "id:foil_artwork") {
         hasFoilArtworkLayer = true;
       }
-      if (!/\s/.test(lName) && /U$/.test(lName) && !/background|guides?|die|foil/i.test(lName)) {
+      if (isValidLetterpressLayerName(lName)) {
         pantoneLayerCount++;
+      } else if (isDieCutShapeLayerName(lName)) {
+        shapeLayerCount++;
       }
+
+      // Also detect Letterpress if a layer has both a "compound" path and an "editable" group
+      try {
+        var hasCp = (lyr.compoundPathItems.length > 0 && /^compound$/i.test(trimStr(lyr.compoundPathItems[0].name)));
+        var hasEd = false;
+        for (var g = 0; g < lyr.groupItems.length; g++) {
+          if (/^editable$/i.test(trimStr(lyr.groupItems[g].name))) {
+            hasEd = true;
+            break;
+          }
+        }
+        if (hasCp || hasEd) hasCompoundAndEditable = true;
+      } catch (e) {}
     }
 
     if (hasFoilArtworkLayer) return "Custom Foil Text";
-    if (nonGuideLayerCount > 0 && pantoneLayerCount === nonGuideLayerCount) {
-      hasPantoneULayers = true;
+    if (pantoneLayerCount > 0 && (pantoneLayerCount + shapeLayerCount) === nonGuideLayerCount) {
+      return "Standard Letterpress";
     }
-    if (hasPantoneULayers) return "Standard Letterpress";
+    if (hasCompoundAndEditable && pantoneLayerCount > 0) {
+      return "Standard Letterpress";
+    }
     return "Standard";
   }
 
@@ -819,6 +962,7 @@
       fixableScriptTracking: 0,
       fixableScriptStrokeJoins: 0,
       fixableWhiteStrokes: 0,
+      fixableLetterpressSetup: 0,
       offendingItems: [],
       detectedURLs: []
     };
@@ -848,13 +992,24 @@
     var minFontPt = isEnvelope ? (MIN_FONT_SIZE_STD + 2) : (isCFT ? MIN_FONT_SIZE_CFT : MIN_FONT_SIZE_STD);
 
     // 1. Document Color Profile / Color Space Check
-    if (doc.documentColorSpace !== DocumentColorSpace.CMYK) {
-      addEntry("FAIL", "Design File", "Document color mode is RGB (must be CMYK for print/prepress).", null);
+    // Per doc/wedding_letterpress_color_management.md:
+    // "Full letterpress items do not require a specific color mode (RGB or CMYK) because Pantone inks are used for printing.
+    //  For digital items using Bridge swatches, the color mode should be CMYK."
+    if (isLetterpress) {
+      var lpColorSpaceName = (doc.documentColorSpace === DocumentColorSpace.CMYK) ? "CMYK" : "RGB";
+      addEntry(
+        "PASS",
+        "Design File",
+        "Document color space is " + lpColorSpaceName + " (Full Letterpress uses Pantone Spot inks; CMYK required only for digital Bridge items).",
+        null
+      );
+    } else if (doc.documentColorSpace !== DocumentColorSpace.CMYK) {
+      addEntry("FAIL", "Design File", "Document color mode is RGB (must be CMYK for digital print/prepress & Pantone Bridge items).", null);
     } else {
       addEntry("PASS", "Design File", "Document color space is CMYK.", null);
     }
 
-    // 2. Scan Text Frames
+    // 2. Scan Text Frames (including inside the locked & hidden "editable" group when in Letterpress mode)
     var hadDoubleSpaces = false;
     var hadPrimeMarks = false;
     var hadDateMismatches = false;
@@ -870,18 +1025,23 @@
     var hadSafetyMargin = false;
     var hadHyphenBreak = false;
     var hadProofGuideIssue = false;
+    var detectedBridgeSwatches = {}; // swatchName -> true (for non-Letterpress associated order reminder)
+    var detectedUncoatedOnDigital = {}; // swatchName -> item
     var spelledYearHyphenated = null; // true if "twenty-three", false if "twenty three"
     var spelledTimeHyphenated = null; // true if "five-thirty", false if "five thirty"
     var cmykSamples = []; // { c, m, y, k, label, item }
 
     for (var t = 0; t < doc.textFrames.length; t++) {
       var tf = doc.textFrames[t];
-      if (!isLayerAndParentsVisible(tf)) continue;
+      var isVis = isLayerAndParentsVisible(tf);
+      var inLpEditableGroup = (!isVis && isLetterpress && isInsideLetterpressEditableGroup(tf));
+      if (!isVis && !inLpEditableGroup) continue;
       var raw = tf.contents || "";
       if (trimStr(raw).length === 0) continue;
 
-      var snippet = truncateStr(raw, 42);
+      var snippet = truncateStr(raw, 42) + (inLpEditableGroup ? " [editable]" : "");
       var lyrName = getItemLayerName(tf);
+      var canAutoFixFrame = (isVis && !tf.locked);
 
       // 2a. Overset / Cut-Off Area Text
       if (isTextFrameOverset(tf)) {
@@ -892,14 +1052,14 @@
       // 2b. Double spaces or extra space before punctuation
       if (/ {2,}/.test(raw) || / +[,.;!?]/.test(raw)) {
         hadDoubleSpaces = true;
-        report.fixableDoubleSpaces++;
+        if (canAutoFixFrame) report.fixableDoubleSpaces++;
         addEntry("FAIL", "Text / Spaces", 'Extra space(s) in: "' + snippet + '"', tf);
       }
 
       // 2c. Straight prime marks (' or ")
       if (/['"]/.test(raw)) {
         hadPrimeMarks = true;
-        report.fixablePrimeMarks++;
+        if (canAutoFixFrame) report.fixablePrimeMarks++;
         addEntry("WARN", "Typography", 'Straight prime mark (\' or ") in: "' + snippet + '"', tf);
       }
 
@@ -968,7 +1128,7 @@
         var frameHasUnroundedScriptStroke = false;
         var frameScriptFontName = "";
         var frameFontSizeViolations = {};    // fontName -> { actualPt, reqPt, matched, modeNote }
-        var frameStrokeViolations = {};      // fontName -> { actualStroke, reqStroke }
+        var frameStrokeViolations = {};      // fontName -> { actualStroke, reqStroke, note }
         var frameWhiteStrokeViolations = {}; // fontName -> { actualStroke, reqStroke }
         var frameSpecialCharWarnings = {};   // fontName -> true
         var frameEnvelopeViolations = {};    // fontName -> true
@@ -985,6 +1145,7 @@
           var fontSpec = lookupMintedFontSpec(tFont);
           var isScript = fontSpec.isScript;
 
+          var isWhiteTextWord = isWhiteColor(ca.fillColor);
           var isFoilWord = isCFT && (lyrName === "id:foil_artwork" || isFoilSpotColor(ca.fillColor) || isFoilSpotColor(ca.strokeColor));
           var reqMinPt = minFontPt;
           var modeNote = "";
@@ -997,11 +1158,19 @@
               } else if (isEnvelope) {
                 reqMinPt = fontSpec.minSize + 2;
                 modeNote = " [+2pt Envelope]";
+              } else if (isLetterpress && isWhiteTextWord) {
+                // Knockout Type rule (doc/letterpress_file_setup_details.md):
+                // "The knockout type should be 2+ points larger than Minted's minimum suggested font size."
+                reqMinPt = fontSpec.minSize + 2;
+                modeNote = " [+2pt LP Knockout Type]";
               }
             } else {
               // Swashes / ornaments / monograms with "-" in Minted Font Minimums sheet
               reqMinPt = 0;
             }
+          } else if (isLetterpress && isWhiteTextWord) {
+            reqMinPt = minFontPt + 2;
+            modeNote = " [+2pt LP Knockout Type]";
           }
 
           if (reqMinPt > 0) {
@@ -1022,19 +1191,19 @@
 
           // Check Stroke Weight:
           // - White text ALWAYS requires at least 0.1pt stroke (or higher if fontSpec.minStroke > 0.1)
-          // - Non-white text checks fontSpec.minStroke from Minted Font Minimums sheet
+          // - Letterpress text requires >= 0.1pt stroke (and 0.3pt Burgues Script, 0.2pt Mrs. Eaves, 0.1pt Engravers MT per doc/letterpress_file_setup_details.md)
+          // - Other modes check fontSpec.minStroke from Minted Font Minimums sheet
           var hasStrokeApplied = false;
           try {
             hasStrokeApplied = (ca.strokeColor && ca.strokeColor.typename !== "NoColor");
           } catch (e) {}
           var actualSt = (hasStrokeApplied && ca.strokeWeight) ? ca.strokeWeight : 0;
-          var isWhiteTextWord = isWhiteColor(ca.fillColor);
 
           if (isWhiteTextWord) {
             hadWhiteText = true;
-            var reqWhiteStroke = (fontSpec.matched && fontSpec.minStroke > MIN_WHITE_TEXT_STROKE)
-              ? fontSpec.minStroke
-              : MIN_WHITE_TEXT_STROKE;
+            var reqWhiteStroke = isLetterpress
+              ? getLetterpressMinStroke(fontSpec.name, fontSpec)
+              : ((fontSpec.matched && fontSpec.minStroke > MIN_WHITE_TEXT_STROKE) ? fontSpec.minStroke : MIN_WHITE_TEXT_STROKE);
             if (actualSt + 0.01 < reqWhiteStroke) {
               var existingWSt = frameWhiteStrokeViolations[fontSpec.name];
               if (!existingWSt || actualSt < existingWSt.actualStroke) {
@@ -1044,13 +1213,26 @@
                 };
               }
             }
+          } else if (isLetterpress) {
+            var reqLpStroke = getLetterpressMinStroke(fontSpec.name, fontSpec);
+            if (actualSt + 0.01 < reqLpStroke) {
+              var existingLpSt = frameStrokeViolations[fontSpec.name];
+              if (!existingLpSt || actualSt < existingLpSt.actualStroke) {
+                frameStrokeViolations[fontSpec.name] = {
+                  actualStroke: actualSt,
+                  reqStroke: reqLpStroke,
+                  isLpCommonOverride: (/burgues|mrs\.?\s*eaves|engravers\s*mt/i.test(fontSpec.name))
+                };
+              }
+            }
           } else if (fontSpec.matched && fontSpec.minStroke > 0) {
             if (actualSt + 0.01 < fontSpec.minStroke) {
               var existingSt = frameStrokeViolations[fontSpec.name];
               if (!existingSt || actualSt < existingSt.actualStroke) {
                 frameStrokeViolations[fontSpec.name] = {
                   actualStroke: actualSt,
-                  reqStroke: fontSpec.minStroke
+                  reqStroke: fontSpec.minStroke,
+                  isLpCommonOverride: false
                 };
               }
             }
@@ -1095,6 +1277,20 @@
             });
           }
 
+          // Pantone Bridge ("UP") vs Solid Uncoated ("U") check on non-Letterpress items
+          // (doc/wedding_letterpress_color_management.md)
+          if (!isLetterpress && ca.fillColor && ca.fillColor.typename === "SpotColor" && ca.fillColor.spot) {
+            var spotNm = ca.fillColor.spot.name || "";
+            if (/\bUP\b|UP$/i.test(spotNm)) {
+              detectedBridgeSwatches[spotNm] = true;
+            } else if (!isFoilSpotColor(ca.fillColor)) {
+              var lpCode = extractPantoneLayerCodeFromSpotName(spotNm);
+              if (lpCode && /U$/i.test(lpCode)) {
+                detectedUncoatedOnDigital[spotNm] = tf;
+              }
+            }
+          }
+
           // CFT check: non-foil layer using FOIL spot swatch
           if (isCFT && lyrName !== "id:foil_artwork") {
             if (isFoilSpotColor(ca.fillColor) || isFoilSpotColor(ca.strokeColor)) {
@@ -1104,19 +1300,19 @@
         }
 
         // Font Minimum Size violations:
-        // - Within 1pt below minimum (reqPt - actualPt <= 1.05): WARN
-        // - More than 1pt below minimum (reqPt - actualPt > 1.05): FAIL
+        // - In Letterpress mode: ALWAYS FAIL ("Never use text sizes smaller than the Minted minimum guidelines. This is a must for letterpress cards.")
+        // - In other modes: Within 1pt below minimum (reqPt - actualPt <= 1.05) -> WARN; more than 1pt -> FAIL
         for (var vfName in frameFontSizeViolations) {
           if (frameFontSizeViolations.hasOwnProperty(vfName)) {
             hadSmallFont = true;
             var vInfo = frameFontSizeViolations[vfName];
             var deficit = vInfo.reqPt - vInfo.actualPt;
-            var isWithinOnePt = (deficit <= 1.05);
+            var isWithinOnePt = (!isLetterpress && deficit <= 1.05);
             if (vInfo.matched) {
               var severity = isWithinOnePt ? "WARN" : "FAIL";
               var msgDetail = isWithinOnePt
                 ? ("within 1pt of Minted " + vInfo.reqPt + "pt min" + vInfo.modeNote)
-                : ("Minted minimum is " + vInfo.reqPt + "pt" + vInfo.modeNote);
+                : ("Minted minimum is " + vInfo.reqPt + "pt" + vInfo.modeNote + (isLetterpress ? " -- strict must for Letterpress" : ""));
               addEntry(
                 severity,
                 "Font Minimum",
@@ -1125,16 +1321,16 @@
               );
             } else {
               addEntry(
-                "WARN",
+                isLetterpress ? "FAIL" : "WARN",
                 "Font Minimum",
-                'Unlisted font "' + vfName + '" is ' + vInfo.actualPt.toFixed(1) + "pt (< " + vInfo.reqPt + 'pt fallback min) in: "' + snippet + '"',
+                'Unlisted font "' + vfName + '" is ' + vInfo.actualPt.toFixed(1) + "pt (< " + vInfo.reqPt + "pt fallback min" + vInfo.modeNote + ') in: "' + snippet + '"',
                 tf
               );
             }
           }
         }
 
-        // White Text Stroke violations (>= 0.1pt required)
+        // White Text / Knockout Stroke violations (>= 0.1pt required)
         var frameHadWhiteStrokeFlag = false;
         for (var wfName in frameWhiteStrokeViolations) {
           if (frameWhiteStrokeViolations.hasOwnProperty(wfName)) {
@@ -1142,14 +1338,14 @@
             frameHadWhiteStrokeFlag = true;
             var wInfo = frameWhiteStrokeViolations[wfName];
             addEntry(
-              "WARN",
-              "White Text Stroke",
-              'White text ("' + wfName + '") requires >= ' + wInfo.reqStroke + "pt stroke weight (currently " + wInfo.actualStroke.toFixed(2).replace(/\.?0+$/, "") + 'pt) in: "' + snippet + '"',
+              isLetterpress ? "FAIL" : "WARN",
+              isLetterpress ? "LP Knockout Stroke" : "White Text Stroke",
+              (isLetterpress ? 'Knockout text ("' : 'White text ("') + wfName + '") requires >= ' + wInfo.reqStroke + "pt stroke weight (currently " + wInfo.actualStroke.toFixed(2).replace(/\.?0+$/, "") + 'pt) in: "' + snippet + '"',
               tf
             );
           }
         }
-        if (frameHadWhiteStrokeFlag) {
+        if (frameHadWhiteStrokeFlag && canAutoFixFrame) {
           report.fixableWhiteStrokes++;
         }
 
@@ -1157,10 +1353,11 @@
           if (frameStrokeViolations.hasOwnProperty(sfName)) {
             hadSmallStroke = true;
             var sInfo = frameStrokeViolations[sfName];
+            var stSeverity = (isLetterpress && sInfo.isLpCommonOverride) ? "FAIL" : "WARN";
             addEntry(
-              "WARN",
-              "Font Stroke Min",
-              'Font "' + sfName + '" requires >= ' + sInfo.reqStroke + "pt stroke weight (currently " + sInfo.actualStroke.toFixed(2).replace(/\.?0+$/, "") + 'pt) in: "' + snippet + '"',
+              stSeverity,
+              isLetterpress ? "LP Font Stroke" : "Font Stroke Min",
+              'Font "' + sfName + '" requires >= ' + sInfo.reqStroke + "pt stroke weight" + (isLetterpress ? " for Letterpress plate-making" : "") + " (currently " + sInfo.actualStroke.toFixed(2).replace(/\.?0+$/, "") + 'pt) in: "' + snippet + '"',
               tf
             );
           }
@@ -1190,12 +1387,12 @@
 
         if (frameHasScriptTracking) {
           hadScriptTracking = true;
-          report.fixableScriptTracking++;
+          if (canAutoFixFrame) report.fixableScriptTracking++;
           addEntry("FAIL", "Fonts", 'Script font (' + frameScriptFontName + ') tracking is not 0 in: "' + snippet + '"', tf);
         }
         if (frameHasUnroundedScriptStroke) {
           hadScriptMiterJoin = true;
-          report.fixableScriptStrokeJoins++;
+          if (canAutoFixFrame) report.fixableScriptStrokeJoins++;
           addEntry("WARN", "CFT Stroke", 'Script font stroke join is not Round Join in: "' + snippet + '"', tf);
         }
       } catch (e) {}
@@ -1247,6 +1444,32 @@
       addEntry("WARN", "Proof Guide / Hyphen", "Spelled-out Year and Time hyphenation are inconsistent (if hyphen is used on Year, Time must also be hyphenated).", null);
     } else if (!hadProofGuideIssue) {
       addEntry("PASS", "Proof Guide", "Dates, 2-line addresses, 'o'clock'/'half past', and registries follow Proofing Guide.", null);
+    }
+
+    // Non-Letterpress Pantone Bridge ("UP") vs Uncoated ("U") checks (doc/wedding_letterpress_color_management.md)
+    if (!isLetterpress) {
+      for (var uSw in detectedUncoatedOnDigital) {
+        if (detectedUncoatedOnDigital.hasOwnProperty(uSw)) {
+          addEntry(
+            "WARN",
+            "Pantone Bridge",
+            'Pantone Uncoated spot swatch ("' + uSw + '") used on non-Letterpress item -- use Wedding Letterpress CMYK Bridge ("UP") swatch to match Letterpress orders.',
+            detectedUncoatedOnDigital[uSw]
+          );
+        }
+      }
+      var bridgeList = [];
+      for (var bSw in detectedBridgeSwatches) {
+        if (detectedBridgeSwatches.hasOwnProperty(bSw)) bridgeList.push(bSw);
+      }
+      if (bridgeList.length > 0) {
+        addEntry(
+          "WARN",
+          "Pantone Bridge",
+          'Pantone Bridge CMYK swatch (' + bridgeList.join(", ") + ') used -- remember to include the "Letterpress & Digital Items In Order" QC note for associated orders.',
+          null
+        );
+      }
     }
 
     // 2j. Check FOC vs BOC CMYK color consistency (near-miss CMYK values within 1..7 delta)
@@ -1345,47 +1568,426 @@
     }
 
     // ------------------------------------------------------------------------
-    // 4B. STANDARD LETTERPRESS
+    // 4B. STANDARD LETTERPRESS (Layers, Details & Color Management)
+    //     Integrates:
+    //     - doc/letterpress_file_setup_layers.md
+    //     - doc/letterpress_file_setup_details.md
+    //     - doc/wedding_letterpress_color_management.md
     // ------------------------------------------------------------------------
     if (isLetterpress) {
-      var badLayerNames = [];
+      var badLayerErrors = [];
       var colorLayerCount = 0;
+      var validColorLayerNames = [];
+      var hasBlindDebossLayer = false;
+      var hadOverprintIssue = false;
+      var hadSpotSwatchIssue = false;
+      var hadThinLineIssue = false;
+      var abRect0 = (doc.artboards.length > 0) ? doc.artboards[0].artboardRect : [0, 504, 360, 0];
+      var abW = Math.abs(abRect0[2] - abRect0[0]);
+      var abH = Math.abs(abRect0[1] - abRect0[3]);
+
       for (var lp = 0; lp < doc.layers.length; lp++) {
         var lyr = doc.layers[lp];
         if (lyr.name === SAFETY_GUIDE_LAYER_NAME) continue;
         var lName = lyr.name;
-        if (/\s/.test(lName) || !/U$/.test(lName) || /background|guides?|die|foil/i.test(lName)) {
-          badLayerNames.push('"' + lName + '"');
-        } else {
-          colorLayerCount++;
-          if (lyr.compoundPathItems.length === 0) {
-            addEntry("WARN", "Letterpress", 'Layer "' + lName + '" has no CompoundPathItem (expected expanded compound path + locked hidden editable group).', null);
+
+        // Rule: Shape (die-cut) layer is allowed ONLY at the very top, above all Pantone layer(s)
+        if (isDieCutShapeLayerName(lName)) {
+          if (colorLayerCount === 0) {
+            addEntry("PASS", "LP Die-Cut Layer", 'Shape (die-cut) layer "' + lName + '" is present at the very top above Pantone layer(s).', null);
           } else {
-            var cp = lyr.compoundPathItems[0];
-            if (cp.locked || cp.hidden) {
-              addEntry("FAIL", "Letterpress", 'Compound path on "' + lName + '" must be unlocked and visible.', cp);
-            }
-            if (cp.pathItems.length > 0 && cp.pathItems[0].stroked) {
-              addEntry("FAIL", "Letterpress", 'Compound path on "' + lName + '" still has an unexpanded stroke.', cp);
-            }
+            addEntry("FAIL", "LP Die-Cut Layer", 'Shape (die-cut) layer "' + lName + '" must be at the very top, above all Pantone layer(s).', null);
           }
-          var hasLockedHiddenEditable = false;
-          for (var g = 0; g < lyr.groupItems.length; g++) {
-            if (lyr.groupItems[g].locked && lyr.groupItems[g].hidden) {
-              hasLockedHiddenEditable = true;
+          continue;
+        }
+
+        // Rule: Pantone Spot Color Layer Naming + 3 Exceptions (NeutralBlackU, WarmGray11U, BlindDeboss)
+        if (!isValidLetterpressLayerName(lName)) {
+          var diagMsg = diagnoseLetterpressLayerName(lName);
+          badLayerErrors.push(diagMsg);
+          addEntry("FAIL", "LP Layer Name", diagMsg, null);
+          continue;
+        }
+
+        colorLayerCount++;
+        validColorLayerNames.push(lName);
+        if (lName === "BlindDeboss") hasBlindDebossLayer = true;
+
+        if (!lyr.visible) {
+          addEntry("FAIL", "LP Layer", 'Pantone color layer "' + lName + '" visibility is OFF (must be visible).', null);
+        }
+
+        // 1. Check Compound Path ("compound"): unlocked, visible, named "compound", and NO stroke
+        var nonGuideCompounds = [];
+        for (var ci = 0; ci < lyr.compoundPathItems.length; ci++) {
+          var candCp = lyr.compoundPathItems[ci];
+          if (candCp.pathItems.length > 0 && candCp.pathItems[0].guides) continue;
+          nonGuideCompounds.push(candCp);
+        }
+
+        var cp = nonGuideCompounds.length > 0 ? nonGuideCompounds[0] : null;
+        if (!cp) {
+          addEntry(
+            "FAIL",
+            "LP Compound Path",
+            'Layer "' + lName + '" has no CompoundPathItem (outline text, Object > Expand Stroke & Fill, and make a compound path named "compound").',
+            null
+          );
+        } else {
+          if (nonGuideCompounds.length > 1) {
+            addEntry(
+              "WARN",
+              "LP Compound Path",
+              'Layer "' + lName + '" has ' + nonGuideCompounds.length + ' compound paths (combine all outlined text & design elements into 1 compound path named "compound").',
+              cp
+            );
+          }
+          if (cp.locked || cp.hidden) {
+            addEntry("FAIL", "LP Compound Path", 'Compound path on "' + lName + '" must be unlocked and visible.', cp);
+          }
+          if (cp.name !== "compound") {
+            report.fixableLetterpressSetup++;
+            addEntry(
+              "WARN",
+              "LP Compound Path",
+              'Compound path on "' + lName + '" is named "' + (cp.name || "<unnamed>") + '" (must be named "compound" -- 1-click Auto-Fixable).',
+              cp
+            );
+          }
+          if (cp.opacity < 99.5) {
+            addEntry(
+              "FAIL",
+              "LP Spot Color",
+              'Compound path on "' + lName + '" has ' + Math.round(cp.opacity) + '% opacity -- never use opacities or screens on Letterpress spot colors.',
+              cp
+            );
+          }
+
+          // Check that stroke has been expanded (final compound path cannot have a stroke)
+          var cpHasStroke = false;
+          for (var cpi = 0; cpi < Math.min(cp.pathItems.length, 25); cpi++) {
+            var subP = cp.pathItems[cpi];
+            if (subP.stroked && subP.strokeColor && subP.strokeColor.typename !== "NoColor") {
+              cpHasStroke = true;
               break;
             }
           }
-          if (!hasLockedHiddenEditable) {
-            addEntry("WARN", "Letterpress", 'Layer "' + lName + '" is missing a locked & hidden editable group.', null);
+          if (cpHasStroke) {
+            addEntry(
+              "FAIL",
+              "LP Expand Stroke",
+              'Compound path on "' + lName + '" still has a stroke -- run Object > Expand (Stroke & Fill) before creating the compound path.',
+              cp
+            );
           }
+        }
+
+        // 2. Check Editable Group ("editable"): locked, hidden, named "editable", and in the same placement
+        var editableGrp = null;
+        for (var g = 0; g < lyr.groupItems.length; g++) {
+          var grp = lyr.groupItems[g];
+          if (/^editable$/i.test(trimStr(grp.name))) {
+            editableGrp = grp;
+            break;
+          }
+          if (!editableGrp && grp.locked && grp.hidden) {
+            editableGrp = grp;
+          }
+        }
+        if (!editableGrp && lyr.groupItems.length === 1) {
+          editableGrp = lyr.groupItems[0];
+        }
+
+        if (!editableGrp) {
+          addEntry(
+            "FAIL",
+            "LP Editable Group",
+            'Layer "' + lName + '" is missing the locked & hidden "editable" group (required to preserve live text for reproofs).',
+            null
+          );
+        } else {
+          if (editableGrp.name !== "editable") {
+            report.fixableLetterpressSetup++;
+            addEntry(
+              "WARN",
+              "LP Editable Group",
+              'Editable group on "' + lName + '" is named "' + (editableGrp.name || "<unnamed>") + '" (must be named "editable" -- 1-click Auto-Fixable).',
+              null
+            );
+          }
+          if (!editableGrp.locked || !editableGrp.hidden) {
+            report.fixableLetterpressSetup++;
+            addEntry(
+              "FAIL",
+              "LP Editable Group",
+              'Group "' + (editableGrp.name || "editable") + '" on "' + lName + '" must be LOCKED and HIDDEN (1-click Auto-Fixable).',
+              editableGrp
+            );
+          }
+          // Verify editable group is in the same placement as the compound path
+          if (cp) {
+            try {
+              var cpB = cp.geometricBounds;
+              var edB = editableGrp.geometricBounds;
+              if (cpB && edB && cpB.length === 4 && edB.length === 4) {
+                var dx = Math.abs(((cpB[0] + cpB[2]) / 2) - ((edB[0] + edB[2]) / 2));
+                var dy = Math.abs(((cpB[1] + cpB[3]) / 2) - ((edB[1] + edB[3]) / 2));
+                if (dx > 18 || dy > 18) {
+                  addEntry(
+                    "WARN",
+                    "LP Editable Group",
+                    'Editable group on "' + lName + '" appears offset from the "compound" path -- must stay in the exact same placement.',
+                    null
+                  );
+                }
+              }
+            } catch (e) {}
+          }
+        }
+
+        // 3. Flag any live visible TextFrames left outside the hidden "editable" group
+        for (var lt = 0; lt < lyr.textFrames.length; lt++) {
+          var ltf = lyr.textFrames[lt];
+          if (!ltf.hidden) {
+            addEntry(
+              "FAIL",
+              "LP Live Text",
+              'Layer "' + lName + '" still has visible live text ("' + truncateStr(ltf.contents, 28) + '") -- lock & hide "editable" group, then outline & expand into "compound".',
+              ltf
+            );
+            break;
+          }
+        }
+
+        // 4. Inspect visible paths on the layer for:
+        //    - Leftover white background rectangle path
+        //    - Pantone Spot Color swatch (no MBO CMYK/RGB process leftovers, no Bridge "UP", single matching color per layer)
+        //    - No Spot Color tints (< 100%) or opacities (< 100%)
+        //    - Overprint Fill & Overprint Stroke attributes enabled (Window > Attributes)
+        //    - Line thickness >= 0.75 pt on standalone stroked paths
+        //    - Heavy ink coverage (> 0.5 inch / 36 pt solid area)
+        var layerMissingOverprintFill = false;
+        var layerMissingOverprintStroke = false;
+        var layerMissingOverprintItem = null;
+        var layerProcessColorItem = null;
+        var layerProcessColorType = "";
+        var layerTintIssueItem = null;
+        var layerTintVal = 100;
+        var layerBridgeSwatchItem = null;
+        var layerBridgeSwatchName = "";
+        var layerMismatchSwatchItem = null;
+        var layerMismatchSwatchName = "";
+        var layerHeavyInkItem = null;
+
+        for (var piIdx = 0; piIdx < lyr.pathItems.length; piIdx++) {
+          var pItem = lyr.pathItems[piIdx];
+          if (pItem.guides) continue;
+          if (!isLayerAndParentsVisible(pItem)) continue;
+
+          var isInsideCp = ( pItem.parent && pItem.parent.typename === "CompoundPathItem" );
+
+          // Check for leftover white background rectangle path (doc/letterpress_file_setup_layers.md)
+          if (!isInsideCp && pItem.filled && isWhiteColor(pItem.fillColor)) {
+            try {
+              var pb = pItem.geometricBounds;
+              var pw = Math.abs(pb[2] - pb[0]);
+              var ph = Math.abs(pb[1] - pb[3]);
+              if (pw >= abW * 0.75 && ph >= abH * 0.75) {
+                addEntry(
+                  "FAIL",
+                  "LP Extra Path",
+                  'White background rectangle path detected on "' + lName + '" -- delete extra background paths in Letterpress.',
+                  pItem
+                );
+                continue;
+              }
+            } catch (e) {}
+          }
+
+          // Check opacity < 100% on standalone paths
+          if (!isInsideCp && pItem.opacity < 99.5) {
+            addEntry(
+              "FAIL",
+              "LP Spot Color",
+              'Path on "' + lName + '" has ' + Math.round(pItem.opacity) + '% opacity -- never use opacities or screens of spot colors in Letterpress.',
+              pItem
+            );
+          }
+
+          // Check Overprint Fill & Overprint Stroke (doc/letterpress_file_setup_layers.md & details.md)
+          if (pItem.filled && pItem.fillColor && pItem.fillColor.typename !== "NoColor") {
+            if (!pItem.fillOverprint) {
+              layerMissingOverprintFill = true;
+              if (!layerMissingOverprintItem) layerMissingOverprintItem = isInsideCp ? pItem.parent : pItem;
+            }
+          }
+          if (pItem.stroked && pItem.strokeColor && pItem.strokeColor.typename !== "NoColor") {
+            if (!pItem.strokeOverprint) {
+              layerMissingOverprintStroke = true;
+              if (!layerMissingOverprintItem) layerMissingOverprintItem = isInsideCp ? pItem.parent : pItem;
+            }
+          }
+
+          // Check Line Thickness >= 0.75 pt on standalone stroked paths (doc/letterpress_file_setup_details.md)
+          if (!isInsideCp && pItem.stroked && pItem.strokeWeight > 0 && pItem.strokeWeight + 0.01 < MIN_LETTERPRESS_LINE_PT) {
+            hadThinLineIssue = true;
+            addEntry(
+              "FAIL",
+              "LP Line Thickness",
+              'Line/path on "' + lName + '" has ' + pItem.strokeWeight.toFixed(2).replace(/\.?0+$/, "") + 'pt stroke (< 0.75pt Letterpress minimum -- thin lines wash off plates).',
+              pItem
+            );
+          }
+
+          // Check Heavy Ink Coverage (> 0.5" x 0.5" solid filled standalone shape) (doc/wedding_letterpress_color_management.md)
+          if (!isInsideCp && !layerHeavyInkItem && pItem.filled && !pItem.clipping) {
+            try {
+              var hb = pItem.geometricBounds;
+              var hw = Math.abs(hb[2] - hb[0]);
+              var hh = Math.abs(hb[1] - hb[3]);
+              if (hw > HEAVY_INK_COVERAGE_PTS && hh > HEAVY_INK_COVERAGE_PTS) {
+                layerHeavyInkItem = pItem;
+              }
+            } catch (e) {}
+          }
+
+          // Inspect Fill / Stroke Color for Spot Color compliance (doc/wedding_letterpress_color_management.md)
+          var colToCheck = (pItem.filled && pItem.fillColor && pItem.fillColor.typename !== "NoColor")
+            ? pItem.fillColor
+            : ((pItem.stroked && pItem.strokeColor && pItem.strokeColor.typename !== "NoColor") ? pItem.strokeColor : null);
+
+          if (colToCheck) {
+            var cType = colToCheck.typename;
+            if (cType === "CMYKColor" || cType === "RGBColor" || cType === "GrayColor") {
+              if (!isWhiteColor(colToCheck) && !layerProcessColorItem) {
+                layerProcessColorItem = isInsideCp ? pItem.parent : pItem;
+                layerProcessColorType = cType.replace("Color", "");
+              }
+            } else if (cType === "SpotColor") {
+              if (colToCheck.tint < 99.5 && !layerTintIssueItem) {
+                layerTintIssueItem = isInsideCp ? pItem.parent : pItem;
+                layerTintVal = Math.round(colToCheck.tint);
+              }
+              var spObjName = (colToCheck.spot && colToCheck.spot.name) ? colToCheck.spot.name : "";
+              if (/\bUP\b|UP$/i.test(spObjName)) {
+                if (!layerBridgeSwatchItem) {
+                  layerBridgeSwatchItem = isInsideCp ? pItem.parent : pItem;
+                  layerBridgeSwatchName = spObjName;
+                }
+              } else {
+                var mappedCode = extractPantoneLayerCodeFromSpotName(spObjName);
+                if (mappedCode && mappedCode.toLowerCase() !== lName.toLowerCase() && !layerMismatchSwatchItem) {
+                  layerMismatchSwatchItem = isInsideCp ? pItem.parent : pItem;
+                  layerMismatchSwatchName = spObjName + " -> " + mappedCode;
+                }
+              }
+            }
+          }
+        }
+
+        if (layerProcessColorItem) {
+          hadSpotSwatchIssue = true;
+          addEntry(
+            "FAIL",
+            "LP Spot Color",
+            'Process ' + layerProcessColorType + ' color detected on "' + lName + '" -- MBO converts colors to CMYK; you must apply the Pantone Spot Color swatch.',
+            layerProcessColorItem
+          );
+        }
+        if (layerBridgeSwatchItem) {
+          hadSpotSwatchIssue = true;
+          addEntry(
+            "FAIL",
+            "LP Spot Color",
+            'Pantone Bridge CMYK swatch ("' + layerBridgeSwatchName + '") used on Letterpress layer "' + lName + '" -- use Solid Uncoated ("U") spot swatch.',
+            layerBridgeSwatchItem
+          );
+        }
+        if (layerTintIssueItem) {
+          hadSpotSwatchIssue = true;
+          addEntry(
+            "FAIL",
+            "LP Spot Color",
+            'Spot color tint is ' + layerTintVal + '% on "' + lName + '" -- never use screens, tints (< 100%), or opacities of spot colors in Letterpress.',
+            layerTintIssueItem
+          );
+        }
+        if (layerMismatchSwatchItem) {
+          hadSpotSwatchIssue = true;
+          addEntry(
+            "FAIL",
+            "LP Layer Color",
+            'Item on layer "' + lName + '" uses mismatched swatch (' + layerMismatchSwatchName + ') -- all items on a layer must match the layer\'s Pantone code.',
+            layerMismatchSwatchItem
+          );
+        }
+        if (layerMissingOverprintFill || layerMissingOverprintStroke) {
+          hadOverprintIssue = true;
+          report.fixableLetterpressSetup++;
+          var missingWhich = (layerMissingOverprintFill && layerMissingOverprintStroke)
+            ? "Overprint Fill & Overprint Stroke"
+            : (layerMissingOverprintFill ? "Overprint Fill" : "Overprint Stroke");
+          addEntry(
+            "FAIL",
+            "LP Overprint",
+            'Missing "' + missingWhich + '" on layer "' + lName + '" (Window > Attributes -- prevents plate knockouts; 1-click Auto-Fixable).',
+            layerMissingOverprintItem
+          );
+        }
+        if (layerHeavyInkItem) {
+          addEntry(
+            "WARN",
+            "LP Ink Coverage",
+            'Heavy solid ink area (> 0.5") detected on "' + lName + '" -- avoid heavy coverage on the same plate as thin type/lines.',
+            layerHeavyInkItem
+          );
         }
       }
 
-      if (badLayerNames.length > 0) {
-        addEntry("FAIL", "Letterpress", "Extra or improperly named layer(s) (must be Pantone code, no spaces, ending in 'U'): " + badLayerNames.join(", "), null);
-      } else if (colorLayerCount > 0) {
-        addEntry("PASS", "Letterpress", "All " + colorLayerCount + " layer(s) follow Pantone naming (no spaces, capital 'U').", null);
+      // Summary checks across all Letterpress layers:
+      // 1. Maximum 3 spot colors per card (doc/wedding_letterpress_color_management.md)
+      if (colorLayerCount > MAX_LETTERPRESS_COLORS) {
+        addEntry(
+          "FAIL",
+          "LP Color Limit",
+          "Document has " + colorLayerCount + " Pantone color layers (" + validColorLayerNames.join(", ") + ") -- maximum allowed for Wedding Letterpress is 3 colors.",
+          null
+        );
+      } else if (badLayerErrors.length === 0 && colorLayerCount > 0) {
+        addEntry(
+          "PASS",
+          "LP Layers",
+          "All " + colorLayerCount + " color layer(s) (" + validColorLayerNames.join(", ") + ") follow Minted Pantone naming & <= 3 color limit.",
+          null
+        );
+      }
+
+      if (colorLayerCount > 0 && !hadSpotSwatchIssue) {
+        addEntry("PASS", "LP Spot Color", "All Letterpress artwork uses 100% Solid Uncoated Pantone Spot swatches matching each layer.", null);
+      }
+      if (colorLayerCount > 0 && !hadOverprintIssue) {
+        addEntry("PASS", "LP Overprint", "Overprint Fill / Overprint Stroke attributes are enabled across all Letterpress layers.", null);
+      }
+      if (colorLayerCount > 0 && !hadThinLineIssue) {
+        addEntry("PASS", "LP Line Thickness", "All standalone lines/strokes meet the >= 0.75 pt Letterpress plate minimum.", null);
+      }
+
+      // 2. 1-Color BlindDeboss QC Alert (doc/wedding_letterpress_color_management.md)
+      if (colorLayerCount === 1 && validColorLayerNames[0] === "BlindDeboss") {
+        addEntry(
+          "WARN",
+          "LP Blind Deboss",
+          '1-color Letterpress card is "BlindDeboss" only (no ink) -- QC must inform customer that the card will be pressed without Pantone ink.',
+          null
+        );
+      } else if (colorLayerCount > 1 && hasBlindDebossLayer) {
+        // Overlapping Blind Deboss + Ink (doc/letterpress_file_setup_details.md)
+        addEntry(
+          "WARN",
+          "LP Blind Deboss",
+          'Multi-color card includes "BlindDeboss" -- verify Output Preview (uncheck all except Blind Deboss) shows zero knockout spaces.',
+          null
+        );
       }
 
       if (doc.artboards.length > 1) {
@@ -1417,7 +2019,9 @@
     var fixedTracking = 0;
     var fixedJoins = 0;
     var fixedWhiteStrokes = 0;
+    var fixedLpSetup = 0;
     var isCFT = (productMode === "Custom Foil Text");
+    var isLetterpress = (productMode === "Standard Letterpress");
 
     for (var t = 0; t < doc.textFrames.length; t++) {
       var tf = doc.textFrames[t];
@@ -1468,9 +2072,9 @@
           var fSpec = lookupMintedFontSpec(ca.textFont);
 
           if (isWhiteColor(ca.fillColor)) {
-            var reqWSt = (fSpec.matched && fSpec.minStroke > MIN_WHITE_TEXT_STROKE)
-              ? fSpec.minStroke
-              : MIN_WHITE_TEXT_STROKE;
+            var reqWSt = isLetterpress
+              ? getLetterpressMinStroke(fSpec.name, fSpec)
+              : ((fSpec.matched && fSpec.minStroke > MIN_WHITE_TEXT_STROKE) ? fSpec.minStroke : MIN_WHITE_TEXT_STROKE);
             var hasSt = false;
             try { hasSt = (ca.strokeColor && ca.strokeColor.typename !== "NoColor"); } catch (e) {}
             var curWSt = (hasSt && ca.strokeWeight) ? ca.strokeWeight : 0;
@@ -1484,6 +2088,13 @@
                 frameWhiteFixed = true;
               } catch (e) {}
             }
+          }
+
+          if (isLetterpress) {
+            try {
+              ca.overprintFill = true;
+              if (ca.strokeWeight > 0) ca.overprintStroke = true;
+            } catch (e) {}
           }
 
           if (fSpec.isScript) {
@@ -1505,13 +2116,75 @@
       } catch (e) {}
     }
 
+    // 4. Letterpress 1-Click Auto-Fix: Overprint Fill/Stroke + "compound" & "editable" naming/locking
+    if (isLetterpress) {
+      for (var lp = 0; lp < doc.layers.length; lp++) {
+        var lyr = doc.layers[lp];
+        if (lyr.name === SAFETY_GUIDE_LAYER_NAME || isDieCutShapeLayerName(lyr.name)) continue;
+        if (!isValidLetterpressLayerName(lyr.name)) continue;
+
+        try {
+          // Ensure CompoundPathItem is named "compound"
+          for (var ci = 0; ci < lyr.compoundPathItems.length; ci++) {
+            var cp = lyr.compoundPathItems[ci];
+            if (cp.pathItems.length > 0 && cp.pathItems[0].guides) continue;
+            if (!cp.locked && !cp.hidden && cp.name !== "compound") {
+              cp.name = "compound";
+              fixedLpSetup++;
+            }
+            break;
+          }
+
+          // Ensure Editable Group is named "editable", hidden, and locked
+          for (var gi = 0; gi < lyr.groupItems.length; gi++) {
+            var grp = lyr.groupItems[gi];
+            if (/^editable$/i.test(trimStr(grp.name)) || (grp.locked && grp.hidden)) {
+              var wasLocked = grp.locked;
+              if (grp.name !== "editable") {
+                grp.locked = false;
+                grp.name = "editable";
+                fixedLpSetup++;
+              }
+              if (!grp.hidden) {
+                grp.locked = false;
+                grp.hidden = true;
+                fixedLpSetup++;
+              }
+              if (!wasLocked || !grp.locked) {
+                grp.locked = true;
+                fixedLpSetup++;
+              }
+              break;
+            }
+          }
+
+          // Enable Overprint Fill & Overprint Stroke on all visible non-guide paths on the layer
+          var layerOverprintFixed = false;
+          for (var pi = 0; pi < lyr.pathItems.length; pi++) {
+            var p = lyr.pathItems[pi];
+            if (p.guides || !isLayerAndParentsVisible(p)) continue;
+            if (p.filled && p.fillColor && p.fillColor.typename !== "NoColor" && !p.fillOverprint) {
+              p.fillOverprint = true;
+              layerOverprintFixed = true;
+            }
+            if (p.stroked && p.strokeColor && p.strokeColor.typename !== "NoColor" && !p.strokeOverprint) {
+              p.strokeOverprint = true;
+              layerOverprintFixed = true;
+            }
+          }
+          if (layerOverprintFixed) fixedLpSetup++;
+        } catch (e) {}
+      }
+    }
+
     app.redraw();
     return {
       spaces: fixedSpaces,
       primes: fixedPrimes,
       tracking: fixedTracking,
       joins: fixedJoins,
-      whiteStrokes: fixedWhiteStrokes
+      whiteStrokes: fixedWhiteStrokes,
+      lpSetup: fixedLpSetup
     };
   }
 
@@ -1588,7 +2261,7 @@
     } catch (e) {}
   }
 
-  var dlg = new Window("palette", "Minted Checklist Preflight & Auto-Fixer  (Always Open)");
+  var dlg = new Window("palette", "Minted Checklist Preflight & Auto-Fixer by Jhayson Quirao");
   dlg.orientation = "column";
   dlg.alignChildren = ["fill", "top"];
   dlg.spacing = 12;
@@ -1938,7 +2611,8 @@
       currentAudit.fixablePrimeMarks +
       currentAudit.fixableScriptTracking +
       currentAudit.fixableScriptStrokeJoins +
-      currentAudit.fixableWhiteStrokes;
+      currentAudit.fixableWhiteStrokes +
+      currentAudit.fixableLetterpressSetup;
 
     // Update KPI Scorecards with theme-aware colors
     cardFail.value.text = String(currentAudit.failCount);
@@ -2060,7 +2734,8 @@
         "Quotes/Primes: " + fixed.primes + "  |  " +
         "Script Tracking: " + fixed.tracking + "  |  " +
         "White >=0.1pt Stroke: " + fixed.whiteStrokes + "  |  " +
-        "CFT Joins: " + fixed.joins;
+        "CFT Joins: " + fixed.joins + "  |  " +
+        "LP Overprint/Setup: " + (fixed.lpSetup || 0);
     },
     selectAllFlagged: function () {
       if (!currentAudit || currentAudit.offendingItems.length === 0) return;
@@ -2234,11 +2909,31 @@
       body: "I noticed your interest in adding a liner to your order. Please note that we're unable to add a liner after the order has been placed. However, you can place a separate order for your liner at https://www.minted.com/search?s=liner&feature=search&event=type&value=liner. You can reach us at minted.com/help to assist you with your order."
     },
     {
-      title: "19. [REFERENCE] Product Limitations Summary",
+      title: "19. Letterpress & Digital Items In Order (Pantone Bridge)",
+      body: "Please note that your letterpress item(s) will be printed using Pantone spot ink, while your coordinating non-letterpress item(s) will be digitally printed using the closest CMYK Pantone Bridge equivalent. Because different printing processes and inks are used, slight color variations may occur between your letterpress and digitally printed pieces."
+    },
+    {
+      title: "20. 1-Color Blind Deboss Letterpress Note (No Ink)",
+      body: "Please note that your card is set up with Blind Deboss, which presses your design into the paper without using ink. If you intended for your card to be printed with Pantone ink instead, please request a change and let me know which color from our Wedding Letterpress swatch library you would like to use."
+    },
+    {
+      title: "21. [REFERENCE] Letterpress Layer Setup & Exceptions",
+      body: "=== LAYER NAMING & 3 EXCEPTIONS (doc/letterpress_file_setup_layers.md) ===\r\n\u2022 Separate layer for each Pantone spot color (max 3 colors per card).\r\n\u2022 Name each layer with its Pantone code, NO spaces, ending in 'U' (e.g. 7764U, 2178U, 2041U).\r\n\u2022 3 NON-STANDARD EXCEPTION NAMES (memorize these!):\r\n   1) Neutral Black ('Soft Black' on site) -> NeutralBlackU\r\n   2) Warm Gray ('Graphite' on site)       -> WarmGray11U\r\n   3) Blind Deboss (NO 'U' in layer name!) -> BlindDeboss\r\n\u2022 Die-Cut Shape Layer: If ordered with a shape, the shape layer must be at the VERY TOP above Pantone layers.\r\n\r\n=== LAYER STRUCTURE ('compound' + 'editable') ===\r\n\u2022 Delete background layer & white background rectangles; move guides to bottom of one color layer.\r\n\u2022 Group live text + design elements and name it 'editable'; duplicate in exact same position; LOCK & HIDE original 'editable' group.\r\n\u2022 In new group: Outline text -> Object > Expand (Stroke & Fill, repeat until no stroke remains) -> Make Compound Path named 'compound' (unlocked & visible, NO stroke).\r\n\u2022 Enable Overprint Fill & Overprint Stroke on each color layer."
+    },
+    {
+      title: "22. [REFERENCE] Letterpress Details, Strokes & Overprint",
+      body: "=== LINE THICKNESS & TYPE (doc/letterpress_file_setup_details.md) ===\r\n\u2022 Line Thickness: All lines must be >= 0.75 pt (thin lines wash off plates).\r\n\u2022 Font Size: Never use text smaller than Minted minimums (strict must for Letterpress).\r\n\u2022 Font Strokes: Add >= 0.1 pt stroke to most regular fonts; thicker stroke on thin/script fonts.\r\n\u2022 Common Font Minimum Strokes:\r\n   - Engravers MT:   0.1 pt stroke\r\n   - Mrs. Eaves:     0.2 pt stroke\r\n   - Burgues Script: 0.3 pt stroke\r\n\u2022 Knockout Type: Must be 2+ points larger than Minted minimum font size + add stroke.\r\n\r\n=== OVERPRINTING, TRAPPING & BLIND DEBOSS ===\r\n\u2022 Dark colors should be at the top of the layers, light colors at the bottom.\r\n\u2022 Check Overprint Fill & Overprint Stroke in Window > Attributes to avoid plate knockouts & registration gaps.\r\n\u2022 Trapping: When adjacent colors should NOT overlap, build in space so shifting doesn't cause overlap.\r\n\u2022 Overlapping Blind Deboss: All new vector/compound objects need Overprint Fill; text with stroke needs Overprint Fill & Overprint Stroke. In Acrobat Output Preview, uncheck all colors except Blind Deboss to verify zero knockouts."
+    },
+    {
+      title: "23. [REFERENCE] Letterpress Color Management & Pantone Bridge",
+      body: "=== SPOT COLORS & INK COVERAGE (doc/wedding_letterpress_color_management.md) ===\r\n\u2022 Max 3 spot colors per card from the 59-color Minted Wedding Letterpress Solid Uncoated ('U') library.\r\n\u2022 MBO converts colors to CMYK -- ALWAYS re-apply the Pantone Spot swatch using Recolor Artwork.\r\n\u2022 NEVER use screens, tints (< 100%), or opacities (< 100%) of spot colors.\r\n\u2022 Heavy Ink Coverage (> 1/2 inch / 0.5\"): Avoid when possible, especially on the same color layer as thin lines or type.\r\n\r\n=== PANTONE BRIDGE ('UP') & ASSOCIATED ORDERS ===\r\n\u2022 Wedding Letterpress cards use Solid Uncoated Spot swatches ('U', e.g. Matte Silver 877 U -> layer '877U').\r\n\u2022 Non-Letterpress matching digital cards in the same/associated order use CMYK Bridge swatches ('UP', e.g. Matte Silver 877 UP).\r\n\u2022 Color Mode: Full Letterpress items can be RGB or CMYK; digital Bridge items MUST be CMYK.\r\n\u2022 Always check for associated orders and include the 'Letterpress & Digital Items In Order' QC note when mixing Letterpress and CMYK Bridge items."
+    },
+    {
+      title: "24. [REFERENCE] Product Limitations Summary",
       body: "=== APPLIES TO ALL CARDS ===\r\n\u2022 Cannot change card format/size or card shape\r\n\u2022 Cannot use design from a different community artist\r\n\u2022 Cannot add/remove backer printing without price adjustment (except Thank You cards)\r\n\u2022 No back-of-card printing on ANY Letterpress card\r\n\u2022 Foil color can only be changed on Round 1 (reach out to TL/SME if requested post-proof)\r\n\u2022 Cannot create QR code for non-Minted website\r\n\r\n=== LOGO & DISNEY & PYOD ===\r\n\u2022 Cannot remove or edit Minted logo on standard or All-In-One cards (Black/White only)\r\n\u2022 Disney: Never edit/move/resize/recolor Disney artwork; Disney logo color can only change for visibility\r\n\u2022 PYOD: No edits beyond exposure/saturation/tint; no conversion to CFT/Letterpress; remove artist name from Minted logo (except Wedding/Sub-Wedding)\r\n\r\n=== FOIL / AIO / POSTCARDS ===\r\n\u2022 Standard Foil Pressed: Cannot edit/remove/move/add foil elements, no foil on BOC, no multiple foil colors\r\n\u2022 All-In-One (AIO): Portrait only, available in Foil-Press (NOT CFT or Letterpress), RCP textbox cannot be moved or styled"
     },
     {
-      title: "20. [REFERENCE] Proofing & Punctuation Guide",
+      title: "25. [REFERENCE] Proofing & Punctuation Guide",
       body: "=== DATES & TIMES ===\r\n\u2022 No comma between Month/Holiday and Year: 'August 2011', 'Christmas 2005'\r\n\u2022 Use comma after Day of Week: 'Wednesday, August 31, and...'\r\n\u2022 No comma in inverted dates: '19 January 1996'\r\n\u2022 'o\'clock' ONLY on exact hours ('five o\'clock'); never 'half past four o\'clock'\r\n\u2022 'Half past' has NO hyphen\r\n\u2022 Spelled-out Year & Time hyphens must be consistent ('five-thirty' + 'twenty twenty-three')\r\n\r\n=== ADDRESSES & REGISTRIES ===\r\n\u2022 1-Line Address: '12 Meadowbrook Ln., Phoenixville, PA 19460'\r\n\u2022 2-Line Address: NO comma at end of street line ('12 Meadowbrook Ln' / 'Phoenixville, PA 19460')\r\n\u2022 Registries: 'Babylist', 'buybuyBaby', 'Bed Bath & Beyond', 'Williams-Sonoma', 'Crate and Barrel'"
     }
   ];
