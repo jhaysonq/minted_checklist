@@ -10,17 +10,19 @@
  *   3. Straight Prime Marks (' / ") vs Curly Quotes/Apostrophes (In-place auto-fixable!)
  *   4. Date vs. Day-of-Week Calendar Verification (e.g., "Saturday, Oct 14, 2026")
  *   5. Unedited Stock / Template Placeholder Text Detection
- *   6. Overset / Cut-Off Area Text Detection
- *   7. Hyphenated / Broken Words Across Line Breaks
- *   8. Zip Code (4-digit / missing leading 0), Phone Digits & Website URL Extractor
- *   9. Minimum Font Size Check (6pt standard / 7pt CFT)
- *  10. Script Font Tracking = 0 Check (Auto-fixable!)
- *  11. 0.225" Artboard Safety Margin Check + 1-Click Visual Safety Guides Toggle
- *  12. Near-Duplicate CMYK Color Consistency Check (FOC vs BOC color drift)
- *  13. Photo Effective Resolution (>= 240 PPI) & Missing/Broken Links Check
- *  14. Custom Foil Text (CFT): id:foil_artwork visibility, live text check,
+ *   6. Repeated Words & Common Stationery Typo Detection
+ *   7. 1-Click Native Illustrator Spell Check Integration ("Check Spelling...")
+ *   8. Overset / Cut-Off Area Text Detection
+ *   9. Hyphenated / Broken Words Across Line Breaks
+ *  10. Zip Code (4-digit / missing leading 0), Phone Digits & Website URL Extractor
+ *  11. Minimum Font Size Check (6pt standard / 7pt CFT)
+ *  12. Script Font Tracking = 0 Check (Auto-fixable!)
+ *  13. 0.225" Artboard Safety Margin Check + 1-Click Visual Safety Guides Toggle
+ *  14. Near-Duplicate CMYK Color Consistency Check (FOC vs BOC color drift)
+ *  15. Photo Effective Resolution (>= 240 PPI) & Missing/Broken Links Check
+ *  16. Custom Foil Text (CFT): id:foil_artwork visibility, live text check,
  *      rounded stroke joins on script fonts, and non-foil FOIL swatch misuse
- *  15. Standard Letterpress (Layers, Details & Color Management):
+ *  17. Standard Letterpress (Layers, Details & Color Management):
  *      - Pantone layer naming (no spaces, capital U) + 3 official exceptions:
  *        NeutralBlackU, WarmGray11U, and BlindDeboss (no "U")
  *      - Optional Shape (die-cut) layer allowed at the very top above Pantone layers
@@ -32,13 +34,15 @@
  *        no tints/screens/opacities < 100%, single matching Pantone swatch per layer)
  *      - Letterpress font strokes (>= 0.1pt general, 0.3pt Burgues Script, 0.2pt Mrs. Eaves,
  *        0.1pt Engravers MT) & Knockout Type (+2pt minimum size + stroke)
- *  16. Photo Mount: Foil layer visibility & 0.225" photo safety guide helper
+ *  18. Photo Mount: Foil layer visibility & 0.225" photo safety guide helper
  *
  * HOW TO USE IN ADOBE ILLUSTRATOR:
  *   1. Open your design file (.ai) in Illustrator.
  *   2. Go to File > Scripts > Other Script... (Ctrl+F12 / Cmd+F12) and select
  *      `minted_checklist_preflight_illustrator_automation.jsx`.
- *   3. Double-click any flagged row in the table to Select & Zoom right to it!
+ *   3. Double-click any flagged row in the table (or click "Zoom & Highlight Text")
+ *      to Select, Zoom, and Highlight the exact offending text right on the artboard!
+ *   4. Click "Check Spelling..." to run Illustrator's native dictionary spell check.
  * ============================================================================
  */
 
@@ -687,9 +691,10 @@
           var actualDayName = days[dt.getDay()];
           if (actualDayName !== statedDayName) {
             var capActual = actualDayName.charAt(0).toUpperCase() + actualDayName.slice(1);
-            mismatches.push(
-              '"' + match[0] + '" -> ' + match[2] + " " + dayNum + ", " + yearNum + " is actually a " + capActual
-            );
+            mismatches.push({
+              message: '"' + match[0] + '" -> ' + match[2] + " " + dayNum + ", " + yearNum + " is actually a " + capActual,
+              rawMatch: match[0]
+            });
           }
         }
       }
@@ -704,7 +709,66 @@
     var badZipRegex = /\b(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\s+(\d{4})\b(?!\d)/g;
     var zm;
     while ((zm = badZipRegex.exec(text)) !== null) {
-      issues.push('4-digit Zip Code "' + zm[0] + '" (check for missing digit or leading 0)');
+      issues.push({
+        message: '4-digit Zip Code "' + zm[0] + '" (check for missing digit or leading 0)',
+        rawMatch: zm[0]
+      });
+    }
+    return issues;
+  }
+
+  // Checks for accidental repeated words (e.g., "in the the garden" or "at at 5:00")
+  function checkRepeatedWords(text) {
+    var issues = [];
+    var repeatRegex = /\b(the|in|at|to|of|for|on|and|with|is|it|you|we|our|your|that|this)\s+\1\b/ig;
+    var rm;
+    while ((rm = repeatRegex.exec(text)) !== null) {
+      issues.push({
+        message: 'Accidental repeated word: "' + rm[0] + '"',
+        rawMatch: rm[0]
+      });
+    }
+    return issues;
+  }
+
+  // Common stationery and wedding typography spelling errors
+  var COMMON_STATIONERY_TYPOS = {
+    "accomodate": "accommodate",
+    "accomodation": "accommodation",
+    "accomodations": "accommodations",
+    "seperate": "separate",
+    "recieve": "receive",
+    "recieved": "received",
+    "untill": "until",
+    "occured": "occurred",
+    "defanitely": "definitely",
+    "definitly": "definitely",
+    "tommorow": "tomorrow",
+    "tommorrow": "tomorrow",
+    "fourty": "forty",
+    "truely": "truly",
+    "restaraunt": "restaurant",
+    "febuary": "february",
+    "wedensday": "wednesday",
+    "embarass": "embarrass",
+    "millenium": "millennium",
+    "greatfully": "gratefully",
+    "attendence": "attendance",
+    "ceromony": "ceremony"
+  };
+
+  function checkCommonTypos(text) {
+    var issues = [];
+    var wordRegex = /\b[A-Za-z]{3,}\b/g;
+    var wm;
+    while ((wm = wordRegex.exec(text)) !== null) {
+      var lower = wm[0].toLowerCase();
+      if (COMMON_STATIONERY_TYPOS.hasOwnProperty(lower)) {
+        issues.push({
+          message: 'Possible misspelling: "' + wm[0] + '" -> did you mean "' + COMMON_STATIONERY_TYPOS[lower] + '"?',
+          rawMatch: wm[0]
+        });
+      }
     }
     return issues;
   }
@@ -725,7 +789,8 @@
     while ((m = monthYearCommaRegex.exec(text)) !== null) {
       findings.push({
         category: "Proof Guide / Date",
-        message: 'No comma needed between month/holiday and year: "' + m[1] + ", " + m[2] + '" -> "' + m[1] + " " + m[2] + '"'
+        message: 'No comma needed between month/holiday and year: "' + m[1] + ", " + m[2] + '" -> "' + m[1] + " " + m[2] + '"',
+        rawMatch: m[1] + ", " + m[2]
       });
     }
 
@@ -734,7 +799,8 @@
     while ((m = invertedDateCommaRegex.exec(text)) !== null) {
       findings.push({
         category: "Proof Guide / Date",
-        message: 'No comma needed in inverted date: "' + m[0] + '" -> "' + m[1] + " " + m[2] + " " + m[3] + '"'
+        message: 'No comma needed in inverted date: "' + m[0] + '" -> "' + m[1] + " " + m[2] + " " + m[3] + '"',
+        rawMatch: m[0]
       });
     }
 
@@ -743,7 +809,8 @@
     while ((m = twoLineAddrCommaRegex.exec(text)) !== null) {
       findings.push({
         category: "Proof Guide / Address",
-        message: '2-line address should not have a comma at the end of the street line: "' + trimStr(m[1]) + ',"'
+        message: '2-line address should not have a comma at the end of the street line: "' + trimStr(m[1]) + ',"',
+        rawMatch: m[1] + ","
       });
     }
 
@@ -752,7 +819,8 @@
         /\b(?:fifteen|twenty|thirty|forty|forty[\s\-]?five|fifty)\s+o['\u2019]clock\b/i.test(text)) {
       findings.push({
         category: "Proof Guide / Time",
-        message: "\"o'clock\" should only be used with exact hours (never with \"half past\" or minutes)."
+        message: "\"o'clock\" should only be used with exact hours (never with \"half past\" or minutes).",
+        rawMatch: "o'clock"
       });
     }
 
@@ -760,7 +828,8 @@
     if (/\bhalf-past\b/i.test(text)) {
       findings.push({
         category: "Proof Guide / Time",
-        message: '"Half past" are separate words and should not have a hyphen ("half-past" -> "half past").'
+        message: '"Half past" are separate words and should not have a hyphen ("half-past" -> "half past").',
+        rawMatch: "half-past"
       });
     }
 
@@ -768,25 +837,29 @@
     if (/\bWilliams\s+Sonoma\b/i.test(text)) {
       findings.push({
         category: "Proof Guide / Registry",
-        message: 'Registry formatting: "Williams Sonoma" should be hyphenated as "Williams-Sonoma".'
+        message: 'Registry formatting: "Williams Sonoma" should be hyphenated as "Williams-Sonoma".',
+        rawMatch: "Williams Sonoma"
       });
     }
     if (/\bCrate\s*&\s*Barrel\b/i.test(text)) {
       findings.push({
         category: "Proof Guide / Registry",
-        message: 'Registry formatting: "Crate & Barrel" should be spelled out as "Crate and Barrel".'
+        message: 'Registry formatting: "Crate & Barrel" should be spelled out as "Crate and Barrel".',
+        rawMatch: "Crate & Barrel"
       });
     }
     if (/\bBed\s+Bath\s+and\s+Beyond\b/i.test(text)) {
       findings.push({
         category: "Proof Guide / Registry",
-        message: 'Registry formatting: "Bed Bath and Beyond" should use ampersand: "Bed Bath & Beyond".'
+        message: 'Registry formatting: "Bed Bath and Beyond" should use ampersand: "Bed Bath & Beyond".',
+        rawMatch: "Bed Bath and Beyond"
       });
     }
     if (/\bbuy\s+buy\s+baby\b/i.test(text)) {
       findings.push({
         category: "Proof Guide / Registry",
-        message: 'Registry formatting: "buy buy baby" should be formatted as "buybuyBaby".'
+        message: 'Registry formatting: "buy buy baby" should be formatted as "buybuyBaby".',
+        rawMatch: "buy buy baby"
       });
     }
 
@@ -875,13 +948,88 @@
     return false;
   }
 
-  // Zooms and selects a specific PageItem on the Illustrator canvas
-  function selectAndZoomToItem(item) {
+  // Safely attempts to highlight/select a specific text substring inside a TextFrame in Illustrator UI
+  function highlightTextInFrame(tf, targetSubstr) {
+    if (!tf || tf.typename !== "TextFrame" || !targetSubstr) return false;
+    try {
+      var raw = tf.contents || "";
+      if (!raw) return false;
+
+      // Unlock item and its ancestor layers/groups if locked so text selection is permitted
+      if (tf.locked) {
+        try { tf.locked = false; } catch (eL1) {}
+      }
+      if (tf.layer && tf.layer.locked) {
+        try { tf.layer.locked = false; } catch (eL2) {}
+      }
+      var p = tf.parent;
+      while (p && p.typename !== "Document") {
+        if (p.hidden) { try { p.hidden = false; } catch (eH) {} }
+        if (p.locked) { try { p.locked = false; } catch (eLK) {} }
+        p = p.parent;
+      }
+
+      var idx = raw.indexOf(targetSubstr);
+      if (idx === -1) {
+        idx = raw.toLowerCase().indexOf(targetSubstr.toLowerCase());
+      }
+      if (idx === -1) return false;
+
+      var targetLen = targetSubstr.length;
+
+      // Method 1: Illustrator native textRange start & length selection
+      try {
+        var tr = tf.textRange;
+        tr.start = idx;
+        tr.length = targetLen;
+        tr.select(false);
+        return true;
+      } catch (e1) {}
+
+      // Method 2: Characters collection subrange selection
+      try {
+        var chars = tf.textRange.characters;
+        if (chars && idx >= 0 && idx < chars.length) {
+          var chRange = chars[idx];
+          chRange.length = targetLen;
+          chRange.select(false);
+          return true;
+        }
+      } catch (e2) {}
+
+      // Method 3: Word-level match via words collection
+      try {
+        var words = tf.words;
+        if (words && words.length > 0) {
+          var cleanTarget = trimStr(targetSubstr).toLowerCase();
+          for (var w = 0; w < words.length; w++) {
+            var wTxt = trimStr(words[w].contents || "").toLowerCase();
+            if (wTxt === cleanTarget || (cleanTarget.length > 2 && wTxt.indexOf(cleanTarget) !== -1)) {
+              words[w].select(false);
+              return true;
+            }
+          }
+        }
+      } catch (e3) {}
+    } catch (eGlobal) {}
+
+    return false;
+  }
+
+  // Zooms and selects a specific PageItem on the Illustrator canvas, highlighting the target text if applicable
+  function selectAndZoomToItem(item, targetSubstr) {
     if (!item) return;
     syncActiveDocument();
     try {
+      if (item.locked) {
+        try { item.locked = false; } catch (eL1) {}
+      }
+      if (item.layer && item.layer.locked) {
+        try { item.layer.locked = false; } catch (eL2) {}
+      }
+
       doc.selection = null;
-      item.selected = true;
+
       var b = item.geometricBounds; // [left, top, right, bottom]
       if (b && b.length === 4) {
         var ab = findContainingArtboard(b);
@@ -895,6 +1043,18 @@
         var targetZoom = Math.min(Math.max(300 / w, 1.2), 6.0);
         doc.views[0].zoom = targetZoom;
       }
+
+      var textHighlighted = false;
+      if (item.typename === "TextFrame" && targetSubstr) {
+        textHighlighted = highlightTextInFrame(item, targetSubstr);
+      }
+
+      if (!textHighlighted) {
+        try {
+          item.selected = true;
+        } catch (eSel) {}
+      }
+
       app.redraw();
     } catch (e) {}
   }
@@ -971,14 +1131,15 @@
       detectedURLs: []
     };
 
-    function addEntry(status, category, message, item) {
+    function addEntry(status, category, message, item, targetText) {
       var loc = item ? getItemLocationLabel(item) : "Document";
       report.entries.push({
         status: status,
         category: category,
         message: message,
         location: loc,
-        item: item || null
+        item: item || null,
+        targetText: targetText || null
       });
       if (status === "FAIL") report.failCount++;
       else if (status === "WARN") report.warnCount++;
@@ -1018,6 +1179,7 @@
     var hadPrimeMarks = false;
     var hadDateMismatches = false;
     var hadPlaceholders = false;
+    var hadSpellIssues = false;
     var hadOverset = false;
     var hadSmallFont = false;
     var hadSmallStroke = false;
@@ -1054,40 +1216,58 @@
       }
 
       // 2b. Double spaces or extra space before punctuation
-      if (/ {2,}/.test(raw) || / +[,.;!?]/.test(raw)) {
+      var spaceMatch = raw.match(/ {2,}| +[,.;!?]/);
+      if (spaceMatch) {
         hadDoubleSpaces = true;
         if (canAutoFixFrame) report.fixableDoubleSpaces++;
-        addEntry("FAIL", "Text / Spaces", 'Extra space(s) in: "' + snippet + '"', tf);
+        addEntry("FAIL", "Text / Spaces", 'Extra space(s) in: "' + snippet + '"', tf, spaceMatch[0]);
       }
 
       // 2c. Straight prime marks (' or ")
-      if (/['"]/.test(raw)) {
+      var primeMatch = raw.match(/['"]/);
+      if (primeMatch) {
         hadPrimeMarks = true;
         if (canAutoFixFrame) report.fixablePrimeMarks++;
-        addEntry("WARN", "Typography", "Straight prime mark (' or \") in: \"" + snippet + "\"", tf);
+        addEntry("WARN", "Typography", "Straight prime mark (' or \") in: \"" + snippet + "\"", tf, primeMatch[0]);
       }
 
       // 2d. Date vs. Day-of-Week check
       var dateIssues = checkDateDayOfWeekMismatches(raw);
       for (var d = 0; d < dateIssues.length; d++) {
         hadDateMismatches = true;
-        addEntry("FAIL", "Text / Dates", "Day-of-Week mismatch: " + dateIssues[d], tf);
+        var dMsg = dateIssues[d].message || dateIssues[d];
+        var dRaw = dateIssues[d].rawMatch || dateIssues[d];
+        addEntry("FAIL", "Text / Dates", "Day-of-Week mismatch: " + dMsg, tf, dRaw);
       }
 
       // 2e. Zip Code, Website URL & Proofing Guide checks (doc/proof_guide.md)
       var zipIssues = checkZipAndPhoneIssues(raw);
       for (var z = 0; z < zipIssues.length; z++) {
-        addEntry("WARN", "Text / Zip", zipIssues[z] + ' in "' + snippet + '"', tf);
+        var zMsg = zipIssues[z].message || zipIssues[z];
+        var zRaw = zipIssues[z].rawMatch || zipIssues[z];
+        addEntry("WARN", "Text / Zip", zMsg + ' in "' + snippet + '"', tf, zRaw);
       }
       var urls = extractWebsiteURLs(raw);
       for (var u = 0; u < urls.length; u++) {
         report.detectedURLs.push(urls[u]);
-        addEntry("WARN", "Website URL", 'Verify URL works & check case/password: ' + urls[u], tf);
+        addEntry("WARN", "Website URL", 'Verify URL works & check case/password: ' + urls[u], tf, urls[u]);
       }
       var pgIssues = checkProofGuideRules(raw);
       for (var pg = 0; pg < pgIssues.length; pg++) {
         hadProofGuideIssue = true;
-        addEntry("WARN", pgIssues[pg].category, pgIssues[pg].message, tf);
+        addEntry("WARN", pgIssues[pg].category, pgIssues[pg].message, tf, pgIssues[pg].rawMatch || null);
+      }
+
+      // 2e-2. Spell Check: Repeated words & common stationery typos
+      var repIssues = checkRepeatedWords(raw);
+      for (var r = 0; r < repIssues.length; r++) {
+        hadSpellIssues = true;
+        addEntry("FAIL", "Spell Check", repIssues[r].message + ' in: "' + snippet + '"', tf, repIssues[r].rawMatch);
+      }
+      var typoIssues = checkCommonTypos(raw);
+      for (var ty = 0; ty < typoIssues.length; ty++) {
+        hadSpellIssues = true;
+        addEntry("WARN", "Spell Check", typoIssues[ty].message + ' in: "' + snippet + '"', tf, typoIssues[ty].rawMatch);
       }
 
       // Check spelled-out year & time hyphenation consistency across document
@@ -1104,9 +1284,10 @@
 
       // 2f. Stock / Placeholder text check
       for (var p = 0; p < PLACEHOLDER_PATTERNS.length; p++) {
-        if (PLACEHOLDER_PATTERNS[p].test(raw)) {
+        var pm = PLACEHOLDER_PATTERNS[p].exec(raw);
+        if (pm) {
           hadPlaceholders = true;
-          addEntry("FAIL", "Copy", 'Possible unedited stock text in: "' + snippet + '"', tf);
+          addEntry("FAIL", "Copy", 'Possible unedited stock text in: "' + snippet + '"', tf, pm[0]);
           break;
         }
       }
@@ -1116,9 +1297,10 @@
         if (tf.lines && tf.lines.length > 1) {
           for (var ln = 0; ln < tf.lines.length - 1; ln++) {
             var lineStr = trimStr(tf.lines[ln].contents);
-            if (/[a-zA-Z]-$/.test(lineStr)) {
+            var hm = lineStr.match(/[a-zA-Z]+-$/);
+            if (hm) {
               hadHyphenBreak = true;
-              addEntry("WARN", "Line Breaks", 'Word broken by hyphen across lines: "' + truncateStr(lineStr, 30) + '"', tf);
+              addEntry("WARN", "Line Breaks", 'Word broken by hyphen across lines: "' + truncateStr(lineStr, 30) + '"', tf, hm[0]);
               break;
             }
           }
@@ -1131,9 +1313,11 @@
         var frameHasScriptTracking = false;
         var frameHasUnroundedScriptStroke = false;
         var frameScriptFontName = "";
-        var frameFontSizeViolations = {};    // fontName -> { actualPt, reqPt, matched, modeNote }
-        var frameStrokeViolations = {};      // fontName -> { actualStroke, reqStroke, note }
-        var frameWhiteStrokeViolations = {}; // fontName -> { actualStroke, reqStroke }
+        var frameScriptSampleWord = "";
+        var frameUnroundedSampleWord = "";
+        var frameFontSizeViolations = {};    // fontName -> { actualPt, reqPt, matched, modeNote, sampleWord }
+        var frameStrokeViolations = {};      // fontName -> { actualStroke, reqStroke, note, sampleWord }
+        var frameWhiteStrokeViolations = {}; // fontName -> { actualStroke, reqStroke, sampleWord }
         var frameSpecialCharWarnings = {};   // fontName -> true
         var frameEnvelopeViolations = {};    // fontName -> true
 
@@ -1187,7 +1371,8 @@
                   actualPt: sz,
                   reqPt: reqMinPt,
                   matched: fontSpec.matched,
-                  modeNote: modeNote
+                  modeNote: modeNote,
+                  sampleWord: unitObj.contents || ""
                 };
               }
             }
@@ -1213,7 +1398,8 @@
               if (!existingWSt || actualSt < existingWSt.actualStroke) {
                 frameWhiteStrokeViolations[fontSpec.name] = {
                   actualStroke: actualSt,
-                  reqStroke: reqWhiteStroke
+                  reqStroke: reqWhiteStroke,
+                  sampleWord: unitObj.contents || ""
                 };
               }
             }
@@ -1225,7 +1411,8 @@
                 frameStrokeViolations[fontSpec.name] = {
                   actualStroke: actualSt,
                   reqStroke: reqLpStroke,
-                  isLpCommonOverride: (/burgues|mrs\.?\s*eaves|engravers\s*mt/i.test(fontSpec.name))
+                  isLpCommonOverride: (/burgues|mrs\.?\s*eaves|engravers\s*mt/i.test(fontSpec.name)),
+                  sampleWord: unitObj.contents || ""
                 };
               }
             }
@@ -1236,7 +1423,8 @@
                 frameStrokeViolations[fontSpec.name] = {
                   actualStroke: actualSt,
                   reqStroke: fontSpec.minStroke,
-                  isLpCommonOverride: false
+                  isLpCommonOverride: false,
+                  sampleWord: unitObj.contents || ""
                 };
               }
             }
@@ -1259,12 +1447,14 @@
           if (isScript && ca.tracking !== 0) {
             frameHasScriptTracking = true;
             frameScriptFontName = fontSpec.name;
+            frameScriptSampleWord = unitObj.contents || "";
           }
 
           if (isCFT && isScript && ca.strokeWeight > 0) {
             try {
               if (ca.strokeJoin !== StrokeJoin.ROUNDENDJOIN) {
                 frameHasUnroundedScriptStroke = true;
+                frameUnroundedSampleWord = unitObj.contents || "";
               }
             } catch (e) {}
           }
@@ -1321,14 +1511,16 @@
                 severity,
                 "Font Minimum",
                 'Font "' + vfName + '" is ' + vInfo.actualPt.toFixed(1) + "pt (" + msgDetail + ') in: "' + snippet + '"',
-                tf
+                tf,
+                vInfo.sampleWord
               );
             } else {
               addEntry(
                 isLetterpress ? "FAIL" : "WARN",
                 "Font Minimum",
                 'Unlisted font "' + vfName + '" is ' + vInfo.actualPt.toFixed(1) + "pt (< " + vInfo.reqPt + "pt fallback min" + vInfo.modeNote + ') in: "' + snippet + '"',
-                tf
+                tf,
+                vInfo.sampleWord
               );
             }
           }
@@ -1345,7 +1537,8 @@
               isLetterpress ? "FAIL" : "WARN",
               isLetterpress ? "LP Knockout Stroke" : "White Text Stroke",
               (isLetterpress ? 'Knockout text ("' : 'White text ("') + wfName + '") requires >= ' + wInfo.reqStroke + "pt stroke weight (currently " + wInfo.actualStroke.toFixed(2).replace(/\.?0+$/, "") + 'pt) in: "' + snippet + '"',
-              tf
+              tf,
+              wInfo.sampleWord
             );
           }
         }
@@ -1362,7 +1555,8 @@
               stSeverity,
               isLetterpress ? "LP Font Stroke" : "Font Stroke Min",
               'Font "' + sfName + '" requires >= ' + sInfo.reqStroke + "pt stroke weight" + (isLetterpress ? " for Letterpress plate-making" : "") + " (currently " + sInfo.actualStroke.toFixed(2).replace(/\.?0+$/, "") + 'pt) in: "' + snippet + '"',
-              tf
+              tf,
+              sInfo.sampleWord
             );
           }
         }
@@ -1392,12 +1586,12 @@
         if (frameHasScriptTracking) {
           hadScriptTracking = true;
           if (canAutoFixFrame) report.fixableScriptTracking++;
-          addEntry("FAIL", "Fonts", 'Script font (' + frameScriptFontName + ') tracking is not 0 in: "' + snippet + '"', tf);
+          addEntry("FAIL", "Fonts", 'Script font (' + frameScriptFontName + ') tracking is not 0 in: "' + snippet + '"', tf, frameScriptSampleWord);
         }
         if (frameHasUnroundedScriptStroke) {
           hadScriptMiterJoin = true;
           if (canAutoFixFrame) report.fixableScriptStrokeJoins++;
-          addEntry("WARN", "CFT Stroke", 'Script font stroke join is not Round Join in: "' + snippet + '"', tf);
+          addEntry("WARN", "CFT Stroke", 'Script font stroke join is not Round Join in: "' + snippet + '"', tf, frameUnroundedSampleWord);
         }
       } catch (e) {}
 
@@ -1427,6 +1621,7 @@
     if (!hadPrimeMarks) addEntry("PASS", "Typography", "No straight prime marks (' or \") found.", null);
     if (!hadDateMismatches) addEntry("PASS", "Text / Dates", "Written dates match calendar days of the week.", null);
     if (!hadPlaceholders) addEntry("PASS", "Copy", "No unedited stock/placeholder text detected.", null);
+    if (!hadSpellIssues) addEntry("PASS", "Spell Check", "No repeated words or common stationery typos detected.", null);
     if (!hadSmallFont) {
       var verifiedList = [];
       for (var kFont in verifiedFontsMap) {
@@ -2472,11 +2667,16 @@
   var toolbarSpacer = toolbarPanel.add("group");
   toolbarSpacer.alignment = ["fill", "center"];
 
-  var safetyGuidesBtn = toolbarPanel.add("button", undefined, 'Toggle 0.225" Safety Guides');
-  var notesGuideBtn = toolbarPanel.add("button", undefined, "Notes & Limits Guide");
+  var safetyGuidesBtn = toolbarPanel.add("button", undefined, 'Safety Guides');
+  safetyGuidesBtn.preferredSize = [105, 26];
+  var notesGuideBtn = toolbarPanel.add("button", undefined, "Notes Guide");
+  notesGuideBtn.preferredSize = [95, 26];
+  var spellCheckBtn = toolbarPanel.add("button", undefined, "Check Spelling...");
+  spellCheckBtn.preferredSize = [115, 26];
   var rescanBtn = toolbarPanel.add("button", undefined, "Re-Scan");
+  rescanBtn.preferredSize = [70, 26];
   var compactBtn = toolbarPanel.add("button", undefined, "Compact");
-  compactBtn.preferredSize = [72, 26];
+  compactBtn.preferredSize = [70, 26];
 
   // ==========================================================================
   // 4. INTERACTIVE MULTI-COLUMN FINDINGS TABLE (Sorted: FAIL -> WARN -> PASS)
@@ -2492,7 +2692,7 @@
     columnTitles: [
       "Status",
       "Checklist Area",
-      "Finding Details  (Double-click any flagged row to Zoom & Select)",
+      "Finding Details  (Double-click row to Zoom & Highlight text on artboard)",
       "Artboard / Layer"
     ],
     columnWidths: [80, 125, 445, 115]
@@ -2510,7 +2710,7 @@
   var detailBox = inspectorPanel.add(
     "edittext",
     [0, 0, 585, 44],
-    "Click any row above to inspect full details, or double-click a flagged row to jump directly to that object on the artboard (window stays open!).",
+    "Click any row above to inspect full details, or double-click a flagged row to jump directly to that object and highlight the offending text on the artboard (window stays open!).",
     { multiline: true, readonly: true }
   );
 
@@ -2520,7 +2720,7 @@
   inspectorBtnCol.spacing = 6;
   inspectorBtnCol.preferredSize = [165, 56];
 
-  var zoomSelectedBtn = inspectorBtnCol.add("button", undefined, "Zoom & Select Item");
+  var zoomSelectedBtn = inspectorBtnCol.add("button", undefined, "Zoom & Highlight Text");
   var openUrlBtn = inspectorBtnCol.add("button", undefined, "Open Website URL");
 
   // ==========================================================================
@@ -2701,8 +2901,8 @@
 
     openUrlBtn.enabled = currentAudit.detectedURLs.length > 0;
     safetyGuidesBtn.text = hasSafetyGuidesLayer()
-      ? 'Hide 0.225" Safety Guides'
-      : 'Show 0.225" Safety Guides';
+      ? 'Hide Guides'
+      : 'Safety Guides';
   }
 
   // Register Illustrator DOM actions on $.global so BridgeTalk callbacks from the modeless
@@ -2714,20 +2914,35 @@
     zoomToSelectedRow: function (rowIndex) {
       var entry = displayedEntries[rowIndex];
       if (entry && entry.item) {
-        selectAndZoomToItem(entry.item);
+        selectAndZoomToItem(entry.item, entry.targetText);
+        var hlMsg = entry.targetText ? (' (Highlighted "' + truncateStr(entry.targetText, 25) + '")') : '';
         detailBox.text =
-          ICON_PASS + ' Selected & zoomed to item on ' + entry.location + ': ' + entry.message +
-          "\r\n(Edit the object on the artboard, then click 'Re-Scan' to verify!)";
+          ICON_PASS + ' Selected & zoomed to item on ' + entry.location + hlMsg + ': ' + entry.message +
+          "\r\n(Edit the object on the artboard, then click 'Re-Scan' or 'Check Spelling...' to verify!)";
       }
     },
     toggleGuides: function () {
       var created = toggleSafetyGuidesLayer();
       safetyGuidesBtn.text = created
-        ? 'Hide 0.225" Safety Guides'
-        : 'Show 0.225" Safety Guides';
+        ? 'Hide Guides'
+        : 'Safety Guides';
       detailBox.text = created
         ? ICON_PASS + ' Added non-printing layer "' + SAFETY_GUIDE_LAYER_NAME + '" with 0.225" safety guides on all artboards.'
         : ICON_PASS + ' Removed "' + SAFETY_GUIDE_LAYER_NAME + '" safety guides layer.';
+    },
+    checkSpelling: function () {
+      if (!syncActiveDocument()) {
+        alert("Minted Preflight:\nPlease open an Illustrator (.ai) document first.");
+        return;
+      }
+      try {
+        detailBox.text =
+          ICON_PASS + " Launched Illustrator native Check Spelling.\r\n" +
+          "Review and correct misspelled words in Illustrator's dialog, then click 'Re-Scan' to update your preflight score.";
+        app.executeMenuCommand("Check Spelling");
+      } catch (e) {
+        alert("Could not open Illustrator Check Spelling:\n" + e.message);
+      }
     },
     autoFix: function () {
       var fixed = autoFixTextAndTypography(getSelectedProductMode());
@@ -3072,6 +3287,10 @@
 
   safetyGuidesBtn.onClick = function () {
     runPaletteAction("toggleGuides");
+  };
+
+  spellCheckBtn.onClick = function () {
+    runPaletteAction("checkSpelling");
   };
 
   autoFixBtn.onClick = function () {

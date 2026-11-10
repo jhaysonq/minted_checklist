@@ -23,7 +23,8 @@ This document provides a complete guide to **[`minted_checklist_preflight_illust
 - **Theme-Responsive to Illustrator UI**: Automatically reads your Illustrator UI Brightness preference (`Dark`, `Medium Dark`, `Medium Light`, or `Light`) and styles all panels, scorecards, and compact views to match.
 - **Compact Mode Toggle**: Collapse the window into a slim status bar while editing on the artboard, then expand it anytime with 1 click.
 - **4,091-Font Official Minted Database Built-In**: Offline, zero-latency lookup of Minted's official minimum point sizes, minimum stroke weights, style classifications (`script`, `serif`, `sans serif`, `hand drawn`, etc.), special character support (`&`, `#`, `@`, `-`, `+`, `'`), and envelope eligibility.
-- **Double-Click to Zoom & Select**: Double-click any flagged row in the findings table to automatically activate the item's artboard, select the offending object, and center-zoom directly to it.
+- **Double-Click to Zoom & Highlight**: Double-click any flagged row in the findings table to automatically activate the item's artboard, zoom directly to it, and **visually select/highlight the exact offending text substring** (or select the object for non-text items) right on the artboard!
+- **1-Click Native Spell Check ("Check Spelling...")**: Seamlessly triggers Adobe Illustrator's built-in dictionary-based spell checker (`Edit > Check Spelling...`), cycling through words and highlighting them on canvas.
 - **Safe In-Place Auto-Fix**: Fixes double spaces, extra spaces before punctuation, straight prime marks (`'` / `"`), non-zero script tracking, missing `>= 0.1 pt` white text strokes, CFT script stroke joins, and Letterpress overprint/layer naming **without stripping mixed fonts, sizes, or colors inside a text frame**.
 
 ---
@@ -63,19 +64,20 @@ The floating palette is organized into **6 sections** from top to bottom:
 ### 3. Workflow & Filter Toolbar
 - **`Product Mode` Dropdown**: Switches audit rules for the current product type (auto-detected when the script opens).
 - **`Show Passed Checks` Checkbox**: Uncheck to hide `✔ PASS` rows and focus strictly on `✖ FAIL` and `⚠ WARN` items.
-- **`Show / Hide 0.225" Safety Guides`**: Creates (or removes) a locked, non-printing layer (`_MINTED_SAFETY_GUIDES_0.225in`) drawing `0.225"` inset guide rectangles on every artboard.
-- **`Notes & Limits Guide`**: Opens the companion reference dialog containing 25 customer note templates, product limitations, proofing rules, and the 4,091-font search tool.
+- **`Safety Guides`**: Creates (or removes) a locked, non-printing layer (`_MINTED_SAFETY_GUIDES_0.225in`) drawing `0.225"` inset guide rectangles on every artboard.
+- **`Notes Guide`**: Opens the companion reference dialog containing 25 customer note templates, product limitations, proofing rules, and the 4,091-font search tool.
+- **`Check Spelling...`**: Launches Adobe Illustrator's built-in dictionary-based spell checker (`Edit > Check Spelling...`), cycling through words and highlighting them on canvas.
 - **`Re-Scan`**: Re-audits the currently active Illustrator document after you make edits.
 - **`Compact` / `Expand`**: Collapses the palette into a compact top bar so you have maximum screen space while working on the artboard.
 
 ### 4. Interactive Multi-Column Findings Table
 - Columns: **`Status`** (`✖ FAIL` / `⚠ WARN` / `✔ PASS`), **`Checklist Area`**, **`Finding Details`**, and **`Artboard / Layer`** (e.g., `AB#1 / 175U`).
 - **Single-Click a Row**: Displays the full finding message and object location in the **Selected Finding Inspector** below.
-- **Double-Click a Row**: Selects the offending object on the artboard and zooms directly to it.
+- **Double-Click a Row**: Selects the offending object on the artboard, zooms directly to it, and automatically highlights the exact offending text substring (e.g., misspelled word, typo, double space, straight quote, date mismatch, or placeholder text) inside the text frame.
 
 ### 5. Selected Finding Inspector Panel
 - Shows full multi-line details for the selected row.
-- **`Zoom & Select Item`**: Jumps to and selects the flagged PageItem on the canvas.
+- **`Zoom & Highlight Text`**: Jumps to the flagged item on the canvas, centers the view, and visually highlights the exact offending text substring.
 - **`Open Website URL`**: Enabled automatically whenever a URL (e.g., `theknot.com/us/...`, `zola.com/wedding/...`, `www.`) is detected in the card copy—opens the URL in your browser in 1 click so you can verify it loads and check if a password is required.
 
 ### 6. Bottom Action Footer
@@ -132,6 +134,8 @@ When launched, [`autoDetectProductMode()`](../minted_checklist_preflight_illustr
 | **`Typography` (Prime Marks)** | `WARN` | **Yes** | Detects straight prime marks (`'` or `"`) instead of typographer's curly apostrophes/quotes (`’`, `“`, `”`). |
 | **`Text / Dates` (Calendar Check)** | `FAIL` | No | Parses written dates with days of the week (e.g., `"Saturday, October 14, 2026"`) and verifies the actual calendar day of the week (`2020–2035`). |
 | **`Copy` (Placeholders)** | `FAIL` | No | Flags unedited template placeholder text (`lorem`, `ipsum`, `your text`, `sample text`, `bride & groom`, `first last`, `123 main`, `city, state`, `00000`). |
+| **`Spell Check` (Repeated Words)** | `FAIL` | No | Detects accidental duplicate words in copy (e.g., `"in the the garden"`, `"at at 5:00"`). |
+| **`Spell Check` (Common Typos)** | `WARN` | No | Flags common stationery and wedding misspellings (e.g., `accomodate`, `seperate`, `recieve`, `untill`, `occured`, `tommorow`, `fourty`, `truely`, `restaraunt`, `febuary`, `wedensday`, `ceromony`). |
 | **`Line Breaks`** | `WARN` | No | Flags words broken by a hyphen across line breaks. |
 | **`Text / Zip`** | `WARN` | No | Detects 4-digit US zip codes after a state abbreviation (e.g., `MA 2115` missing a leading `0`). |
 | **`Website URL`** | `WARN` | 1-Click Open | Extracts wedding/personal URLs so DA/QC can test them in 1 click via **`Open Website URL`**. |
