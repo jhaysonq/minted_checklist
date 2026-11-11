@@ -1302,6 +1302,521 @@ button.status-pill.bad:hover{
 .guide-list li:last-child{
   margin-bottom: 0;
 }
+
+/* ============================================================
+   PROOF COMPARE & TICK MARKER STYLES
+   ============================================================ */
+body.view-compare-active main,
+main:has(#view-compare.active) {
+  max-width: 1400px;
+  width: 96%;
+  padding: 16px 20px 32px 20px;
+}
+
+.compare-header-ticket {
+  margin-bottom: 20px;
+}
+
+.compare-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.compare-title-group h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin: 0;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.compare-subtitle {
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin-top: 3px;
+}
+
+.compare-subtitle kbd {
+  background: #EAE8E2;
+  border: 1px solid #CBC8BE;
+  border-radius: 3px;
+  padding: 1px 5px;
+  font-size: 11px;
+  font-family: var(--font-body);
+}
+
+.compare-status-banner {
+  background: #F1F0EC;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.compare-status-banner .status-text {
+  font-weight: 500;
+}
+
+.compare-status-banner kbd {
+  background: #E2DFD8;
+  border: 1px solid #BFBCB3;
+  border-radius: 3px;
+  padding: 1px 5px;
+  font-size: 11px;
+  font-family: var(--font-body);
+}
+
+.compare-badge-pill {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: #E0DDD6;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+}
+.compare-badge-pill.ready {
+  background: var(--pass-bg);
+  color: var(--pass);
+}
+
+/* Toolbars */
+.compare-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.compare-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 7px 12px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+.compare-tool-btn:hover {
+  background: #F8F7F5;
+  border-color: #B5B2AA;
+}
+.compare-tool-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent-ink);
+  color: #fff;
+}
+.compare-tool-btn.primary:hover {
+  background: var(--accent-ink);
+}
+.compare-tool-btn.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+/* Drawing Toolbar */
+.drawing-toolbar-card {
+  background: #FAF9F7;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.drawing-controls-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.tool-switch-group {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: #fff;
+}
+.tool-switch-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.tool-switch-btn.active {
+  background: var(--ink);
+  color: #fff;
+}
+
+.brush-slider-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.brush-slider-group input[type="range"] {
+  width: 90px;
+  cursor: pointer;
+}
+.brush-size-val {
+  font-family: var(--font-display);
+  font-size: 12px;
+  min-width: 28px;
+  color: var(--ink);
+}
+
+.color-swatches-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.color-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px var(--border);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s ease;
+}
+.color-swatch:hover {
+  transform: scale(1.15);
+}
+.color-swatch.active {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+/* 3-Panel Grid */
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+@media (max-width: 960px) {
+  .compare-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.compare-card {
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  position: relative;
+}
+.compare-card.active-target {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(72,106,130,0.25);
+}
+
+.compare-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #ECEAE4;
+  padding-bottom: 8px;
+}
+.compare-card-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.compare-dim-badge {
+  font-family: var(--font-body);
+  font-size: 11px;
+  color: var(--ink-soft);
+  font-weight: normal;
+}
+
+.compare-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.compare-mini-btn {
+  background: #F4F3F0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.compare-mini-btn:hover {
+  background: #EAE8E2;
+}
+.compare-mini-btn.paste-btn {
+  background: #EBF3F8;
+  border-color: #AEC8DC;
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.compare-mini-btn.paste-btn:hover {
+  background: #DCECF6;
+}
+
+/* Viewer Box */
+.compare-viewer {
+  height: 460px;
+  background: #EBE9E4;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+  border: 1px solid #DFDDD7;
+  cursor: crosshair;
+}
+
+.compare-viewer img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  display: block;
+}
+
+.compare-viewer canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  pointer-events: none;
+}
+.compare-viewer.drawing-enabled canvas {
+  pointer-events: auto;
+}
+
+/* Empty Drop Zone */
+.compare-empty-zone {
+  position: absolute;
+  inset: 8px;
+  border: 2px dashed #C8C5BC;
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  cursor: pointer;
+  background: rgba(255,255,255,0.65);
+  transition: all 0.15s ease;
+}
+.compare-empty-zone:hover,
+.compare-viewer.drag-over .compare-empty-zone {
+  border-color: var(--accent);
+  background: rgba(235, 243, 248, 0.88);
+}
+.compare-empty-icon {
+  font-size: 32px;
+  margin-bottom: 8px;
+  color: var(--accent);
+}
+.compare-empty-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.compare-empty-sub {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+}
+.compare-browse-link {
+  font-size: 11.5px;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Panel Footer Controls */
+.compare-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-top: 1px solid #ECEAE4;
+  padding-top: 8px;
+}
+.compare-foot-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Comparison Section (Transparency & Heatmap) */
+.comparison-result-card {
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 20px;
+  display: none;
+}
+.comparison-result-card.active {
+  display: block;
+}
+
+.comparison-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 1px solid #ECEAE4;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+.comparison-result-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  margin: 0;
+}
+
+.diff-metric-pill {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: var(--fail-bg);
+  color: var(--fail);
+}
+.diff-metric-pill.clean {
+  background: var(--pass-bg);
+  color: var(--pass);
+}
+
+.overlay-stage {
+  height: 520px;
+  position: relative;
+  overflow: hidden;
+  background: #EBE9E4;
+  border-radius: var(--radius);
+  border: 1px solid #DFDDD7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.overlay-stage img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+#overlayEditedImg {
+  opacity: 0.5;
+  transition: opacity 0.05s linear;
+}
+#overlayCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  pointer-events: none;
+}
+
+#compareHeatmapCanvas {
+  width: 100%;
+  height: auto;
+  max-height: 540px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+  border-radius: var(--radius);
+  background: #222;
+}
+
+/* Toast */
+.compare-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: var(--ink);
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 4px;
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 0.2s cubic-bezier(0.18, 0.89, 0.32, 1.28), opacity 0.2s ease;
+  z-index: 10000;
+  max-width: 90vw;
+  white-space: nowrap;
+}
+.compare-toast.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+}
+
 </style>
 </head>
 <body>
@@ -1319,6 +1834,7 @@ button.status-pill.bad:hover{
      ============================================================ -->
 <nav class="segmented" id="mainNav" aria-label="Main navigation">
   <button type="button" class="seg-btn active" data-view="log">LOG ENTRY</button>
+  <button type="button" class="seg-btn" data-view="compare">PROOF COMPARE</button>
   <button type="button" class="seg-btn" data-view="guides">NOTES &amp; GUIDES</button>
   <button type="button" class="seg-btn" data-view="performance">
     MY PERFORMANCE <span id="navUnsyncedBadge" class="nav-badge hidden" title="Unsynced submissions on this device">0</span>
@@ -1350,6 +1866,276 @@ button.status-pill.bad:hover{
       <div class="progress-pct" id="progressPct">0%</div>
 
       <div id="checklistContainer"><!-- populated by JS --></div>
+    </div>
+  </section>
+
+  <!-- ================= PROOF COMPARE VIEW ================= -->
+  <section id="view-compare" class="view" aria-labelledby="compareHeading">
+    <h1 id="compareHeading" class="visually-hidden">Proof Comparison &amp; Annotation</h1>
+
+    <div class="ticket compare-header-ticket">
+      <div class="compare-header-bar">
+        <div class="compare-title-group">
+          <h2>PROOF COMPARISON &amp; ANNOTATIONS</h2>
+          <div class="compare-subtitle">Side-by-side inspection for Customer Preview, Web to Proof, and Edited proofs. Paste directly with <kbd>Ctrl+V</kbd>.</div>
+        </div>
+        <div class="compare-head-actions">
+          <span class="compare-badge-pill" id="compareStatusBadge">0 / 3 LOADED</span>
+        </div>
+      </div>
+
+      <div class="compare-status-banner" id="compareStatusBanner">
+        <div class="status-text" id="compareStatusText">📋 Ready to paste images. Press <kbd>Ctrl+V</kbd> anywhere or click a panel below to paste.</div>
+        <button type="button" class="compare-tool-btn" id="compareHelpBtn" title="How clipboard pasting works" style="padding:4px 8px;font-size:12px;">ℹ️ Tips</button>
+      </div>
+
+      <!-- Main Action Toolbar -->
+      <div class="compare-toolbar">
+        <button type="button" class="compare-tool-btn primary" id="btnExportClipboard" title="Export composite side-by-side comparison of all 3 proofs with annotations directly to clipboard">
+          📋 Copy 3-Panel to Clipboard
+        </button>
+        <button type="button" class="compare-tool-btn" id="btnDownloadSideBySide" title="Download composite side-by-side PNG with annotations">
+          ⤓ Save 3-Panel PNG
+        </button>
+        <button type="button" class="compare-tool-btn" id="btnCompareAll" title="Run full automated comparison">
+          ⚡ Compare (Heatmap)
+        </button>
+        <button type="button" class="compare-tool-btn" id="btnShowOverlay" title="Compare transparency overlay with opacity slider">
+          👁 Transparency Overlay
+        </button>
+        <button type="button" class="compare-tool-btn" id="btnShowHeatmap" title="View difference heatmap canvas">
+          🔥 Difference Heatmap
+        </button>
+        <button type="button" class="compare-tool-btn" id="btnToggleDrawing" title="Toggle freehand drawing &amp; annotations on proofs">
+          ✏️ Enable Drawing
+        </button>
+        <button type="button" class="compare-tool-btn" id="btnResetCompare" title="Clear all 3 images and annotations">
+          ✕ Reset All
+        </button>
+      </div>
+
+      <!-- Drawing Sub-Toolbar (active when drawing enabled) -->
+      <div class="drawing-toolbar-card" id="drawingToolbar" style="display:none;">
+        <div class="drawing-controls-group">
+          <div class="tool-switch-group">
+            <button type="button" class="tool-switch-btn active" id="toolBtnPen" data-tool="pen">✏️ Brush</button>
+            <button type="button" class="tool-switch-btn" id="toolBtnEraser" data-tool="eraser">🧹 Eraser</button>
+          </div>
+
+          <div class="brush-slider-group">
+            <span>Size</span>
+            <input type="range" id="brushSizeSlider" min="1" max="40" value="5" title="Brush size">
+            <span class="brush-size-val" id="brushSizeVal">5px</span>
+          </div>
+
+          <div class="color-swatches-group">
+            <span style="font-size:12.5px;font-weight:600;color:var(--ink-soft);margin-right:2px;">Color:</span>
+            <button type="button" class="color-swatch active" data-color="#E53935" style="background:#E53935;" title="Minted Red"></button>
+            <button type="button" class="color-swatch" data-color="#4F7A5B" style="background:#4F7A5B;" title="Minted Green"></button>
+            <button type="button" class="color-swatch" data-color="#486A82" style="background:#486A82;" title="Steel Blue"></button>
+            <button type="button" class="color-swatch" data-color="#F59E0B" style="background:#F59E0B;" title="Amber Yellow"></button>
+            <button type="button" class="color-swatch" data-color="#FFFFFF" style="background:#FFFFFF;" title="White"></button>
+            <button type="button" class="color-swatch" data-color="#22221F" style="background:#22221F;" title="Ink Charcoal"></button>
+            <input type="color" id="brushColorPicker" value="#E53935" title="Custom color" style="width:24px;height:24px;padding:0;border:none;cursor:pointer;background:transparent;">
+          </div>
+        </div>
+
+        <div style="font-size:12px;color:var(--ink-soft);font-weight:600;">
+          Active Target: <span id="drawingTargetName" style="color:var(--accent-ink);font-weight:700;">1. Customer Preview</span>
+        </div>
+      </div>
+
+      <!-- 3-Panel Side-by-Side Grid -->
+      <div class="compare-grid" id="compareGrid">
+
+        <!-- PANEL 0: Customer Preview -->
+        <div class="compare-card active-target" id="panelCard0" data-panel-index="0">
+          <div class="compare-card-head">
+            <h3 class="compare-card-title">
+              <span>1. Customer Preview</span>
+              <span class="compare-dim-badge" id="dimBadge0"></span>
+            </h3>
+            <div class="compare-head-actions">
+              <button type="button" class="compare-mini-btn paste-btn" data-paste-panel="0" title="Paste image from clipboard into this panel">
+                📋 Paste
+              </button>
+              <label class="compare-mini-btn" title="Browse image file from disk">
+                📁 File
+                <input type="file" id="compareFile0" accept="image/*" style="display:none;">
+              </label>
+              <button type="button" class="compare-mini-btn" data-clear-panel="0" title="Remove this image">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <div class="compare-viewer" id="viewer0">
+            <div class="compare-empty-zone" id="emptyZone0" data-drop-panel="0">
+              <div class="compare-empty-icon">📋</div>
+              <div class="compare-empty-title">Click to Paste Image</div>
+              <div class="compare-empty-sub">Press <kbd>Ctrl+V</kbd> or drop image here</div>
+              <span class="compare-browse-link" id="browseLink0">or choose file from folder</span>
+            </div>
+            <img id="compareImg0" alt="Customer Preview Proof" style="display:none;">
+            <canvas id="compareCanvas0"></canvas>
+          </div>
+
+          <div class="compare-card-foot">
+            <div class="compare-foot-group">
+              <button type="button" class="compare-mini-btn" data-select-target="0" title="Set as drawing target">
+                🎯 Target
+              </button>
+              <button type="button" class="compare-mini-btn" data-undo-panel="0" title="Undo stroke (Ctrl+Z)">
+                ↺ Undo
+              </button>
+              <button type="button" class="compare-mini-btn" data-clear-ink="0" title="Clear drawn ink">
+                🗑 Clear
+              </button>
+            </div>
+            <button type="button" class="compare-mini-btn" data-download-panel="0" title="Download composite PNG with annotations">
+              ⤓ Save PNG
+            </button>
+          </div>
+        </div>
+
+        <!-- PANEL 1: Web to Proof -->
+        <div class="compare-card" id="panelCard1" data-panel-index="1">
+          <div class="compare-card-head">
+            <h3 class="compare-card-title">
+              <span>2. Web to Proof</span>
+              <span class="compare-dim-badge" id="dimBadge1"></span>
+            </h3>
+            <div class="compare-head-actions">
+              <button type="button" class="compare-mini-btn paste-btn" data-paste-panel="1" title="Paste image from clipboard into this panel">
+                📋 Paste
+              </button>
+              <label class="compare-mini-btn" title="Browse image file from disk">
+                📁 File
+                <input type="file" id="compareFile1" accept="image/*" style="display:none;">
+              </label>
+              <button type="button" class="compare-mini-btn" data-clear-panel="1" title="Remove this image">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <div class="compare-viewer" id="viewer1">
+            <div class="compare-empty-zone" id="emptyZone1" data-drop-panel="1">
+              <div class="compare-empty-icon">📋</div>
+              <div class="compare-empty-title">Click to Paste Image</div>
+              <div class="compare-empty-sub">Press <kbd>Ctrl+V</kbd> or drop image here</div>
+              <span class="compare-browse-link" id="browseLink1">or choose file from folder</span>
+            </div>
+            <img id="compareImg1" alt="Web to Proof" style="display:none;">
+            <canvas id="compareCanvas1"></canvas>
+          </div>
+
+          <div class="compare-card-foot">
+            <div class="compare-foot-group">
+              <button type="button" class="compare-mini-btn" data-select-target="1" title="Set as drawing target">
+                🎯 Target
+              </button>
+              <button type="button" class="compare-mini-btn" data-undo-panel="1" title="Undo stroke (Ctrl+Z)">
+                ↺ Undo
+              </button>
+              <button type="button" class="compare-mini-btn" data-clear-ink="1" title="Clear drawn ink">
+                🗑 Clear
+              </button>
+            </div>
+            <button type="button" class="compare-mini-btn" data-download-panel="1" title="Download composite PNG with annotations">
+              ⤓ Save PNG
+            </button>
+          </div>
+        </div>
+
+        <!-- PANEL 2: Edited -->
+        <div class="compare-card" id="panelCard2" data-panel-index="2">
+          <div class="compare-card-head">
+            <h3 class="compare-card-title">
+              <span>3. Edited</span>
+              <span class="compare-dim-badge" id="dimBadge2"></span>
+            </h3>
+            <div class="compare-head-actions">
+              <button type="button" class="compare-mini-btn paste-btn" data-paste-panel="2" title="Paste image from clipboard into this panel">
+                📋 Paste
+              </button>
+              <label class="compare-mini-btn" title="Browse image file from disk">
+                📁 File
+                <input type="file" id="compareFile2" accept="image/*" style="display:none;">
+              </label>
+              <button type="button" class="compare-mini-btn" data-clear-panel="2" title="Remove this image">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <div class="compare-viewer" id="viewer2">
+            <div class="compare-empty-zone" id="emptyZone2" data-drop-panel="2">
+              <div class="compare-empty-icon">📋</div>
+              <div class="compare-empty-title">Click to Paste Image</div>
+              <div class="compare-empty-sub">Press <kbd>Ctrl+V</kbd> or drop image here</div>
+              <span class="compare-browse-link" id="browseLink2">or choose file from folder</span>
+            </div>
+            <img id="compareImg2" alt="Edited Proof" style="display:none;">
+            <canvas id="compareCanvas2"></canvas>
+          </div>
+
+          <div class="compare-card-foot">
+            <div class="compare-foot-group">
+              <button type="button" class="compare-mini-btn" data-select-target="2" title="Set as drawing target">
+                🎯 Target
+              </button>
+              <button type="button" class="compare-mini-btn" data-undo-panel="2" title="Undo stroke (Ctrl+Z)">
+                ↺ Undo
+              </button>
+              <button type="button" class="compare-mini-btn" data-clear-ink="2" title="Clear drawn ink">
+                🗑 Clear
+              </button>
+            </div>
+            <button type="button" class="compare-mini-btn" data-download-panel="2" title="Download composite PNG with annotations">
+              ⤓ Save PNG
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Comparison Result Section (Collapsible) -->
+      <div class="comparison-result-card" id="comparisonResultCard">
+        <div class="comparison-result-head">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h3 class="comparison-result-title" id="comparisonResultTitle">Customer Preview vs. Edited</h3>
+            <span class="diff-metric-pill" id="comparisonMetricPill">0.00% difference</span>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div id="opacityControlsWrapper" style="display:none;align-items:center;gap:8px;">
+              <span style="font-size:12.5px;font-weight:600;color:var(--ink-soft);">Edited Opacity:</span>
+              <input type="range" id="compareOpacitySlider" min="0" max="100" value="50" style="width:110px;">
+              <span id="compareOpacityVal" style="font-family:var(--font-display);font-size:13px;min-width:36px;">50%</span>
+              <button type="button" class="compare-tool-btn" id="btnAutoBlink" title="Toggle 2Hz flicker to immediately spot shifted text or misplaced artwork" style="padding:4px 8px;font-size:12px;">
+                ⚡ Auto-Blink
+              </button>
+            </div>
+            <button type="button" class="compare-mini-btn" id="btnCloseComparison" title="Close this comparison view">
+              ✕ Close
+            </button>
+          </div>
+        </div>
+
+        <!-- Transparency Overlay Stage -->
+        <div class="overlay-stage" id="compareOverlayStage" style="display:none;">
+          <img id="overlayBaseImg" alt="Base (Customer Preview)">
+          <img id="overlayEditedImg" alt="Top (Edited)">
+          <canvas id="overlayCanvas"></canvas>
+        </div>
+
+        <!-- Difference Heatmap Stage -->
+        <div id="compareHeatmapStage" style="display:none;text-align:center;">
+          <canvas id="compareHeatmapCanvas"></canvas>
+        </div>
+      </div>
+
     </div>
   </section>
 
@@ -1420,6 +2206,7 @@ button.status-pill.bad:hover{
     <div id="guidesContentWrap"><!-- populated by JS --></div>
   </section>
 
+  <div id="compareToast" class="compare-toast" role="status" aria-live="polite"></div>
 </main>
 
 <!-- ================= STICKY SUBMIT BAR (Order Details + Submit, Log Entry only) ================= -->
@@ -3846,6 +4633,9 @@ function escapeHTML(str){
 }
 
 function switchView(viewName){
+  if(typeof stopCompareAutoBlink === "function" && viewName !== "compare"){
+    stopCompareAutoBlink();
+  }
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
   document.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
 
@@ -3855,10 +4645,14 @@ function switchView(viewName){
   document.getElementById("submitBar").style.display = (viewName === "log") ? "block" : "none";
   syncSubmitBarPadding();
 
+  document.body.classList.toggle("view-compare-active", viewName === "compare");
+
   if(viewName === "performance"){
     renderPerformanceView();
   }else if(viewName === "guides"){
     renderGuidesView();
+  }else if(viewName === "compare"){
+    initCompareViewIfNeeded();
   }
 }
 
@@ -4269,6 +5063,918 @@ function init(){
     new ResizeObserver(() => syncSubmitBarPadding()).observe(submitBarEl);
   }
   syncSubmitBarPadding();
+}
+
+
+/* ============================================================
+   PROOF COMPARE & TICK MARKER JAVASCRIPT MODULE
+   ============================================================ */
+const compareState = {
+  names: ["Customer Preview", "Web to Proof", "Edited"],
+  files: [null, null, null],
+  urls: [null, null, null],
+  activePanel: 0,
+  drawingEnabled: false,
+  tool: "pen",
+  brushSize: 5,
+  brushColor: "#E53935",
+  drawing: false,
+  histories: [[], [], []],
+  blinkTimer: null,
+  blinkState: false,
+  savedOpacity: 50,
+  initialized: false
+};
+
+function showCompareToast(msg){
+  const toast = document.getElementById("compareToast");
+  if(!toast) return;
+  toast.textContent = msg;
+  toast.classList.add("show");
+  clearTimeout(toast._timeout);
+  toast._timeout = setTimeout(() => {
+    toast.classList.remove("show");
+  }, 2800);
+}
+
+function updateCompareStatusBanner(msg){
+  const banner = document.getElementById("compareStatusText");
+  if(banner && msg) banner.innerHTML = msg;
+}
+
+function updateCompareCountBadge(){
+  const count = compareState.files.filter(Boolean).length;
+  const badge = document.getElementById("compareStatusBadge");
+  if(!badge) return;
+  badge.textContent = count + " / 3 LOADED";
+  badge.classList.toggle("ready", count === 3);
+}
+
+function selectCompareTarget(idx){
+  if(idx < 0 || idx > 2) return;
+  compareState.activePanel = idx;
+
+  [0, 1, 2].forEach(i => {
+    const card = document.getElementById("panelCard" + i);
+    const viewer = document.getElementById("viewer" + i);
+    const canvas = document.getElementById("compareCanvas" + i);
+    if(card) card.classList.toggle("active-target", i === idx);
+    if(viewer) viewer.classList.toggle("drawing-enabled", compareState.drawingEnabled && i === idx);
+    if(canvas) {
+      canvas.style.pointerEvents = (compareState.drawingEnabled && i === idx) ? "auto" : "none";
+    }
+  });
+
+  const targetNameEl = document.getElementById("drawingTargetName");
+  if(targetNameEl) {
+    targetNameEl.textContent = (idx + 1) + ". " + compareState.names[idx];
+  }
+}
+
+function loadBlobIntoPanel(blob, idx){
+  if(!blob || idx < 0 || idx > 2) return;
+
+  if(compareState.urls[idx]){
+    URL.revokeObjectURL(compareState.urls[idx]);
+  }
+
+  const url = URL.createObjectURL(blob);
+  compareState.urls[idx] = url;
+  compareState.files[idx] = blob;
+
+  const img = document.getElementById("compareImg" + idx);
+  const emptyZone = document.getElementById("emptyZone" + idx);
+  const badge = document.getElementById("dimBadge" + idx);
+
+  img.onload = () => {
+    img.style.display = "block";
+    if(emptyZone) emptyZone.style.display = "none";
+
+    const canvas = document.getElementById("compareCanvas" + idx);
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    compareState.histories[idx] = [];
+
+    if(badge){
+      badge.textContent = "(" + img.naturalWidth + " × " + img.naturalHeight + ")";
+    }
+
+    updateCompareCountBadge();
+    showCompareToast("✓ Loaded into " + compareState.names[idx]);
+
+    // If all 3 loaded, auto-prepare comparison overlays & diff
+    if(compareState.files.every(Boolean)){
+      prepareCompareOverlays();
+      updateCompareStatusBanner("All 3 proofs loaded! Click <b>Compare (Heatmap)</b> or <b>Transparency Overlay</b> to inspect.");
+    } else {
+      // Find next empty panel and highlight it
+      const nextEmpty = compareState.files.findIndex(f => !f);
+      if(nextEmpty !== -1){
+        selectCompareTarget(nextEmpty);
+        updateCompareStatusBanner("Next: Paste image for <b>" + compareState.names[nextEmpty] + "</b> (<kbd>Ctrl+V</kbd>).");
+      }
+    }
+  };
+
+  img.src = url;
+}
+
+function clearComparePanel(idx){
+  if(idx < 0 || idx > 2) return;
+
+  if(compareState.urls[idx]){
+    URL.revokeObjectURL(compareState.urls[idx]);
+  }
+  compareState.urls[idx] = null;
+  compareState.files[idx] = null;
+  compareState.histories[idx] = [];
+
+  const img = document.getElementById("compareImg" + idx);
+  if(img){
+    img.removeAttribute("src");
+    img.style.display = "none";
+  }
+
+  const emptyZone = document.getElementById("emptyZone" + idx);
+  if(emptyZone) emptyZone.style.display = "flex";
+
+  const canvas = document.getElementById("compareCanvas" + idx);
+  if(canvas){
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+
+  const badge = document.getElementById("dimBadge" + idx);
+  if(badge) badge.textContent = "";
+
+  const fileInput = document.getElementById("compareFile" + idx);
+  if(fileInput) fileInput.value = "";
+
+  updateCompareCountBadge();
+  closeComparisonResult();
+  showCompareToast("Cleared " + compareState.names[idx]);
+}
+
+function resetAllCompare(){
+  [0, 1, 2].forEach(i => clearComparePanel(i));
+  selectCompareTarget(0);
+  updateCompareStatusBanner("📋 Ready to paste images. Press <kbd>Ctrl+V</kbd> anywhere or click a panel to paste.");
+  showCompareToast("All panels reset.");
+}
+
+function undoComparePanel(idx){
+  if(idx < 0 || idx > 2) return;
+  const history = compareState.histories[idx];
+  const canvas = document.getElementById("compareCanvas" + idx);
+  if(!history || !history.length || !canvas) return;
+
+  const ctx = canvas.getContext("2d");
+  const previousState = history.pop();
+  ctx.putImageData(previousState, 0, 0);
+  showCompareToast("Undo stroke on " + compareState.names[idx]);
+}
+
+function clearCompareInk(idx){
+  if(idx < 0 || idx > 2) return;
+  const canvas = document.getElementById("compareCanvas" + idx);
+  if(!canvas) return;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  compareState.histories[idx] = [];
+  showCompareToast("Cleared ink on " + compareState.names[idx]);
+}
+
+
+function roundRectHelper(ctx, x, y, w, h, r){
+  if(ctx.roundRect){
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+}
+
+function renderSideBySideCompositeCanvas(){
+  const imgs = [0, 1, 2].map(i => document.getElementById("compareImg" + i));
+  const canvases = [0, 1, 2].map(i => document.getElementById("compareCanvas" + i));
+  const names = ["1. CUSTOMER PREVIEW", "2. WEB TO PROOF", "3. EDITED"];
+  const headerColors = ["#3A5468", "#4F7A5B", "#8A5A3B"];
+
+  const hasAnyImage = imgs.some(img => img && img.naturalWidth > 0);
+  if(!hasAnyImage){
+    showCompareToast("Please load at least one proof image before exporting.");
+    return null;
+  }
+
+  // Determine standard height based on highest resolution image
+  const heights = imgs.map(img => (img && img.naturalHeight) ? img.naturalHeight : 0);
+  const maxH = Math.max(...heights);
+  const targetH = Math.min(Math.max(maxH || 1000, 800), 1600);
+
+  // Calculate width per column
+  const colWidths = imgs.map(img => {
+    if(img && img.naturalWidth > 0 && img.naturalHeight > 0){
+      return Math.round(targetH * (img.naturalWidth / img.naturalHeight));
+    }
+    return Math.round(targetH * 0.72);
+  });
+
+  const pad = 28;
+  const gap = 24;
+  const headerH = 68;
+  const footerH = 38;
+  const totalW = pad * 2 + colWidths.reduce((a, b) => a + b, 0) + gap * 2;
+  const totalH = pad * 2 + headerH + targetH + footerH;
+
+  const composite = document.createElement("canvas");
+  composite.width = totalW;
+  composite.height = totalH;
+  const ctx = composite.getContext("2d");
+
+  // Solid clean white background
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, totalW, totalH);
+
+  // Outer subtle border
+  ctx.strokeStyle = "#E2DFD8";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, totalW - 2, totalH - 2);
+
+  let currentX = pad;
+  for(let i = 0; i < 3; i++){
+    const w = colWidths[i];
+    const img = imgs[i];
+    const canvas = canvases[i];
+    const isLoaded = img && img.naturalWidth > 0 && img.naturalHeight > 0;
+
+    // 1. Header Box
+    const headerBoxH = 46;
+    ctx.fillStyle = headerColors[i];
+    roundRectHelper(ctx, currentX, pad, w, headerBoxH, 4);
+    ctx.fill();
+
+    // Header Title
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 20px 'Oswald', 'Inter', -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    let labelText = names[i];
+    if(isLoaded){
+      labelText += "  (" + img.naturalWidth + " × " + img.naturalHeight + ")";
+    }
+    ctx.fillText(labelText, currentX + w / 2, pad + headerBoxH / 2);
+
+    // 2. Image Area
+    const imgY = pad + headerH;
+
+    // Background for image container
+    ctx.fillStyle = "#F6F5F2";
+    ctx.fillRect(currentX, imgY, w, targetH);
+
+    if(isLoaded){
+      // Base Image
+      ctx.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, currentX, imgY, w, targetH);
+
+      // Canvas / Brush marks overlay
+      if(canvas && canvas.width > 0 && canvas.height > 0){
+        ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, currentX, imgY, w, targetH);
+      }
+    } else {
+      // Empty placeholder
+      ctx.strokeStyle = "#C8C5BC";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.strokeRect(currentX + 8, imgY + 8, w - 16, targetH - 16);
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#8C8980";
+      ctx.font = "bold 18px 'Inter', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("[ NO IMAGE LOADED ]", currentX + w / 2, imgY + targetH / 2);
+    }
+
+    // Border around column
+    ctx.strokeStyle = "#D6D3CC";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(currentX, imgY, w, targetH);
+
+    currentX += w + gap;
+  }
+
+  // 3. Footer Bar
+  const footerY = totalH - pad - footerH / 2;
+  ctx.fillStyle = "#8A8780";
+  ctx.font = "14px 'Inter', sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const now = new Date();
+  const dateStr = now.toLocaleDateString() + " " + now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  ctx.fillText("MINTED PROOF COMPARISON & ANNOTATIONS  •  " + dateStr, totalW / 2, footerY);
+
+  return composite;
+}
+
+async function copySideBySideToClipboard(){
+  const composite = renderSideBySideCompositeCanvas();
+  if(!composite) return;
+
+  composite.toBlob(async (blob) => {
+    if(!blob){
+      showCompareToast("Failed to create image blob.");
+      return;
+    }
+
+    let success = false;
+    if(navigator.clipboard && window.ClipboardItem){
+      try {
+        const item = new ClipboardItem({ "image/png": blob });
+        await navigator.clipboard.write([item]);
+        success = true;
+        showCompareToast("✓ 3-Panel comparison copied to clipboard! (Ready to paste into Slack / Email)");
+      } catch(err){
+        console.warn("Clipboard write failed, downloading instead:", err);
+      }
+    }
+
+    if(!success){
+      downloadSideBySidePNG();
+      showCompareToast("Clipboard write permission blocked — downloaded 3-Panel PNG instead!");
+    }
+  }, "image/png");
+}
+
+function downloadSideBySidePNG(){
+  const composite = renderSideBySideCompositeCanvas();
+  if(!composite) return;
+
+  const a = document.createElement("a");
+  a.download = "minted-proof-comparison-3panel.png";
+  a.href = composite.toDataURL("image/png");
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showCompareToast("Downloaded 3-panel comparison PNG.");
+}
+
+function downloadComparePanel(idx){
+  if(idx < 0 || idx > 2) return;
+  const img = document.getElementById("compareImg" + idx);
+  const canvas = document.getElementById("compareCanvas" + idx);
+  if(!img || !img.naturalWidth || !canvas) {
+    showCompareToast("No image loaded in this panel to download.");
+    return;
+  }
+
+  const composite = document.createElement("canvas");
+  composite.width = img.naturalWidth;
+  composite.height = img.naturalHeight;
+  const ctx = composite.getContext("2d");
+  ctx.drawImage(img, 0, 0);
+  ctx.drawImage(canvas, 0, 0);
+
+  const filename = compareState.names[idx].toLowerCase().replace(/\s+/g, "-") + "-annotated.png";
+  const a = document.createElement("a");
+  a.download = filename;
+  a.href = composite.toDataURL("image/png");
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showCompareToast("Downloaded " + filename);
+}
+
+// Global Paste handler
+function handleGlobalComparePaste(e){
+  const viewCompare = document.getElementById("view-compare");
+  if(!viewCompare || !viewCompare.classList.contains("active")) return;
+
+  // Don't intercept if user is typing in an input
+  const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : "";
+  if(activeTag === "input" || activeTag === "textarea" || activeTag === "select") return;
+
+  const clipboardData = e.clipboardData || window.clipboardData;
+  if(!clipboardData) return;
+
+  let imageBlob = null;
+  const items = clipboardData.items;
+  if(items){
+    for(let i = 0; i < items.length; i++){
+      if(items[i].type.indexOf("image") !== -1){
+        imageBlob = items[i].getAsFile();
+        break;
+      }
+    }
+  }
+
+  if(!imageBlob && clipboardData.files && clipboardData.files.length > 0){
+    for(let i = 0; i < clipboardData.files.length; i++){
+      if(clipboardData.files[i].type.startsWith("image/")){
+        imageBlob = clipboardData.files[i];
+        break;
+      }
+    }
+  }
+
+  if(imageBlob){
+    e.preventDefault();
+
+    // Determine target panel:
+    // 1. If currently selected target panel is empty, use it.
+    // 2. Otherwise find the first empty panel.
+    // 3. If all panels are filled, replace the currently active target panel.
+    let targetIdx = compareState.activePanel;
+    if(compareState.files[targetIdx]){
+      const firstEmpty = compareState.files.findIndex(f => !f);
+      if(firstEmpty !== -1){
+        targetIdx = firstEmpty;
+      }
+    }
+
+    selectCompareTarget(targetIdx);
+    loadBlobIntoPanel(imageBlob, targetIdx);
+  }
+}
+
+// 1-Click Paste button using navigator.clipboard.read()
+async function triggerPanelPaste(panelIdx){
+  selectCompareTarget(panelIdx);
+
+  if(navigator.clipboard && navigator.clipboard.read){
+    try {
+      const items = await navigator.clipboard.read();
+      for(const item of items){
+        const imageType = item.types.find(t => t.startsWith("image/"));
+        if(imageType){
+          const blob = await item.getType(imageType);
+          loadBlobIntoPanel(blob, panelIdx);
+          return;
+        }
+      }
+      showCompareToast("Clipboard has no image. Copy an image and press Ctrl+V.");
+    } catch(err){
+      // Permission blocked or not focused, prompt user
+      showCompareToast("Ready! Press Ctrl+V (or Cmd+V) to paste into " + compareState.names[panelIdx]);
+    }
+  } else {
+    showCompareToast("Press Ctrl+V (or Cmd+V) to paste into " + compareState.names[panelIdx]);
+  }
+}
+
+// Drawing engine
+function toggleDrawingMode(){
+  compareState.drawingEnabled = !compareState.drawingEnabled;
+  const btn = document.getElementById("btnToggleDrawing");
+  const toolbar = document.getElementById("drawingToolbar");
+
+  if(btn){
+    btn.textContent = compareState.drawingEnabled ? "Disable Drawing" : "✏️ Enable Drawing";
+    btn.classList.toggle("active", compareState.drawingEnabled);
+  }
+  if(toolbar){
+    toolbar.style.display = compareState.drawingEnabled ? "flex" : "none";
+  }
+
+  selectCompareTarget(compareState.activePanel);
+  showCompareToast(compareState.drawingEnabled ? "Drawing mode enabled" : "Drawing mode disabled");
+}
+
+function setDrawingTool(toolName){
+  compareState.tool = toolName;
+  document.getElementById("toolBtnPen").classList.toggle("active", toolName === "pen");
+  document.getElementById("toolBtnEraser").classList.toggle("active", toolName === "eraser");
+}
+
+function setBrushSize(size){
+  compareState.brushSize = Number(size);
+  const valEl = document.getElementById("brushSizeVal");
+  if(valEl) valEl.textContent = size + "px";
+}
+
+function setBrushColor(color){
+  compareState.brushColor = color;
+  const picker = document.getElementById("brushColorPicker");
+  if(picker) picker.value = color;
+
+  document.querySelectorAll(".color-swatch").forEach(sw => {
+    sw.classList.toggle("active", sw.dataset.color.toLowerCase() === color.toLowerCase());
+  });
+}
+
+function getCanvasPoint(e, canvas){
+  const r = canvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - r.left) * canvas.width / r.width,
+    y: (e.clientY - r.top) * canvas.height / r.height
+  };
+}
+
+function initDrawingOnCanvas(idx){
+  const canvas = document.getElementById("compareCanvas" + idx);
+  if(!canvas) return;
+
+  canvas.addEventListener("pointerdown", e => {
+    if(!compareState.drawingEnabled || compareState.activePanel !== idx || !compareState.files[idx]) return;
+    compareState.drawing = true;
+    canvas.setPointerCapture(e.pointerId);
+
+    const ctx = canvas.getContext("2d");
+    if(compareState.histories[idx].length >= 25){
+      compareState.histories[idx].shift();
+    }
+    compareState.histories[idx].push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+
+    const p = getCanvasPoint(e, canvas);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+  });
+
+  canvas.addEventListener("pointermove", e => {
+    if(!compareState.drawing || compareState.activePanel !== idx) return;
+    const p = getCanvasPoint(e, canvas);
+    const ctx = canvas.getContext("2d");
+    ctx.lineWidth = compareState.brushSize;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.globalCompositeOperation = (compareState.tool === "eraser") ? "destination-out" : "source-over";
+    ctx.strokeStyle = compareState.brushColor;
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  });
+
+  const stopDrawing = () => {
+    if(!compareState.drawing) return;
+    compareState.drawing = false;
+    const ctx = canvas.getContext("2d");
+    ctx.closePath();
+    ctx.globalCompositeOperation = "source-over";
+  };
+
+  canvas.addEventListener("pointerup", stopDrawing);
+  canvas.addEventListener("pointercancel", stopDrawing);
+}
+
+// Comparison & Diff Logic
+function prepareCompareOverlays(){
+  const img0 = document.getElementById("compareImg0");
+  const img2 = document.getElementById("compareImg2");
+  if(!img0.naturalWidth || !img2.naturalWidth) return;
+
+  const overlayBase = document.getElementById("overlayBaseImg");
+  const overlayEdited = document.getElementById("overlayEditedImg");
+  const overlayCanvas = document.getElementById("overlayCanvas");
+  const heatmapCanvas = document.getElementById("compareHeatmapCanvas");
+
+  overlayBase.src = img0.src;
+  overlayEdited.src = img2.src;
+
+  const w = Math.max(img0.naturalWidth, img2.naturalWidth);
+  const h = Math.max(img0.naturalHeight, img2.naturalHeight);
+
+  overlayCanvas.width = heatmapCanvas.width = w;
+  overlayCanvas.height = heatmapCanvas.height = h;
+}
+
+function runPixelDifferenceCompare(){
+  if(!compareState.files[0] || !compareState.files[2]){
+    showCompareToast("Please load Customer Preview and Edited proofs first.");
+    return;
+  }
+
+  prepareCompareOverlays();
+
+  const img0 = document.getElementById("compareImg0");
+  const img2 = document.getElementById("compareImg2");
+  const heatmap = document.getElementById("compareHeatmapCanvas");
+  const heatCtx = heatmap.getContext("2d");
+  const w = heatmap.width;
+  const h = heatmap.height;
+
+  const a = document.createElement("canvas");
+  const b = document.createElement("canvas");
+  a.width = b.width = w;
+  a.height = b.height = h;
+
+  const ac = a.getContext("2d", { willReadFrequently: true });
+  const bc = b.getContext("2d", { willReadFrequently: true });
+
+  ac.fillStyle = bc.fillStyle = "#ffffff";
+  ac.fillRect(0, 0, w, h);
+  bc.fillRect(0, 0, w, h);
+
+  ac.drawImage(img0, 0, 0, w, h);
+  bc.drawImage(img2, 0, 0, w, h);
+
+  const A = ac.getImageData(0, 0, w, h).data;
+  const B = bc.getImageData(0, 0, w, h).data;
+  const result = heatCtx.createImageData(w, h);
+
+  let changed = 0;
+  for(let i = 0; i < A.length; i += 4){
+    const diff = (Math.abs(A[i] - B[i]) + Math.abs(A[i+1] - B[i+1]) + Math.abs(A[i+2] - B[i+2])) / 3;
+    if(diff > 30){
+      changed++;
+      result.data[i] = 229;     // Minted red alert
+      result.data[i+1] = 57;
+      result.data[i+2] = 53;
+    } else {
+      const gray = (A[i] + A[i+1] + A[i+2]) / 3;
+      result.data[i] = result.data[i+1] = result.data[i+2] = gray;
+    }
+    result.data[i+3] = 255;
+  }
+
+  heatCtx.putImageData(result, 0, 0);
+
+  const pct = (changed / (w * h) * 100).toFixed(2);
+  const metricPill = document.getElementById("comparisonMetricPill");
+  if(metricPill){
+    metricPill.textContent = pct + "% pixel difference";
+    metricPill.classList.toggle("clean", parseFloat(pct) === 0);
+  }
+
+  showCompareHeatmap();
+  showCompareToast("Heatmap computed: " + pct + "% difference found.");
+}
+
+function showCompareOverlay(){
+  if(!compareState.files[0] || !compareState.files[2]){
+    showCompareToast("Please load Customer Preview and Edited proofs first.");
+    return;
+  }
+  prepareCompareOverlays();
+
+  document.getElementById("comparisonResultCard").classList.add("active");
+  document.getElementById("compareOverlayStage").style.display = "flex";
+  document.getElementById("compareHeatmapStage").style.display = "none";
+  document.getElementById("opacityControlsWrapper").style.display = "flex";
+  document.getElementById("comparisonResultTitle").textContent = "Transparency Comparison: Customer Preview vs. Edited";
+  updateCompareOpacity();
+}
+
+function showCompareHeatmap(){
+  if(!compareState.files[0] || !compareState.files[2]){
+    showCompareToast("Please load Customer Preview and Edited proofs first.");
+    return;
+  }
+  document.getElementById("comparisonResultCard").classList.add("active");
+  document.getElementById("compareOverlayStage").style.display = "none";
+  document.getElementById("compareHeatmapStage").style.display = "block";
+  document.getElementById("opacityControlsWrapper").style.display = "none";
+  document.getElementById("comparisonResultTitle").textContent = "Difference Heatmap: Customer Preview vs. Edited";
+  stopCompareAutoBlink();
+}
+
+function closeComparisonResult(){
+  document.getElementById("comparisonResultCard").classList.remove("active");
+  document.getElementById("compareOverlayStage").style.display = "none";
+  document.getElementById("compareHeatmapStage").style.display = "none";
+  document.getElementById("opacityControlsWrapper").style.display = "none";
+  stopCompareAutoBlink();
+}
+
+function updateCompareOpacity(){
+  const slider = document.getElementById("compareOpacitySlider");
+  const valEl = document.getElementById("compareOpacityVal");
+  const overlayEdited = document.getElementById("overlayEditedImg");
+  if(!slider || !overlayEdited) return;
+
+  const v = Number(slider.value);
+  overlayEdited.style.opacity = v / 100;
+  if(valEl) valEl.textContent = v + "%";
+}
+
+function toggleCompareAutoBlink(){
+  if(compareState.blinkTimer){
+    stopCompareAutoBlink();
+    showCompareToast("Auto-Blink stopped");
+  } else {
+    startCompareAutoBlink();
+    showCompareToast("Auto-Blink active (2Hz flicker)");
+  }
+}
+
+function startCompareAutoBlink(){
+  const overlayEdited = document.getElementById("overlayEditedImg");
+  const btn = document.getElementById("btnAutoBlink");
+  if(!overlayEdited) return;
+
+  compareState.savedOpacity = Number(document.getElementById("compareOpacitySlider").value);
+  if(btn) btn.classList.add("active");
+
+  compareState.blinkState = false;
+  compareState.blinkTimer = setInterval(() => {
+    compareState.blinkState = !compareState.blinkState;
+    overlayEdited.style.opacity = compareState.blinkState ? "1" : "0";
+  }, 450);
+}
+
+function stopCompareAutoBlink(){
+  if(compareState.blinkTimer){
+    clearInterval(compareState.blinkTimer);
+    compareState.blinkTimer = null;
+  }
+  const btn = document.getElementById("btnAutoBlink");
+  if(btn) btn.classList.remove("active");
+  updateCompareOpacity();
+}
+
+// Drag and drop handlers
+function setupPanelDragAndDrop(idx){
+  const viewer = document.getElementById("viewer" + idx);
+  if(!viewer) return;
+
+  ["dragenter", "dragover"].forEach(eventName => {
+    viewer.addEventListener(eventName, e => {
+      e.preventDefault();
+      e.stopPropagation();
+      viewer.classList.add("drag-over");
+    });
+  });
+
+  ["dragleave", "drop"].forEach(eventName => {
+    viewer.addEventListener(eventName, e => {
+      e.preventDefault();
+      e.stopPropagation();
+      viewer.classList.remove("drag-over");
+    });
+  });
+
+  viewer.addEventListener("drop", e => {
+    const dt = e.dataTransfer;
+    if(dt && dt.files && dt.files.length > 0){
+      const file = dt.files[0];
+      if(file.type.startsWith("image/")){
+        selectCompareTarget(idx);
+        loadBlobIntoPanel(file, idx);
+      } else {
+        showCompareToast("Please drop an image file (PNG, JPG, WebP).");
+      }
+    }
+  });
+}
+
+function initCompareViewIfNeeded(){
+  if(compareState.initialized) return;
+  compareState.initialized = true;
+
+  // Window paste listener
+  window.addEventListener("paste", handleGlobalComparePaste);
+
+  // Keyboard shortcut Ctrl+Z / Cmd+Z for undo
+  window.addEventListener("keydown", e => {
+    const viewCompare = document.getElementById("view-compare");
+    if(!viewCompare || !viewCompare.classList.contains("active")) return;
+
+    if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey){
+      const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : "";
+      if(activeTag === "input" || activeTag === "textarea") return;
+      e.preventDefault();
+      undoComparePanel(compareState.activePanel);
+    }
+  });
+
+  // Setup 3 panels
+  [0, 1, 2].forEach(i => {
+    initDrawingOnCanvas(i);
+    setupPanelDragAndDrop(i);
+
+    // File input change
+    const fileInput = document.getElementById("compareFile" + i);
+    if(fileInput){
+      fileInput.addEventListener("change", e => {
+        if(e.target.files && e.target.files[0]){
+          loadBlobIntoPanel(e.target.files[0], i);
+        }
+      });
+    }
+
+    // Browse fallback link
+    const browseLink = document.getElementById("browseLink" + i);
+    if(browseLink && fileInput){
+      browseLink.addEventListener("click", e => {
+        e.stopPropagation();
+        fileInput.click();
+      });
+    }
+
+    // Empty zone click -> prompt paste or browse
+    const emptyZone = document.getElementById("emptyZone" + i);
+    if(emptyZone){
+      emptyZone.addEventListener("click", () => triggerPanelPaste(i));
+    }
+
+    // Panel card click -> select target
+    const card = document.getElementById("panelCard" + i);
+    if(card){
+      card.addEventListener("click", e => {
+        // Only select if not clicking a button or input
+        if(!e.target.closest("button") && !e.target.closest("label") && !e.target.closest("input")){
+          selectCompareTarget(i);
+        }
+      });
+    }
+  });
+
+  // Event delegations for panel buttons
+  document.addEventListener("click", e => {
+    const pasteBtn = e.target.closest("[data-paste-panel]");
+    if(pasteBtn){
+      const idx = Number(pasteBtn.dataset.pastePanel);
+      triggerPanelPaste(idx);
+      return;
+    }
+
+    const clearBtn = e.target.closest("[data-clear-panel]");
+    if(clearBtn){
+      const idx = Number(clearBtn.dataset.clearPanel);
+      clearComparePanel(idx);
+      return;
+    }
+
+    const selectBtn = e.target.closest("[data-select-target]");
+    if(selectBtn){
+      const idx = Number(selectBtn.dataset.selectTarget);
+      selectCompareTarget(idx);
+      return;
+    }
+
+    const undoBtn = e.target.closest("[data-undo-panel]");
+    if(undoBtn){
+      const idx = Number(undoBtn.dataset.undoPanel);
+      undoComparePanel(idx);
+      return;
+    }
+
+    const clearInkBtn = e.target.closest("[data-clear-ink]");
+    if(clearInkBtn){
+      const idx = Number(clearInkBtn.dataset.clearInk);
+      clearCompareInk(idx);
+      return;
+    }
+
+    const dlBtn = e.target.closest("[data-download-panel]");
+    if(dlBtn){
+      const idx = Number(dlBtn.dataset.downloadPanel);
+      downloadComparePanel(idx);
+      return;
+    }
+  });
+
+  // Top toolbar buttons
+  document.getElementById("btnExportClipboard").addEventListener("click", copySideBySideToClipboard);
+  document.getElementById("btnDownloadSideBySide").addEventListener("click", downloadSideBySidePNG);
+  document.getElementById("btnCompareAll").addEventListener("click", runPixelDifferenceCompare);
+  document.getElementById("btnShowOverlay").addEventListener("click", showCompareOverlay);
+  document.getElementById("btnShowHeatmap").addEventListener("click", runPixelDifferenceCompare);
+  document.getElementById("btnToggleDrawing").addEventListener("click", toggleDrawingMode);
+  document.getElementById("btnResetCompare").addEventListener("click", resetAllCompare);
+
+  document.getElementById("compareHelpBtn").addEventListener("click", () => {
+    alert("How to use Proof Compare:\n\n1. Copy any proof image to your clipboard (from Slack, Browser, Illustrator, Photoshop, or Snipping Tool).\n2. Press Ctrl+V (or Cmd+V) to automatically paste it into the next empty panel.\n3. Repeat for Customer Preview, Web to Proof, and Edited proofs.\n4. Click 'Compare (Heatmap)' for automated pixel difference detection or 'Transparency Overlay' with Auto-Blink to inspect alignment!");
+  });
+
+  // Drawing toolbar events
+  document.getElementById("toolBtnPen").addEventListener("click", () => setDrawingTool("pen"));
+  document.getElementById("toolBtnEraser").addEventListener("click", () => setDrawingTool("eraser"));
+
+  const brushSlider = document.getElementById("brushSizeSlider");
+  if(brushSlider){
+    brushSlider.addEventListener("input", e => setBrushSize(e.target.value));
+  }
+
+  document.querySelectorAll(".color-swatch").forEach(sw => {
+    sw.addEventListener("click", () => setBrushColor(sw.dataset.color));
+  });
+
+  const colorPicker = document.getElementById("brushColorPicker");
+  if(colorPicker){
+    colorPicker.addEventListener("input", e => setBrushColor(e.target.value));
+  }
+
+  // Comparison section controls
+  const opacitySlider = document.getElementById("compareOpacitySlider");
+  if(opacitySlider){
+    opacitySlider.addEventListener("input", () => {
+      stopCompareAutoBlink();
+      updateCompareOpacity();
+    });
+  }
+
+  document.getElementById("btnAutoBlink").addEventListener("click", toggleCompareAutoBlink);
+  document.getElementById("btnCloseComparison").addEventListener("click", closeComparisonResult);
 }
 
 document.addEventListener("DOMContentLoaded", init);

@@ -63,7 +63,17 @@
     $.global.__MintedPreflightPalette = null;
   }
 
-  var doc = app.activeDocument;
+  var doc = null;
+  try {
+    if (app.documents && app.documents.length > 0) {
+      try {
+        doc = app.activeDocument;
+      } catch (eInitAct) {
+        doc = app.documents[0];
+      }
+    }
+  } catch (eInit) {}
+
   var SCRIPT_DIR = "";
   try {
     SCRIPT_DIR = File($.fileName).parent.fsName;
@@ -71,11 +81,58 @@
 
   function syncActiveDocument() {
     try {
-      if (app.documents.length > 0) {
-        doc = app.activeDocument;
+      if (app.documents && app.documents.length > 0) {
+        // Try getting app.activeDocument first
+        try {
+          doc = app.activeDocument;
+          if (doc) return true;
+        } catch (eActive) {
+          // In Adobe Illustrator, app.activeDocument throws when a ScriptUI modeless
+          // palette has focus, when returning from modal dialogs, or when in text selection mode.
+          // 1. Check if the currently targeted doc is still open in app.documents:
+          if (doc) {
+            try {
+              var targetName = doc.name;
+              for (var d = 0; d < app.documents.length; d++) {
+                if (app.documents[d].name === targetName) {
+                  doc = app.documents[d];
+                  try { doc.activate(); } catch (eAct1) {}
+                  return true;
+                }
+              }
+            } catch (eDocMatch) {}
+          }
+          // 2. Fall back to the first open document:
+          try {
+            doc = app.documents[0];
+            if (doc) {
+              try { doc.activate(); } catch (eAct2) {}
+              return true;
+            }
+          } catch (eDoc0) {}
+        }
+      }
+    } catch (eDocs) {}
+
+    // Fallback: Check if previously referenced document is still open & accessible
+    if (doc) {
+      try {
+        var verifyName = doc.name;
+        try { doc.activate(); } catch (eAct3) {}
+        return true;
+      } catch (eValid) {}
+    }
+
+    // Ultimate fallback: if app.documents has an open document, never drop to null
+    try {
+      if (app.documents && app.documents.length > 0) {
+        doc = app.documents[0];
+        try { doc.activate(); } catch (eActFallback) {}
         return true;
       }
-    } catch (e) {}
+    } catch (eFallback) {}
+
+    doc = null;
     return false;
   }
 
@@ -1844,13 +1901,13 @@
           if (cp.locked || cp.hidden) {
             addEntry("FAIL", "LP Compound Path", 'Compound path on "' + lName + '" must be unlocked and visible.', cp);
           }
-          // Compound path natively displays as <Compound Path> (name == "") or "compound"
-          if (cp.name && cp.name !== "compound" && cp.name !== "<Compound Path>") {
+          // Compound path must be named "compound"
+          if (cp.name !== "compound") {
             report.fixableLetterpressSetup++;
             addEntry(
               "WARN",
               "LP Compound Path",
-              'Compound path on "' + lName + '" is named "' + cp.name + '" (expected default <Compound Path> -- 1-click Auto-Fixable).',
+              'Compound path on "' + lName + '" is named "' + (cp.name || "<Compound Path>") + '" (expected "compound" -- 1-click Auto-Fixable).',
               cp
             );
           }
@@ -2212,6 +2269,21 @@
   // --------------------------------------------------------------------------
   // SAFE IN-PLACE AUTO-FIX (Preserves mixed fonts, sizes & colors in a frame!)
   // --------------------------------------------------------------------------
+  function isTextFrameEditable(tf) {
+    if (!tf || tf.locked) return false;
+    try {
+      var cur = tf.parent;
+      while (cur && cur.typename !== "Document") {
+        if (cur.locked === true || cur.hidden === true || cur.visible === false) return false;
+        if (cur.typename === "Layer" && cur.name === SAFETY_GUIDE_LAYER_NAME) return false;
+        cur = cur.parent;
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function autoFixTextAndTypography(productMode) {
     syncActiveDocument();
     var fixedSpaces = 0;
@@ -2225,52 +2297,123 @@
 
     for (var t = 0; t < doc.textFrames.length; t++) {
       var tf = doc.textFrames[t];
-      if (!isLayerAndParentsVisible(tf) || tf.locked) continue;
+      if (!isTextFrameEditable(tf)) continue;
       var raw = tf.contents || "";
-      if (!raw) continue;
+      if (!raw || trimStr(raw).length === 0) continue;
 
       // 1 & 2. In-place character edits from back to front so mixed character
       // styling (different fonts/sizes/colors in the same text frame) is preserved!
-      try {
-        var chars = tf.textRange.characters;
+      var hasSpaceFix = / {2,}| +[,.;!?]/.test(raw);
+      var hasPrimeFix = /['"]/.test(raw);
+
+      if (hasSpaceFix || hasPrimeFix) {
         var frameSpaceFixed = false;
         var framePrimeFixed = false;
 
-        for (var c = chars.length - 1; c >= 0; c--) {
-          var ch = chars[c].contents;
+        try {
+          var numChars = tf.textRange.characters.length;
+          for (var c = numChars - 1; c >= 0; c--) {
+            var chObj = tf.textRange.characters[c];
+            var ch = chObj.contents;
 
-          // Replace straight apostrophe/quote on the single character object
-          if (ch === "'") {
-            chars[c].contents = "\u2019";
-            framePrimeFixed = true;
-          } else if (ch === '"') {
-            var prevCh = (c > 0) ? chars[c - 1].contents : " ";
-            var isOpen = /[\s\(\[\r\n]/.test(prevCh);
-            chars[c].contents = isOpen ? "\u201C" : "\u201D";
-            framePrimeFixed = true;
-          } else if (ch === " ") {
-            var nextCh = (c + 1 < chars.length) ? chars[c + 1].contents : "";
-            var prevIsSpace = (c > 0 && chars[c - 1].contents === " ");
-            var nextIsPunct = /^[,.;!?]$/.test(nextCh);
-            if (prevIsSpace || nextIsPunct) {
-              chars[c].remove();
-              frameSpaceFixed = true;
+            // Straight single quote / apostrophe
+            if (ch === "'") {
+              var prevCh = " ";
+              try {
+                if (c > 0) prevCh = tf.textRange.characters[c - 1].contents;
+              } catch (eP) {}
+              var isOpen = /[\s\(\[\r\n\u201C\u201D"']/.test(prevCh);
+              chObj.contents = isOpen ? "\u2018" : "\u2019";
+              framePrimeFixed = true;
+            }
+            // Straight double quote
+            else if (ch === '"') {
+              var prevDCh = " ";
+              try {
+                if (c > 0) prevDCh = tf.textRange.characters[c - 1].contents;
+              } catch (ePD) {}
+              var isDOpen = /[\s\(\[\r\n]/.test(prevDCh);
+              chObj.contents = isDOpen ? "\u201C" : "\u201D";
+              framePrimeFixed = true;
+            }
+            // Double space or space before punctuation
+            else if (ch === " ") {
+              var prevIsSpace = false;
+              try {
+                if (c > 0 && tf.textRange.characters[c - 1].contents === " ") {
+                  prevIsSpace = true;
+                }
+              } catch (ePS) {}
+
+              var nextIsPunct = false;
+              try {
+                if (c + 1 < tf.textRange.characters.length) {
+                  var nextCh = tf.textRange.characters[c + 1].contents;
+                  if (/^[,.;!?]/.test(nextCh)) nextIsPunct = true;
+                }
+              } catch (eNP) {}
+
+              if (prevIsSpace || nextIsPunct) {
+                chObj.contents = "";
+                frameSpaceFixed = true;
+              }
             }
           }
+        } catch (eChars) {
+          // Fallback if character-level indexing throws on complex text frames
+          try {
+            var newContents = raw;
+            if (hasSpaceFix) {
+              newContents = newContents.replace(/ {2,}/g, " ").replace(/ +([,.;!?])/g, "$1");
+            }
+            if (hasPrimeFix) {
+              newContents = newContents
+                .replace(/'/g, "\u2019")
+                .replace(/(^|[\s\(\[\r\n])"/g, "$1\u201C")
+                .replace(/"/g, "\u201D");
+            }
+            if (newContents !== raw) {
+              tf.contents = newContents;
+              if (hasSpaceFix) frameSpaceFixed = true;
+              if (hasPrimeFix) framePrimeFixed = true;
+            }
+          } catch (eFallback) {}
         }
 
         if (frameSpaceFixed) fixedSpaces++;
         if (framePrimeFixed) fixedPrimes++;
-      } catch (e) {}
+      }
 
       // 3. Reset script font tracking to 0, round script stroke joins in CFT, & apply >= 0.1pt stroke on white text
       try {
-        var words = tf.words;
-        var frameWhiteFixed = false;
-        for (var w = 0; w < words.length; w++) {
-          var ca = words[w].characterAttributes;
-          var fSpec = lookupMintedFontSpec(ca.textFont);
+        var tr = tf.textRange;
+        var checkUnits = [];
+        try {
+          if (tf.words && tf.words.length > 0) {
+            for (var wi = 0; wi < tf.words.length; wi++) {
+              checkUnits.push(tf.words[wi]);
+            }
+          }
+        } catch (eW) {}
+        if (checkUnits.length === 0) {
+          checkUnits.push(tr);
+        }
 
+        var frameWhiteFixed = false;
+        var frameTrackingFixed = false;
+        var frameJoinFixed = false;
+
+        for (var u = 0; u < checkUnits.length; u++) {
+          var unit = checkUnits[u];
+          var ca = null;
+          try { ca = unit.characterAttributes; } catch (eCA) { continue; }
+          if (!ca) continue;
+
+          var tFont = null;
+          try { tFont = ca.textFont; } catch (eTF) {}
+          var fSpec = lookupMintedFontSpec(tFont);
+
+          // White text stroke check (>= 0.1pt required)
           if (isWhiteColor(ca.fillColor)) {
             var reqWSt = isLetterpress
               ? getLetterpressMinStroke(fSpec.name, fSpec)
@@ -2281,39 +2424,57 @@
             if (curWSt + 0.01 < reqWSt) {
               try {
                 ca.strokeColor = ca.fillColor;
+              } catch (eCol1) {
+                try {
+                  var wCol = new CMYKColor();
+                  wCol.cyan = 0; wCol.magenta = 0; wCol.yellow = 0; wCol.black = 0;
+                  ca.strokeColor = wCol;
+                } catch (eCol2) {}
+              }
+              try {
                 ca.strokeWeight = reqWSt;
                 if (fSpec.isScript) {
                   ca.strokeJoin = StrokeJoin.ROUNDENDJOIN;
                 }
                 frameWhiteFixed = true;
-              } catch (e) {}
+              } catch (eSW) {}
             }
           }
 
+          // Script tracking reset to 0
+          if (fSpec.isScript) {
+            try {
+              if (ca.tracking !== 0) {
+                ca.tracking = 0;
+                frameTrackingFixed = true;
+              }
+            } catch (eTrk) {}
+
+            // CFT Script Stroke Round Join
+            if (isCFT) {
+              try {
+                var hasUnitStroke = (ca.strokeColor && ca.strokeColor.typename !== "NoColor" && ca.strokeWeight > 0);
+                if (hasUnitStroke && ca.strokeJoin !== StrokeJoin.ROUNDENDJOIN) {
+                  ca.strokeJoin = StrokeJoin.ROUNDENDJOIN;
+                  frameJoinFixed = true;
+                }
+              } catch (eJn) {}
+            }
+          }
+
+          // Letterpress overprint on live editable text
           if (isLetterpress) {
             try {
               ca.overprintFill = true;
               if (ca.strokeWeight > 0) ca.overprintStroke = true;
-            } catch (e) {}
-          }
-
-          if (fSpec.isScript) {
-            if (ca.tracking !== 0) {
-              ca.tracking = 0;
-              fixedTracking++;
-            }
-            if (isCFT && ca.strokeWeight > 0) {
-              try {
-                if (ca.strokeJoin !== StrokeJoin.ROUNDENDJOIN) {
-                  ca.strokeJoin = StrokeJoin.ROUNDENDJOIN;
-                  fixedJoins++;
-                }
-              } catch (e) {}
-            }
+            } catch (eOP) {}
           }
         }
+
         if (frameWhiteFixed) fixedWhiteStrokes++;
-      } catch (e) {}
+        if (frameTrackingFixed) fixedTracking++;
+        if (frameJoinFixed) fixedJoins++;
+      } catch (eUnitFix) {}
     }
 
     // 4. Letterpress 1-Click Auto-Fix: Overprint Fill/Stroke + "compound" & "editable" naming/locking
@@ -2324,22 +2485,21 @@
         if (!isValidLetterpressLayerName(lyr.name)) continue;
 
         try {
-          // Ensure CompoundPathItem displays natively as <Compound Path>
+          // 4a. Ensure CompoundPathItem is named "compound"
           for (var ci = 0; ci < lyr.compoundPathItems.length; ci++) {
             var cp = lyr.compoundPathItems[ci];
             if (cp.pathItems.length > 0 && cp.pathItems[0].guides) continue;
-            if (!cp.locked && !cp.hidden && cp.name && cp.name !== "<Compound Path>") {
-              cp.name = "";
+            if (!cp.locked && !cp.hidden && cp.name !== "compound") {
+              cp.name = "compound";
               fixedLpSetup++;
             }
             break;
           }
 
-          // Ensure Editable Group is named "editable", hidden, and locked
+          // 4b. Ensure Editable Group is named "editable", hidden, and locked
           for (var gi = 0; gi < lyr.groupItems.length; gi++) {
             var grp = lyr.groupItems[gi];
             if (/^editable$/i.test(trimStr(grp.name)) || (grp.locked && grp.hidden)) {
-              var wasLocked = grp.locked;
               if (grp.name !== "editable") {
                 grp.locked = false;
                 grp.name = "editable";
@@ -2350,7 +2510,7 @@
                 grp.hidden = true;
                 fixedLpSetup++;
               }
-              if (!wasLocked || !grp.locked) {
+              if (!grp.locked) {
                 grp.locked = true;
                 fixedLpSetup++;
               }
@@ -2358,22 +2518,48 @@
             }
           }
 
-          // Enable Overprint Fill & Overprint Stroke on all visible non-guide paths on the layer
+          // 4c. Enable Overprint Fill & Overprint Stroke across all visible artwork on the layer
           var layerOverprintFixed = false;
+          // Direct paths & group paths
           for (var pi = 0; pi < lyr.pathItems.length; pi++) {
             var p = lyr.pathItems[pi];
             if (p.guides || !isLayerAndParentsVisible(p)) continue;
-            if (p.filled && p.fillColor && p.fillColor.typename !== "NoColor" && !p.fillOverprint) {
-              p.fillOverprint = true;
-              layerOverprintFixed = true;
-            }
-            if (p.stroked && p.strokeColor && p.strokeColor.typename !== "NoColor" && !p.strokeOverprint) {
-              p.strokeOverprint = true;
-              layerOverprintFixed = true;
+            try {
+              if (p.filled && p.fillColor && p.fillColor.typename !== "NoColor" && !p.fillOverprint) {
+                p.fillOverprint = true;
+                layerOverprintFixed = true;
+              }
+            } catch (eF) {}
+            try {
+              if (p.stroked && p.strokeColor && p.strokeColor.typename !== "NoColor" && !p.strokeOverprint) {
+                p.strokeOverprint = true;
+                layerOverprintFixed = true;
+              }
+            } catch (eS) {}
+          }
+          // Sub-paths inside compoundPathItems
+          for (var cpi = 0; cpi < lyr.compoundPathItems.length; cpi++) {
+            var cpItm = lyr.compoundPathItems[cpi];
+            if (cpItm.locked || cpItm.hidden) continue;
+            for (var spi = 0; spi < cpItm.pathItems.length; spi++) {
+              var subP = cpItm.pathItems[spi];
+              if (subP.guides) continue;
+              try {
+                if (subP.filled && subP.fillColor && subP.fillColor.typename !== "NoColor" && !subP.fillOverprint) {
+                  subP.fillOverprint = true;
+                  layerOverprintFixed = true;
+                }
+              } catch (eCF) {}
+              try {
+                if (subP.stroked && subP.strokeColor && subP.strokeColor.typename !== "NoColor" && !subP.strokeOverprint) {
+                  subP.strokeOverprint = true;
+                  layerOverprintFixed = true;
+                }
+              } catch (eCS) {}
             }
           }
           if (layerOverprintFixed) fixedLpSetup++;
-        } catch (e) {}
+        } catch (eLP) {}
       }
     }
 
@@ -2469,7 +2655,7 @@
     } catch (e) {}
   }
 
-  var dlg = new Window("palette", "Minted Checklist Preflight & Auto-Fixer by Jhayson Quirao");
+  var dlg = new Window("palette", "Minted Checklist Preflight & Auto-Fixer by Jhayson Quirao", undefined, { resizeable: true });
   dlg.orientation = "column";
   dlg.alignChildren = ["fill", "top"];
   dlg.spacing = 12;
@@ -2569,12 +2755,14 @@
   var headerBanner = dlg.add("panel", undefined, "");
   headerBanner.orientation = "row";
   headerBanner.alignChildren = ["fill", "center"];
+  headerBanner.alignment = ["fill", "top"];
   headerBanner.margins = [14, 10, 14, 10];
   headerBanner.spacing = 12;
 
   var titleCol = headerBanner.add("group");
   titleCol.orientation = "column";
   titleCol.alignChildren = ["left", "center"];
+  titleCol.alignment = ["fill", "center"];
   titleCol.spacing = 2;
 
   var appTitle = titleCol.add("statictext", undefined, "MINTED PREFLIGHT & AUTO-FIXER");
@@ -2596,6 +2784,7 @@
   headerRight.spacing = 4;
 
   var readinessBadge = headerRight.add("statictext", undefined, "SCANNING...                     ");
+  readinessBadge.preferredSize = [240, 20];
   setFont(readinessBadge, "BOLD", 12);
   setFgColor(readinessBadge, THEME.textMain);
 
@@ -2607,12 +2796,14 @@
   var kpiRow = dlg.add("group");
   kpiRow.orientation = "row";
   kpiRow.alignChildren = ["fill", "fill"];
+  kpiRow.alignment = ["fill", "top"];
   kpiRow.spacing = 10;
 
   function createScoreCard(parent, labelText) {
     var card = parent.add("panel", undefined, "");
     card.orientation = "column";
     card.alignChildren = ["center", "center"];
+    card.alignment = ["fill", "fill"];
     card.margins = [14, 8, 14, 8];
     card.spacing = 2;
     card.preferredSize = [180, 56];
@@ -2640,6 +2831,7 @@
   var toolbarPanel = dlg.add("panel", undefined, "");
   toolbarPanel.orientation = "row";
   toolbarPanel.alignChildren = ["left", "center"];
+  toolbarPanel.alignment = ["fill", "top"];
   toolbarPanel.margins = [12, 8, 12, 8];
   toolbarPanel.spacing = 12;
 
@@ -2683,10 +2875,11 @@
   // ==========================================================================
   var tableGroup = dlg.add("group");
   tableGroup.orientation = "column";
-  tableGroup.alignChildren = ["fill", "top"];
+  tableGroup.alignChildren = ["fill", "fill"];
+  tableGroup.alignment = ["fill", "fill"];
   tableGroup.spacing = 6;
 
-  var issueList = tableGroup.add("listbox", [0, 0, 780, 275], [], {
+  var issueList = tableGroup.add("listbox", undefined, [], {
     numberOfColumns: 4,
     showHeaders: true,
     columnTitles: [
@@ -2697,6 +2890,8 @@
     ],
     columnWidths: [80, 125, 445, 115]
   });
+  issueList.preferredSize = [780, 275];
+  issueList.alignment = ["fill", "fill"];
 
   // ==========================================================================
   // 5. SELECTED FINDING INSPECTOR PANEL
@@ -2704,19 +2899,23 @@
   var inspectorPanel = dlg.add("panel", undefined, "Selected Finding Inspector");
   inspectorPanel.orientation = "row";
   inspectorPanel.alignChildren = ["fill", "center"];
+  inspectorPanel.alignment = ["fill", "bottom"];
   inspectorPanel.margins = [12, 12, 12, 10];
   inspectorPanel.spacing = 10;
 
   var detailBox = inspectorPanel.add(
     "edittext",
-    [0, 0, 585, 44],
+    undefined,
     "Click any row above to inspect full details, or double-click a flagged row to jump directly to that object and highlight the offending text on the artboard (window stays open!).",
     { multiline: true, readonly: true }
   );
+  detailBox.preferredSize = [585, 44];
+  detailBox.alignment = ["fill", "fill"];
 
   var inspectorBtnCol = inspectorPanel.add("group");
   inspectorBtnCol.orientation = "column";
   inspectorBtnCol.alignChildren = ["fill", "center"];
+  inspectorBtnCol.alignment = ["right", "center"];
   inspectorBtnCol.spacing = 6;
   inspectorBtnCol.preferredSize = [165, 56];
 
@@ -2729,6 +2928,7 @@
   var footerGroup = dlg.add("group");
   footerGroup.orientation = "row";
   footerGroup.alignChildren = ["left", "center"];
+  footerGroup.alignment = ["fill", "bottom"];
   footerGroup.spacing = 10;
 
   var autoFixBtn = footerGroup.add("button", undefined, "Auto-Fix Text & Typography (0)");
@@ -2773,6 +2973,7 @@
     footerGroup.maximumSize = isCompactMode ? [0, 0] : [10000, 10000];
 
     compactBtn.text = isCompactMode ? "Expand" : "Compact";
+    dlg.minimumSize = isCompactMode ? [700, 80] : [820, 540];
     dlg.layout.layout(true);
     dlg.layout.resize();
   };
@@ -2796,6 +2997,23 @@
   function refreshAuditDisplay() {
     if (!syncActiveDocument()) {
       readinessBadge.text = ICON_WARN + " NO OPEN DOCUMENT";
+      setFgColor(readinessBadge, THEME.warnFg);
+      docSubtitle.text = "No document open in Illustrator. Please open an .ai file and click 'Re-Scan'.";
+      healthBar.value = 0;
+      cardFail.value.text = "0";
+      cardWarn.value.text = "0";
+      cardPass.value.text = "0";
+      cardFix.value.text  = "0";
+      setFgColor(cardFail.value, THEME.textMuted);
+      setBgColor(cardFail.panel, THEME.cardBg);
+      setFgColor(cardWarn.value, THEME.textMuted);
+      setBgColor(cardWarn.panel, THEME.cardBg);
+      setFgColor(cardPass.value, THEME.textMuted);
+      setBgColor(cardPass.panel, THEME.cardBg);
+      setFgColor(cardFix.value, THEME.textMuted);
+      setBgColor(cardFix.panel, THEME.cardBg);
+      issueList.removeAll();
+      detailBox.text = "No open document detected. Open a Minted artwork file in Adobe Illustrator and click 'Re-Scan'.";
       return;
     }
 
@@ -2945,16 +3163,20 @@
       }
     },
     autoFix: function () {
+      if (!syncActiveDocument()) {
+        alert("Minted Preflight:\nPlease open an Illustrator (.ai) document first.");
+        return;
+      }
       var fixed = autoFixTextAndTypography(getSelectedProductMode());
       refreshAuditDisplay();
       detailBox.text =
-        ICON_PASS + " Auto-Fix Complete (Mixed Fonts & Colors Preserved): " +
-        "Spaces: " + fixed.spaces + "  |  " +
-        "Quotes/Primes: " + fixed.primes + "  |  " +
-        "Script Tracking: " + fixed.tracking + "  |  " +
-        "White >=0.1pt Stroke: " + fixed.whiteStrokes + "  |  " +
-        "CFT Joins: " + fixed.joins + "  |  " +
-        "LP Overprint/Setup: " + (fixed.lpSetup || 0);
+        ICON_PASS + " Auto-Fix Complete (Mixed Fonts & Colors Preserved):\r\n" +
+        "• Spaces Cleaned: " + fixed.spaces + "\r\n" +
+        "• Straight Quotes/Primes Fixed: " + fixed.primes + "\r\n" +
+        "• Script Tracking Reset to 0: " + fixed.tracking + "\r\n" +
+        "• White Text >=0.1pt Stroke: " + fixed.whiteStrokes + "\r\n" +
+        "• CFT Script Round Joins: " + fixed.joins + "\r\n" +
+        "• LP Overprint & Layer Setup: " + (fixed.lpSetup || 0);
     },
     selectAllFlagged: function () {
       if (!currentAudit || currentAudit.offendingItems.length === 0) return;
@@ -3003,25 +3225,51 @@
   };
 
   function runPaletteAction(actionName, arg) {
-    try {
-      if (typeof BridgeTalk !== "undefined") {
+    syncActiveDocument();
+    if (doc) {
+      try { doc.activate(); } catch (eAct) {}
+    }
+
+    if (typeof BridgeTalk !== "undefined") {
+      try {
         var bt = new BridgeTalk();
         bt.target = "illustrator";
         var argStr = (typeof arg === "number") ? String(arg) : "undefined";
         bt.body =
-          "if ($.global.__MintedPreflightActions && $.global.__MintedPreflightActions." +
-          actionName +
-          ") { $.global.__MintedPreflightActions." +
-          actionName +
-          "(" +
-          argStr +
-          "); }";
+          "(function() {" +
+          "  try {" +
+          "    if (app.documents && app.documents.length > 0) {" +
+          "      try { app.activeDocument; } catch(e) { try { app.documents[0].activate(); } catch(e2) {} }" +
+          "    }" +
+          "    if ($.global.__MintedPreflightActions && $.global.__MintedPreflightActions." + actionName + ") {" +
+          "      $.global.__MintedPreflightActions." + actionName + "(" + argStr + ");" +
+          "    }" +
+          "  } catch(e) {" +
+          "    alert('Preflight Action Error (" + actionName + "):\\n' + e.message + (e.line ? (' (line ' + e.line + ')') : ''));" +
+          "  }" +
+          "})();";
+        bt.onError = function (err) {
+          runDirectPaletteAction(actionName, arg);
+        };
         bt.send();
         return;
-      }
-    } catch (e) {}
+      } catch (eBt) {}
+    }
+
+    runDirectPaletteAction(actionName, arg);
+  }
+
+  function runDirectPaletteAction(actionName, arg) {
     if ($.global.__MintedPreflightActions && $.global.__MintedPreflightActions[actionName]) {
-      $.global.__MintedPreflightActions[actionName](arg);
+      try {
+        syncActiveDocument();
+        if (doc) {
+          try { doc.activate(); } catch (eAct) {}
+        }
+        $.global.__MintedPreflightActions[actionName](arg);
+      } catch (e) {
+        alert("Preflight Action Error (" + actionName + "):\n" + e.message + (e.line ? (" (line " + e.line + ")") : ""));
+      }
     }
   }
 
@@ -3325,7 +3573,27 @@
     runPaletteAction("saveCS6");
   };
 
+  function updateIssueListColumns() {
+    try {
+      if (issueList && issueList.size && issueList.size[0] > 100) {
+        var totalW = issueList.size[0] - 30;
+        var w0 = 80;
+        var w1 = 125;
+        var w3 = 115;
+        var w2 = Math.max(200, totalW - (w0 + w1 + w3));
+        issueList.columnWidths = [w0, w1, w2, w3];
+      }
+    } catch (e) {}
+  }
+
+  dlg.minimumSize = [820, 540];
+  dlg.onResizing = dlg.onResize = function () {
+    this.layout.resize();
+    updateIssueListColumns();
+  };
+
   refreshAuditDisplay();
   dlg.center();
   dlg.show();
+  updateIssueListColumns();
 })();

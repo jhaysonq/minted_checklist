@@ -61,7 +61,68 @@
     return;
   }
 
-  var doc = app.activeDocument;
+  var doc = null;
+  try {
+    if (app.documents && app.documents.length > 0) {
+      try {
+        doc = app.activeDocument;
+      } catch (eAct) {
+        doc = app.documents[0];
+      }
+    }
+  } catch (eInit) {}
+
+  function syncActiveDocument() {
+    try {
+      if (app.documents && app.documents.length > 0) {
+        try {
+          doc = app.activeDocument;
+          if (doc) return true;
+        } catch (eActive) {}
+
+        if (doc) {
+          try {
+            var targetName = doc.name;
+            for (var d = 0; d < app.documents.length; d++) {
+              if (app.documents[d].name === targetName) {
+                doc = app.documents[d];
+                try { doc.activate(); } catch (eAct1) {}
+                return true;
+              }
+            }
+          } catch (eDocMatch) {}
+        }
+
+        try {
+          doc = app.documents[0];
+          if (doc) {
+            try { doc.activate(); } catch (eAct2) {}
+            return true;
+          }
+        } catch (eDoc0) {}
+      }
+    } catch (eDocs) {}
+
+    try {
+      if (app.documents && app.documents.length > 0) {
+        doc = app.documents[0];
+        try { doc.activate(); } catch (eActFallback) {}
+        return true;
+      }
+    } catch (eFallback) {}
+
+    doc = null;
+    return false;
+  }
+
+  // Modeless floating palette singleton management
+  if ($.global.__MintedLetterpressPalette) {
+    try {
+      $.global.__MintedLetterpressPalette.close();
+    } catch (e) {}
+    $.global.__MintedLetterpressPalette = null;
+  }
+
   var SAFETY_GUIDE_LAYER_NAME = "_MINTED_SAFETY_GUIDES_0.225in";
   var MIN_LETTERPRESS_LINE_PT = 0.75;
   var MIN_LETTERPRESS_TEXT_STROKE = 0.1;
@@ -1138,36 +1199,86 @@
   // Moves all guides from background/extra layers into a locked "guides" group at the bottom
   // of the bottom color layer, deletes "id:bg" / "background" layers, and moves any Shape (die-cut)
   // layer to the very top above all Pantone layers.
+  function safeLayerName(lyr) {
+    if (!lyr) return "bottom layer";
+    try {
+      return lyr.name;
+    } catch (e1) {
+      syncActiveDocument();
+      if (doc) {
+        try { doc.activate(); } catch (eAct) {}
+      }
+      try {
+        return lyr.name;
+      } catch (e2) {
+        return "bottom layer";
+      }
+    }
+  }
+
   function cleanupLayersAndMoveGuides(bottomColorLayer) {
+    syncActiveDocument();
+    if (!doc && app.documents.length > 0) {
+      doc = app.documents[0];
+    }
+    if (doc) {
+      try { doc.activate(); } catch (eActClean) {}
+    }
     var collectedGuides = [];
 
-    // 1. Collect guides from all layers
-    for (var i = 0; i < doc.layers.length; i++) {
-      var lyr = doc.layers[i];
-      if (lyr.name === SAFETY_GUIDE_LAYER_NAME) continue;
-      lyr.locked = false;
+    // 1. Collect guides from all layers safely
+    var numLayers = 0;
+    try {
+      numLayers = doc.layers.length;
+    } catch (eLyrLen) {
+      syncActiveDocument();
+      if (doc) {
+        try { doc.activate(); } catch (eAct2) {}
+        try { numLayers = doc.layers.length; } catch (eLyrLen2) { numLayers = 0; }
+      }
+    }
+
+    for (var i = 0; i < numLayers; i++) {
+      var lyr = null;
+      try {
+        lyr = doc.layers[i];
+      } catch (eGetLyr) {
+        continue;
+      }
+      if (!lyr) continue;
+      try {
+        if (lyr.name === SAFETY_GUIDE_LAYER_NAME) continue;
+        lyr.locked = false;
+      } catch (eLyrLock) {
+        continue;
+      }
 
       // Check for a group named "guides"
-      for (var g = lyr.groupItems.length - 1; g >= 0; g--) {
-        var grp = lyr.groupItems[g];
-        if (/^guides?$/i.test(trimStr(grp.name))) {
-          grp.locked = false;
-          grp.hidden = false;
-          collectedGuides.push(grp);
-        }
-      }
-      // Check for individual guide PathItems
-      for (var p = lyr.pathItems.length - 1; p >= 0; p--) {
-        var pi = lyr.pathItems[p];
-        if (pi.guides) {
-          if (pi.parent && pi.parent.typename === "GroupItem" && /^guides?$/i.test(trimStr(pi.parent.name))) {
-            continue;
+      try {
+        for (var g = lyr.groupItems.length - 1; g >= 0; g--) {
+          var grp = lyr.groupItems[g];
+          if (/^guides?$/i.test(trimStr(grp.name))) {
+            grp.locked = false;
+            grp.hidden = false;
+            collectedGuides.push(grp);
           }
-          pi.locked = false;
-          pi.hidden = false;
-          collectedGuides.push(pi);
         }
-      }
+      } catch (eGrp) {}
+
+      // Check for individual guide PathItems
+      try {
+        for (var p = lyr.pathItems.length - 1; p >= 0; p--) {
+          var pi = lyr.pathItems[p];
+          if (pi && pi.guides) {
+            if (pi.parent && pi.parent.typename === "GroupItem" && /^guides?$/i.test(trimStr(pi.parent.name))) {
+              continue;
+            }
+            pi.locked = false;
+            pi.hidden = false;
+            collectedGuides.push(pi);
+          }
+        }
+      } catch (ePi) {}
     }
 
     // 2. Place all collected guides into a single locked "guides" group at the bottom of bottomColorLayer
@@ -1229,40 +1340,187 @@
   }
 
   // ==========================================================================
+  // THEME DETECTION & SCRIPTUI STYLING HELPERS
+  // ==========================================================================
+  function clamp01(v) {
+    return Math.max(0, Math.min(1, v));
+  }
+
+  function setBgColor(ctrl, rgbArray) {
+    try {
+      if (!ctrl || !rgbArray) return;
+      var t = ctrl.type;
+      if (t === "window" || t === "palette" || t === "dialog" || t === "group" || t === "panel") {
+        return; // Preserve native theme background
+      }
+      var g = ctrl.graphics;
+      g.backgroundColor = g.newBrush(g.BrushType.SOLID_COLOR, [rgbArray[0], rgbArray[1], rgbArray[2], 1]);
+    } catch (e) {}
+  }
+
+  function setFgColor(ctrl, rgbArray) {
+    try {
+      var g = ctrl.graphics;
+      g.foregroundColor = g.newPen(g.PenType.SOLID_COLOR, [rgbArray[0], rgbArray[1], rgbArray[2], 1], 1);
+    } catch (e) {}
+  }
+
+  function setFont(ctrl, style, size) {
+    try {
+      ctrl.graphics.font = ScriptUI.newFont("dialog", style, size);
+    } catch (e) {}
+  }
+
+  function detectThemePalette() {
+    var base = [0.94, 0.94, 0.94];
+    var gotPref = false;
+
+    try {
+      var uiBright;
+      try {
+        uiBright = app.preferences.getRealPreference("userInterfaceBrightness");
+      } catch (e1) {
+        try {
+          uiBright = app.preferences.getRealPreference("uiBrightness");
+        } catch (e2) {}
+      }
+      if (typeof uiBright === "number" && !isNaN(uiBright)) {
+        gotPref = true;
+        if (uiBright > 0.75) base = [0.94, 0.94, 0.94];       // Light
+        else if (uiBright > 0.5) base = [0.72, 0.72, 0.72];  // Medium Light
+        else if (uiBright > 0.25) base = [0.33, 0.33, 0.33]; // Medium Dark
+        else base = [0.20, 0.20, 0.20];                      // Dark
+      }
+    } catch (e) {}
+
+    if (!gotPref) {
+      try {
+        var probeDlg = new Window("dialog");
+        var c = probeDlg.graphics.backgroundColor.color;
+        if (c && c.length >= 3 && (c[0] > 0.05 || c[1] > 0.05 || c[2] > 0.05)) {
+          base = [c[0], c[1], c[2]];
+        }
+      } catch (e) {}
+    }
+
+    var lum = (base[0] * 0.299) + (base[1] * 0.587) + (base[2] * 0.114);
+    var isDark = (lum < 0.5);
+
+    function shiftBg(delta) {
+      return [
+        clamp01(base[0] + delta),
+        clamp01(base[1] + delta),
+        clamp01(base[2] + delta)
+      ];
+    }
+
+    if (isDark) {
+      return {
+        isDark: true,
+        baseBg:     base,
+        headerBg:   shiftBg(0.04),
+        cardBg:     shiftBg(0.05),
+        textMain:   [0.95, 0.95, 0.93],
+        textMuted:  [0.72, 0.72, 0.70],
+        failFg:     [1.00, 0.48, 0.44],
+        failBg:     [0.29, 0.15, 0.14],
+        warnFg:     [0.98, 0.80, 0.40],
+        warnBg:     [0.28, 0.22, 0.13],
+        passFg:     [0.50, 0.86, 0.58],
+        passBg:     [0.14, 0.25, 0.17],
+        fixFg:      [0.56, 0.80, 0.98],
+        fixBg:      [0.14, 0.21, 0.28]
+      };
+    } else {
+      return {
+        isDark: false,
+        baseBg:     base,
+        headerBg:   base,
+        cardBg:     shiftBg(0.04),
+        textMain:   [0.13, 0.13, 0.12],
+        textMuted:  [0.42, 0.42, 0.40],
+        failFg:     [0.76, 0.15, 0.13],
+        failBg:     [0.99, 0.91, 0.90],
+        warnFg:     [0.68, 0.39, 0.04],
+        warnBg:     [0.99, 0.95, 0.86],
+        passFg:     [0.13, 0.52, 0.23],
+        passBg:     [0.90, 0.97, 0.92],
+        fixFg:      [0.15, 0.42, 0.68],
+        fixBg:      [0.90, 0.95, 0.99]
+      };
+    }
+  }
+
+  var THEME = detectThemePalette();
+
+  // ==========================================================================
   // REAL-TIME LOADING / PROGRESS WINDOW
   // ==========================================================================
   function createLoadingWindow(title, maxVal) {
-    var pWin = new Window("palette", title || "Processing...", undefined, { closeButton: false });
-    pWin.orientation = "column";
-    pWin.alignChildren = ["fill", "top"];
-    pWin.spacing = 10;
-    pWin.margins = 18;
-    pWin.preferredSize = [420, 115];
+    var pWin = null;
+    try {
+      pWin = new Window("palette", title || "Processing...", undefined, { closeButton: false });
+      pWin.orientation = "column";
+      pWin.alignChildren = ["fill", "top"];
+      pWin.spacing = 10;
+      pWin.margins = 18;
+      pWin.preferredSize = [440, 115];
 
-    var headerTxt = pWin.add("statictext", undefined, "Minted Letterpress Automation Running...");
-    try { headerTxt.graphics.font = ScriptUI.newFont("dialog", "BOLD", 13); } catch (e) {}
+      var headerTxt = pWin.add("statictext", undefined, "Minted Letterpress Automation Running...");
+      setFont(headerTxt, "BOLD", 13);
+      setFgColor(headerTxt, THEME.textMain);
 
-    var bar = pWin.add("progressbar", undefined, 0, maxVal || 100);
-    bar.preferredSize = [384, 16];
+      var bar = pWin.add("progressbar", undefined, 0, maxVal || 100);
+      bar.preferredSize = [404, 16];
+      bar.alignment = ["fill", "top"];
 
-    var statusTxt = pWin.add("statictext", undefined, "Initializing...");
-    statusTxt.preferredSize = [384, 20];
+      var statusTxt = pWin.add("statictext", undefined, "Initializing...");
+      statusTxt.preferredSize = [404, 20];
+      statusTxt.alignment = ["fill", "top"];
+      setFont(statusTxt, "REGULAR", 11);
+      setFgColor(statusTxt, THEME.textMuted);
 
-    pWin.center();
-    pWin.show();
-    pWin.update();
+      pWin.center();
+      pWin.show();
+      pWin.update();
+    } catch (eWin) {
+      pWin = null;
+    }
+
+    // Safety verify: make sure showing the progress palette didn't detach Illustrator document context
+    var docAccessible = false;
+    try {
+      if (doc && doc.layers && doc.layers.length >= 0) {
+        docAccessible = true;
+      }
+    } catch (eAcc) {
+      docAccessible = false;
+    }
+
+    if (!docAccessible && pWin) {
+      try { pWin.close(); } catch (eCloseP) {}
+      pWin = null;
+      syncActiveDocument();
+      if (doc) {
+        try { doc.activate(); } catch (eActP) {}
+      }
+    }
 
     return {
       window: pWin,
       update: function (val, text) {
         try {
-          if (val !== undefined && val !== null) bar.value = val;
-          if (text) statusTxt.text = text;
-          pWin.update();
+          if (pWin) {
+            if (val !== undefined && val !== null) bar.value = val;
+            if (text) statusTxt.text = text;
+            pWin.update();
+          }
         } catch (e) {}
       },
       close: function () {
-        try { pWin.close(); } catch (e) {}
+        try {
+          if (pWin) pWin.close();
+        } catch (e) {}
       }
     };
   }
@@ -1286,62 +1544,101 @@
     }
   }
 
-  var dlg = new Window("dialog", "Minted Letterpress File Setup Automation by Jhayson Quirao");
+  var dlg = new Window("dialog", "Minted Letterpress File Setup Automation by Jhayson Quirao", undefined, { resizeable: true });
   dlg.orientation = "column";
   dlg.alignChildren = ["fill", "top"];
   dlg.spacing = 12;
   dlg.margins = 18;
 
-  // Header
-  var hdrPanel = dlg.add("panel", undefined, "");
-  hdrPanel.orientation = "column";
-  hdrPanel.alignChildren = ["left", "top"];
-  hdrPanel.margins = [14, 10, 14, 10];
-  hdrPanel.spacing = 4;
+  // ==========================================================================
+  // 1. HEADER BANNER
+  // ==========================================================================
+  var headerBanner = dlg.add("panel", undefined, "");
+  headerBanner.orientation = "row";
+  headerBanner.alignChildren = ["fill", "center"];
+  headerBanner.alignment = ["fill", "top"];
+  headerBanner.margins = [14, 10, 14, 10];
+  headerBanner.spacing = 12;
 
-  var hdrTitle = hdrPanel.add("statictext", undefined, "MINTED LETTERPRESS SETUP WIZARD");
-  try { hdrTitle.graphics.font = ScriptUI.newFont("dialog", "BOLD", 13); } catch (e) {}
-  hdrPanel.add(
+  var titleCol = headerBanner.add("group");
+  titleCol.orientation = "column";
+  titleCol.alignChildren = ["left", "center"];
+  titleCol.alignment = ["fill", "center"];
+  titleCol.spacing = 2;
+
+  var appTitle = titleCol.add("statictext", undefined, "MINTED LETTERPRESS SETUP WIZARD");
+  setFont(appTitle, "BOLD", 13);
+  setFgColor(appTitle, THEME.textMain);
+
+  var docSubtitle = titleCol.add(
     "statictext",
     undefined,
-    "Automates Layer Naming (incl. NeutralBlackU / WarmGray11U / BlindDeboss), Pantone Recoloring, Font Strokes, 'editable' + 'compound' & Overprint."
+    "Document: " + doc.name +
+    "   |   Color Space: " + (doc.documentColorSpace === DocumentColorSpace.CMYK ? "CMYK" : "RGB") +
+    "   |   Artboards: " + doc.artboards.length
   );
+  setFont(docSubtitle, "REGULAR", 10);
+  setFgColor(docSubtitle, THEME.textMuted);
 
-  // Layer Status Summary
   var infoText =
     "Detected Color Layers: " + candidateColorLayers.length +
-    (detectedBgLayers.length > 0 ? ("   |   Extra Background Layer(s) to Clean Up: " + detectedBgLayers.join(", ")) : "   |   No extra background layers") +
-    (detectedShapeLayers.length > 0 ? ("   |   Top Shape Layer: " + detectedShapeLayers.join(", ")) : "");
-  hdrPanel.add("statictext", undefined, infoText);
+    (detectedBgLayers.length > 0 ? ("   |   Extra Background: " + detectedBgLayers.join(", ")) : "   |   No extra background layers") +
+    (detectedShapeLayers.length > 0 ? ("   |   Top Shape: " + detectedShapeLayers.join(", ")) : "");
+  var infoSub = titleCol.add("statictext", undefined, infoText);
+  setFont(infoSub, "REGULAR", 10);
+  setFgColor(infoSub, THEME.textMuted);
 
-  // Color Layers Manual Input Panel
+  var statusBadge = headerBanner.add("statictext", undefined, "LETTERPRESS SETUP");
+  statusBadge.alignment = ["right", "center"];
+  setFont(statusBadge, "BOLD", 11);
+  setFgColor(statusBadge, THEME.fixFg);
+
+  // ==========================================================================
+  // 2. COLOR LAYERS MANUAL INPUT PANEL
+  // ==========================================================================
   var layersPanel = dlg.add("panel", undefined, "1. Enter Pantone Spot Color for Each Color Layer (Max 3 Colors)");
   layersPanel.orientation = "column";
   layersPanel.alignChildren = ["fill", "top"];
+  layersPanel.alignment = ["fill", "top"];
   layersPanel.margins = [14, 14, 14, 12];
   layersPanel.spacing = 8;
 
   var layerRowsUI = [];
+  if (candidateColorLayers.length === 0) {
+    var noLayersTxt = layersPanel.add("statictext", undefined, "No artwork color layers detected in this document. Create or unlock an artwork layer to begin.");
+    setFont(noLayersTxt, "ITALIC", 11);
+    setFgColor(noLayersTxt, THEME.warnFg);
+  }
+
   for (var cIdx = 0; cIdx < candidateColorLayers.length; cIdx++) {
     var cLyr = candidateColorLayers[cIdx];
     var row = layersPanel.add("group");
     row.orientation = "row";
     row.alignChildren = ["left", "center"];
+    row.alignment = ["fill", "top"];
     row.spacing = 10;
 
     var includeChk = row.add("checkbox", undefined, "Layer #" + (cIdx + 1) + ' ("' + cLyr.name + '"):');
     includeChk.value = true;
-    includeChk.preferredSize = [170, 24];
+    includeChk.preferredSize = [180, 24];
+    includeChk.alignment = ["left", "center"];
 
-    row.add("statictext", undefined, "Pantone Color:");
+    var colorLbl = row.add("statictext", undefined, "Pantone Color:");
+    colorLbl.alignment = ["left", "center"];
+    setFgColor(colorLbl, THEME.textMain);
+
     var initialCode = detectLayerInitialPantoneCode(cLyr) || cLyr.name;
     var normInitial = normalizePantoneLayerCode(initialCode);
 
-    var codeInput = row.add("edittext", [0, 0, 160, 24], normInitial || initialCode);
+    var codeInput = row.add("edittext", undefined, normInitial || initialCode);
+    codeInput.preferredSize = [150, 24];
+    codeInput.alignment = ["left", "center"];
     codeInput.helpTip = "Type Pantone code (e.g. 175, 175U, 7762), Soft Black (NeutralBlackU), Graphite (WarmGray11U), or BlindDeboss";
 
     var formatLabel = row.add("statictext", undefined, normInitial ? ("\u2192 Layer Name: " + normInitial) : "");
-    formatLabel.preferredSize = [220, 24];
+    formatLabel.alignment = ["fill", "center"];
+    setFont(formatLabel, "BOLD", 11);
+    setFgColor(formatLabel, THEME.fixFg);
 
     var rowObj = {
       layer: cLyr,
@@ -1383,11 +1680,17 @@
     undefined,
     "Tip: Type any Pantone code (e.g. 175 or 175U). Exception names auto-format: Soft Black \u2192 NeutralBlackU | Graphite \u2192 WarmGray11U | Blind Deboss \u2192 BlindDeboss"
   );
+  excNote.alignment = ["fill", "top"];
+  setFont(excNote, "REGULAR", 10);
+  setFgColor(excNote, THEME.textMuted);
 
-  // Automation Steps Checklist Panel
+  // ==========================================================================
+  // 3. AUTOMATION STEPS CHECKLIST PANEL
+  // ==========================================================================
   var optsPanel = dlg.add("panel", undefined, "2. Select Letterpress Setup Steps to Run");
   optsPanel.orientation = "column";
   optsPanel.alignChildren = ["left", "top"];
+  optsPanel.alignment = ["fill", "top"];
   optsPanel.margins = [14, 14, 14, 12];
   optsPanel.spacing = 6;
 
@@ -1396,6 +1699,7 @@
     undefined,
     "Step 1 (Getting Started): Move guides to bottom of last color layer & delete 'id:bg' / white background rectangle paths"
   );
+  chkCleanupBg.alignment = ["fill", "top"];
   chkCleanupBg.value = true;
 
   var chkRecolorSpot = optsPanel.add(
@@ -1403,6 +1707,7 @@
     undefined,
     "Step 2 (Color Layers): Rename layers to Pantone code & apply 100% Pantone Spot Color swatch to all layer items"
   );
+  chkRecolorSpot.alignment = ["fill", "top"];
   chkRecolorSpot.value = true;
 
   var chkFontStrokes = optsPanel.add(
@@ -1410,6 +1715,7 @@
     undefined,
     "Step 3 (Fonts & Lines): Apply Letterpress font strokes (>=0.1pt / 0.2pt Mrs. Eaves / 0.3pt Burgues Script) & fix lines < 0.75pt"
   );
+  chkFontStrokes.alignment = ["fill", "top"];
   chkFontStrokes.value = true;
 
   var chkFinalizeCompound = optsPanel.add(
@@ -1417,6 +1723,7 @@
     undefined,
     "Step 4 (Finalize Structure): Create locked/hidden 'editable' group + outline text, Expand Stroke & Fill, make 'compound' path & Overprint"
   );
+  chkFinalizeCompound.alignment = ["fill", "top"];
   chkFinalizeCompound.value = true;
 
   var chkTogglePreview = optsPanel.add(
@@ -1424,12 +1731,16 @@
     undefined,
     "Switch back to Preview Mode when done (disables Outline view)"
   );
+  chkTogglePreview.alignment = ["fill", "top"];
   chkTogglePreview.value = true;
 
-  // Action Buttons Footer
+  // ==========================================================================
+  // 4. ACTION BUTTONS FOOTER
+  // ==========================================================================
   var btnRow = dlg.add("group");
   btnRow.orientation = "row";
   btnRow.alignChildren = ["left", "center"];
+  btnRow.alignment = ["fill", "bottom"];
   btnRow.spacing = 10;
 
   var revertBtn = btnRow.add("button", undefined, "Revert to Editable (For Reproofs)");
@@ -1454,7 +1765,7 @@
   var runFullBtn = btnRow.add("button", undefined, "Run Selected Setup Steps");
   runFullBtn.preferredSize = [195, 32];
 
-  var cancelBtn = btnRow.add("button", undefined, "Cancel", { name: "cancel" });
+  var cancelBtn = btnRow.add("button", undefined, "Close");
   cancelBtn.preferredSize = [85, 32];
 
   function validateSetupForm() {
@@ -1483,8 +1794,18 @@
   }
 
   function executeSetup(forceSkipFinalize) {
+    syncActiveDocument();
+    if (!doc) {
+      alert("Minted Letterpress Setup:\nPlease open an Illustrator (.ai) document first.");
+      return false;
+    }
+    try { doc.activate(); } catch (eActExec) {}
+
     var progress = createLoadingWindow("Minted Letterpress Setup", 100);
     try {
+      if (doc) {
+        try { doc.activate(); } catch (eActExec2) {}
+      }
       progress.update(5, "Analyzing document layers...");
 
       var activeRows = [];
@@ -1494,14 +1815,15 @@
         }
       }
 
-      var bottomColorLayer = activeRows[activeRows.length - 1].layer;
+      var bottomColorLayer = (activeRows.length > 0) ? activeRows[activeRows.length - 1].layer : null;
+      var bName = safeLayerName(bottomColorLayer);
       var summaryLines = [];
 
       // 1. Clean up background layer & move guides to bottom of bottomColorLayer
-      if (chkCleanupBg.value) {
-        progress.update(15, "Cleaning background layers & moving guides to bottom of " + bottomColorLayer.name + "...");
+      if (chkCleanupBg.value && bottomColorLayer) {
+        progress.update(15, "Cleaning background layers & moving guides to bottom of " + bName + "...");
         var removedCount = cleanupLayersAndMoveGuides(bottomColorLayer);
-        summaryLines.push("\u2022 Cleaned up " + removedCount + " background/extra layer(s) & moved guides to bottom of " + bottomColorLayer.name + ".");
+        summaryLines.push("\u2022 Cleaned up " + removedCount + " background/extra layer(s) & moved guides to bottom of " + bName + ".");
       }
 
       var doFinalize = (!forceSkipFinalize && chkFinalizeCompound.value);
@@ -1597,37 +1919,56 @@
     }
   }
 
-  var runRequestedMode = null; // null | "full" | "prep_only"
+  var runRequestedMode = null; // null | "full" | "prep_only" | "revert"
 
   prepOnlyBtn.onClick = function () {
     if (validateSetupForm()) {
       runRequestedMode = "prep_only";
-      dlg.close();
+      dlg.close(1);
     }
   };
 
   runFullBtn.onClick = function () {
     if (validateSetupForm()) {
       runRequestedMode = "full";
-      dlg.close();
+      dlg.close(1);
     }
   };
 
   revertBtn.onClick = function () {
-    var count = revertLayersToEditable();
-    if (count > 0) {
-      alert("Reverted " + count + " layer(s) back to live editable text & artwork (removed 'compound' path and unlocked/unhid 'editable' group).");
-      dlg.close();
-    } else {
-      alert("No locked/hidden 'editable' groups found to revert.");
-    }
+    runRequestedMode = "revert";
+    dlg.close(1);
+  };
+
+  cancelBtn.onClick = function () {
+    runRequestedMode = null;
+    dlg.close(0);
+  };
+
+  dlg.minimumSize = [780, 480];
+  dlg.onResizing = dlg.onResize = function () {
+    this.layout.resize();
   };
 
   dlg.center();
-  dlg.show();
+  var dlgResult = dlg.show();
 
-  // If user clicked Run, execute with full Loading Window
-  if (runRequestedMode) {
-    executeSetup(runRequestedMode === "prep_only");
+  if (runRequestedMode === "prep_only") {
+    syncActiveDocument();
+    if (doc) { try { doc.activate(); } catch (eActP) {} }
+    executeSetup(true);
+  } else if (runRequestedMode === "full") {
+    syncActiveDocument();
+    if (doc) { try { doc.activate(); } catch (eActF) {} }
+    executeSetup(false);
+  } else if (runRequestedMode === "revert") {
+    syncActiveDocument();
+    if (doc) { try { doc.activate(); } catch (eActR) {} }
+    var count = revertLayersToEditable();
+    if (count > 0) {
+      alert("Reverted " + count + " layer(s) back to live editable text & artwork (removed 'compound' path and unlocked/unhid 'editable' group).");
+    } else {
+      alert("No locked/hidden 'editable' groups found to revert.");
+    }
   }
 })();
