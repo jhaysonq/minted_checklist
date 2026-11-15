@@ -1817,6 +1817,239 @@ main:has(#view-compare.active) {
   opacity: 1;
 }
 
+/* ============================================================
+   ORDER FOLDER & ZIP/AI AUTOMATION MODAL STYLES
+   ============================================================ */
+.order-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+}
+.order-input-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.create-folder-inline-btn {
+  background: #EBF3F8;
+  border: 1px solid #AEC8DC;
+  border-radius: var(--radius);
+  color: var(--accent-ink);
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 0 9px;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.create-folder-inline-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent-ink);
+  color: #fff;
+}
+
+.folder-modal-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  max-width: 760px;
+  width: 100%;
+  text-align: left;
+  margin: auto;
+  box-shadow: 0 10px 32px rgba(0,0,0,0.28);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.folder-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+}
+.folder-modal-head h2 {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin: 0;
+  color: var(--ink);
+}
+.folder-dir-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .folder-dir-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.folder-dir-box {
+  background: #F7F6F3;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.folder-dir-box-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.folder-dir-label {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+}
+.folder-dir-status {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  word-break: break-all;
+}
+.folder-dir-status.unset {
+  color: var(--fail);
+}
+.folder-dir-status.ok {
+  color: var(--pass);
+}
+.folder-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #FAF9F6;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+.folder-candidate-list {
+  overflow-y: auto;
+  max-height: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+.folder-candidate-item {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.folder-candidate-item.needs-spec {
+  border-color: #D97706;
+  background: #FFFBEB;
+}
+.folder-candidate-item.ready-item {
+  border-color: #94B8A0;
+  background: #F8FBF9;
+}
+.folder-candidate-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.folder-candidate-name {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--ink);
+  word-break: break-all;
+}
+.folder-candidate-meta {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+.folder-spec-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.spec-pill-btn {
+  background: #F1F0EC;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 4px 8px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  cursor: pointer;
+}
+.spec-pill-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.spec-pill-btn.active {
+  background: var(--accent);
+  border-color: var(--accent-ink);
+  color: #fff;
+}
+.folder-dropzone-fallback {
+  border: 1.5px dashed #B8B5AC;
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  background: #FAF9F6;
+  cursor: pointer;
+}
+.folder-dropzone-fallback:hover,
+.folder-dropzone-fallback.drag-over {
+  border-color: var(--accent);
+  background: #EBF3F8;
+  color: var(--accent-ink);
+}
+.folder-log-box {
+  background: #22221F;
+  color: #EAE8E2;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  max-height: 150px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  display: none;
+}
+.folder-log-box.active {
+  display: block;
+}
+.folder-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
 </style>
 </head>
 <body>
@@ -2234,7 +2467,7 @@ main:has(#view-compare.active) {
     <div class="submit-dock-grid" id="orderCard">
       <div class="field" id="orderNumberField">
         <label for="orderNumberInput">Order Number</label>
-        <input type="text" id="orderNumberInput" inputmode="text" autocomplete="off" placeholder="e.g. 123456">
+        <div class="order-input-row"><input type="text" id="orderNumberInput" inputmode="text" autocomplete="off" placeholder="e.g. 1455631541"><button type="button" class="create-folder-inline-btn" id="openFolderAutoBtn" title="Create Order Folder &amp; Organize Downloaded .zip / .ai Files">📁 Folder</button></div>
       </div>
 
       <div class="field" id="productTypeField">
@@ -2307,6 +2540,142 @@ main:has(#view-compare.active) {
 
       <button type="button" id="identityConfirmBtn" class="primary-btn">CONFIRM</button>
       <button type="button" id="identityCancelBtn" class="secondary" style="display:none;">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ORDER FOLDER & ZIP/AI AUTOMATION OVERLAY ================= -->
+<div class="overlay hidden" id="folderAutoOverlay">
+  <div class="folder-modal-card" role="dialog" aria-labelledby="folderAutoHeading">
+    <div class="folder-modal-head">
+      <div>
+        <h2 id="folderAutoHeading">📁 CREATE ORDER FOLDER &amp; ORGANIZE FILES</h2>
+        <div style="font-size:12px;color:var(--ink-soft);margin-top:2px;">
+          Scans Downloads for <code>[OrderNumber]-[RandomString]-[CardSpec]-[number]</code> (.zip &amp; .ai), resolves random filenames, extracts, renames to <code>[itemNumber] [OrderNumber] [CardSpec]</code>, and moves to DA Proof Directory.
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button type="button" class="compare-mini-btn paste-btn" id="openFolderSettingsBtn" title="Configure Directories &amp; Automation Settings">⚙️ Settings</button>
+        <button type="button" class="compare-mini-btn" id="closeFolderAutoBtn" title="Close">✕ Close</button>
+      </div>
+    </div>
+
+    <!-- Step 1: Order Number & Scan Controls -->
+    <div class="folder-controls-bar">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;">
+        <label for="folderOrderNumInput" style="font-family:var(--font-display);font-size:12px;font-weight:700;letter-spacing:0.04em;color:var(--ink);">ORDER NUMBER:</label>
+        <input type="text" id="folderOrderNumInput" placeholder="e.g. 1455631541" style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius);font-size:14px;font-weight:600;width:160px;">
+        <button type="button" class="compare-tool-btn" id="scanDownloadsBtn" style="padding:6px 11px;font-size:12.5px;">
+          🔍 Scan Downloads
+        </button>
+      </div>
+      <button type="button" class="compare-mini-btn" id="folderDirQuickSummaryBtn" title="Click to open Folder Settings" style="font-size:11.5px;color:var(--ink-soft);">
+        📂 Directories not configured — Click to set up
+      </button>
+    </div>
+
+    <!-- Optional Drag & Drop / File Browse Fallback (works even if OS blocks Downloads root) -->
+    <div class="folder-dropzone-fallback" id="folderDropzoneFallback">
+      📥 <strong>Tip / Fallback:</strong> You can also <strong>drag &amp; drop</strong> downloaded <code>.zip</code> or <code>.ai</code> files right here (or <span style="text-decoration:underline;color:var(--accent-ink);">click to browse files</span>) — including random-string ZIPs!
+      <input type="file" id="folderManualFileInput" multiple accept=".zip,.ai" style="display:none;">
+    </div>
+
+    <!-- Step 2: Detected Files & Random-String CardSpec Resolver List -->
+    <div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <span style="font-family:var(--font-display);font-size:12px;font-weight:700;letter-spacing:0.04em;color:var(--ink-soft);" id="folderCandidatesHeader">DETECTED FILES (0)</span>
+        <span style="font-size:11.5px;color:var(--ink-soft);" id="folderCandidatesHint">Files with random names will prompt you to pick a CardSpec below.</span>
+      </div>
+      <div class="folder-candidate-list" id="folderCandidateList">
+        <div class="empty-note" style="padding:14px 0;">Enter an Order Number and click <strong>Scan Downloads</strong> (or drop .zip / .ai files above).</div>
+      </div>
+    </div>
+
+    <!-- Step 3: Execution Log -->
+    <div class="folder-log-box" id="folderLogBox"></div>
+
+    <!-- Footer Actions -->
+    <div class="folder-modal-foot">
+      <div style="font-size:12px;color:var(--ink-soft);" id="folderFootStatus">
+        Ready to organize order files.
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="compare-tool-btn" id="createEmptyOrderFolderBtn" title="Just create an empty [OrderNumber] folder in DA Proof Directory">
+          📁 Create Empty Order Folder Only
+        </button>
+        <button type="button" class="compare-tool-btn primary" id="executeFolderAutomationBtn">
+          ⚡ Extract, Rename &amp; Move to DA Proof Dir
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= FOLDER AUTOMATION SETTINGS DIALOG ================= -->
+<div class="overlay hidden" id="folderSettingsOverlay" style="z-index: 60;">
+  <div class="folder-modal-card" style="max-width: 560px;" role="dialog" aria-labelledby="folderSettingsHeading">
+    <div class="folder-modal-head">
+      <div>
+        <h2 id="folderSettingsHeading">⚙️ FOLDER AUTOMATION SETTINGS</h2>
+        <div style="font-size:12px;color:var(--ink-soft);margin-top:2px;">
+          Configure your source Downloads folder, destination DA Proof Directory, and file organization preferences.
+        </div>
+      </div>
+      <button type="button" class="compare-mini-btn" id="closeFolderSettingsTopBtn" title="Close Settings">✕ Close</button>
+    </div>
+
+    <!-- Directory Pickers (Persisted in IndexedDB) -->
+    <div class="folder-dir-grid" style="grid-template-columns: 1fr;">
+      <div class="folder-dir-box">
+        <div class="folder-dir-box-top">
+          <span class="folder-dir-label">1. Downloads Directory (Source)</span>
+          <button type="button" class="compare-mini-btn paste-btn" id="pickDownloadsDirBtn">📂 Select Downloads</button>
+        </div>
+        <div class="folder-dir-status unset" id="downloadsDirStatus">Not selected (or drop .zip / .ai files in main window)</div>
+      </div>
+
+      <div class="folder-dir-box">
+        <div class="folder-dir-box-top">
+          <span class="folder-dir-label">2. DA Proof Directory (Destination)</span>
+          <button type="button" class="compare-mini-btn paste-btn" id="pickProofDirBtn">📂 Select DA Proof Dir</button>
+        </div>
+        <div class="folder-dir-status unset" id="proofDirStatus">Not selected — click to choose destination</div>
+      </div>
+    </div>
+
+    <!-- Automation Checkboxes (Persisted in localStorage) -->
+    <div class="folder-dir-box" style="gap:10px;padding:12px 14px;">
+      <span class="folder-dir-label">3. Scan &amp; Organization Options</span>
+
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--ink);cursor:pointer;user-select:none;">
+        <input type="checkbox" id="includeRandomRecentCb" style="margin-top:2px;">
+        <span>
+          <strong>Include unmatched random-string ZIPs (45m)</strong><br>
+          <span style="font-size:11.5px;color:var(--ink-soft);">Keep unchecked so Scan Downloads only picks files matching your Order Number (outer filename or inside ZIP). Check only if the outer <code>.zip</code> itself has a random name with no Order Number inside.</span>
+        </span>
+      </label>
+
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--ink);cursor:pointer;user-select:none;">
+        <input type="checkbox" id="groupUnderOrderFolderCb" checked style="margin-top:2px;">
+        <span>
+          <strong>Create <code>[OrderNumber]/</code> root folder first</strong><br>
+          <span style="font-size:11.5px;color:var(--ink-soft);">Creates the main <code>[OrderNumber]</code> folder first in DA Proof Directory, then places <code>[itemNumber] [OrderNumber] [CardSpec]</code> directly inside it without extra nested item folders.</span>
+        </span>
+      </label>
+
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--ink);cursor:pointer;user-select:none;">
+        <input type="checkbox" id="deleteSourceAfterMoveCb" style="margin-top:2px;">
+        <span>
+          <strong>Remove from Downloads after move</strong><br>
+          <span style="font-size:11.5px;color:var(--ink-soft);">Automatically deletes the original <code>.zip</code> / <code>.ai</code> file from your Downloads folder after it is extracted and moved.</span>
+        </span>
+      </label>
+    </div>
+
+    <div class="folder-modal-foot" style="justify-content: flex-end;">
+      <button type="button" class="compare-tool-btn primary" id="doneFolderSettingsBtn">
+        ✓ Save &amp; Close Settings
+      </button>
     </div>
   </div>
 </div>
@@ -5976,6 +6345,1236 @@ function initCompareViewIfNeeded(){
   document.getElementById("btnAutoBlink").addEventListener("click", toggleCompareAutoBlink);
   document.getElementById("btnCloseComparison").addEventListener("click", closeComparisonResult);
 }
+
+/* ================================================================
+   SECTION 8: ORDER FOLDER & ZIP/AI AUTOMATION ENGINE
+   Implements the complete Minted Order Folder Flowchart:
+   1. Scans Downloads for [OrderNumber]-[RandomString]-[CardSpec]-[number] (.zip & .ai)
+   2. Resolves Random-String filenames via:
+      - Stage A: Inner ZIP entry filename inspection
+      - Stage B: .ai internal XMP / PostScript header title & layer inspection
+      - Stage C: Interactive 1-Click CardSpec Resolver pills (FRONT, FOLDED, BACKER, LINER, etc.)
+   3. Extracts .zip in pure JS (DataView + DecompressionStream("deflate-raw"))
+   4. Checks "Is it .ai file only in the folder?":
+      - Yes -> Renames .ai to "[OrderNumber] [CardSpec].ai"
+      - No  -> Creates subfolder "[OrderNumber] [CardSpec]", renames .ai inside to
+               "[OrderNumber] [CardSpec].ai", and keeps linked photos/assets alongside it
+   5. Moves everything into DA Proof Directory
+   ================================================================ */
+const KNOWN_CARD_SPECS = [
+  "FRONT",
+  "YEARLINE",
+  "BACKER",
+  "LINER",
+  "ENVELOPE",
+  "FOLDED",
+  "RSVP",
+  "INSERT",
+  "RECEPTION",
+  "DETAILS",
+  "BELLYBAND"
+];
+
+const folderAutoState = {
+  downloadsDirHandle: null,
+  proofDirHandle: null,
+  candidates: [], // Array of analyzed candidate objects
+  initialized: false
+};
+
+// ---- IndexedDB persistence for FileSystemDirectoryHandles ----
+function openFolderAutoDB(){
+  return new Promise((resolve, reject) => {
+    if(!window.indexedDB){
+      resolve(null);
+      return;
+    }
+    const req = indexedDB.open("minted_folder_automation_db", 1);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if(!db.objectStoreNames.contains("handles")){
+        db.createObjectStore("handles");
+      }
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = () => resolve(null);
+  });
+}
+
+async function saveDirHandleToDB(key, handle){
+  const db = await openFolderAutoDB();
+  if(!db) return;
+  return new Promise(resolve => {
+    const tx = db.transaction("handles", "readwrite");
+    tx.objectStore("handles").put(handle, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+  });
+}
+
+async function loadDirHandleFromDB(key){
+  const db = await openFolderAutoDB();
+  if(!db) return null;
+  return new Promise(resolve => {
+    const tx = db.transaction("handles", "readonly");
+    const req = tx.objectStore("handles").get(key);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => resolve(null);
+  });
+}
+
+async function ensureDirPermission(dirHandle, mode){
+  if(!dirHandle) return false;
+  try {
+    const opts = { mode: mode || "read" };
+    if((await dirHandle.queryPermission(opts)) === "granted") return true;
+    if((await dirHandle.requestPermission(opts)) === "granted") return true;
+  } catch(e){
+    console.warn("Directory permission check failed:", e);
+  }
+  return false;
+}
+
+function updateDirStatusUI(){
+  const dlEl = document.getElementById("downloadsDirStatus");
+  const prEl = document.getElementById("proofDirStatus");
+  const summaryBtn = document.getElementById("folderDirQuickSummaryBtn");
+
+  if(dlEl){
+    if(folderAutoState.downloadsDirHandle){
+      dlEl.textContent = "✓ Folder: " + folderAutoState.downloadsDirHandle.name;
+      dlEl.className = "folder-dir-status ok";
+    } else {
+      dlEl.textContent = "Not selected (or drop .zip / .ai files in main window)";
+      dlEl.className = "folder-dir-status unset";
+    }
+  }
+  if(prEl){
+    if(folderAutoState.proofDirHandle){
+      prEl.textContent = "✓ Folder: " + folderAutoState.proofDirHandle.name;
+      prEl.className = "folder-dir-status ok";
+    } else {
+      prEl.textContent = "Not selected — click Select DA Proof Dir";
+      prEl.className = "folder-dir-status unset";
+    }
+  }
+  if(summaryBtn){
+    const dlName = folderAutoState.downloadsDirHandle ? folderAutoState.downloadsDirHandle.name : null;
+    const prName = folderAutoState.proofDirHandle ? folderAutoState.proofDirHandle.name : null;
+    if(dlName && prName){
+      summaryBtn.textContent = "📂 " + dlName + " ➔ " + prName;
+      summaryBtn.style.color = "var(--pass)";
+    } else if(prName){
+      summaryBtn.textContent = "📂 Dest: " + prName + " (Set Downloads)";
+      summaryBtn.style.color = "var(--ink)";
+    } else {
+      summaryBtn.textContent = "⚙️ Configure Directories";
+      summaryBtn.style.color = "var(--fail)";
+    }
+  }
+}
+
+function saveFolderAutoPrefs(){
+  try {
+    const prefs = {
+      includeRandomRecent: Boolean(document.getElementById("includeRandomRecentCb")?.checked),
+      groupUnderOrderFolder: Boolean(document.getElementById("groupUnderOrderFolderCb")?.checked),
+      deleteSourceAfterMove: Boolean(document.getElementById("deleteSourceAfterMoveCb")?.checked)
+    };
+    localStorage.setItem("minted_folder_auto_prefs_v2", JSON.stringify(prefs));
+  } catch(e){}
+}
+
+function loadFolderAutoPrefs(){
+  try {
+    const raw = localStorage.getItem("minted_folder_auto_prefs_v2");
+    if(!raw) return;
+    const prefs = JSON.parse(raw);
+    const incEl = document.getElementById("includeRandomRecentCb");
+    const grpEl = document.getElementById("groupUnderOrderFolderCb");
+    const delEl = document.getElementById("deleteSourceAfterMoveCb");
+    if(incEl && typeof prefs.includeRandomRecent === "boolean") incEl.checked = prefs.includeRandomRecent;
+    if(grpEl && typeof prefs.groupUnderOrderFolder === "boolean") grpEl.checked = prefs.groupUnderOrderFolder;
+    if(delEl && typeof prefs.deleteSourceAfterMove === "boolean") delEl.checked = prefs.deleteSourceAfterMove;
+  } catch(e){}
+}
+
+function openFolderSettingsModal(){
+  updateDirStatusUI();
+  document.getElementById("folderSettingsOverlay")?.classList.remove("hidden");
+}
+
+function closeFolderSettingsModal(){
+  saveFolderAutoPrefs();
+  document.getElementById("folderSettingsOverlay")?.classList.add("hidden");
+  renderFolderCandidates();
+}
+
+async function pickDownloadsDirectory(){
+  if(!window.showDirectoryPicker){
+    alert("Your browser does not support the File System Access API. Please use Google Chrome or Microsoft Edge.");
+    return;
+  }
+  try {
+    const handle = await window.showDirectoryPicker({
+      id: "minted_downloads_dir",
+      mode: "readwrite",
+      startIn: "downloads"
+    });
+    folderAutoState.downloadsDirHandle = handle;
+    await saveDirHandleToDB("downloadsDir", handle);
+    updateDirStatusUI();
+    scanDownloadsForOrder();
+  } catch(err){
+    if(err && err.name !== "AbortError"){
+      alert("Note: Some browsers restrict selecting the root OS Downloads folder directly. You can select a subfolder inside Downloads, or simply drag & drop your downloaded .zip / .ai files into the box below!");
+    }
+  }
+}
+
+async function pickProofDirectory(){
+  if(!window.showDirectoryPicker){
+    alert("Your browser does not support the File System Access API. Please use Google Chrome or Microsoft Edge.");
+    return;
+  }
+  try {
+    const handle = await window.showDirectoryPicker({
+      id: "minted_da_proof_dir",
+      mode: "readwrite",
+      startIn: "documents"
+    });
+    folderAutoState.proofDirHandle = handle;
+    await saveDirHandleToDB("proofDir", handle);
+    updateDirStatusUI();
+  } catch(err){
+    if(err && err.name !== "AbortError"){
+      alert("Could not select DA Proof Directory: " + err.message);
+    }
+  }
+}
+
+// ---- Filename Pattern Parser & Random-String Detector ----
+function stripFileExtension(filename){
+  return String(filename || "")
+    .replace(/\s*\(\d+\)\s*(?=\.[^.]+$)/, "") // remove browser duplicate suffix like " (1)"
+    .replace(/\.(zip|ai)$/i, "")
+    .trim();
+}
+
+function isOSJunkZipEntry(entryPath){
+  if(!entryPath) return true;
+  const norm = entryPath.replace(/\\/g, "/");
+  if(norm.endsWith("/")) return true; // directory entry
+  const parts = norm.split("/");
+  const base = parts[parts.length - 1];
+  if(norm.indexOf("__MACOSX/") !== -1) return true;
+  if(base.startsWith("._")) return true;
+  if(/^(?:\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(base)) return true;
+  return false;
+}
+
+// Checks if a filename follows [OrderNumber]-[RandomString]-[CardSpec]-[number]
+function parseMintedFileFormat(rawName, expectedOrderNumber){
+  const base = stripFileExtension(rawName.split("/").pop());
+  const cleanExpected = String(expectedOrderNumber || "").trim();
+
+  // 1. Strict flowchart pattern: [OrderNumber]-[RandomString]-[CardSpec]-[number]
+  // e.g. 1455631541-15451544-FRONT-1 or 1455631541-a8f39c-FOLDED-2
+  const strictRegex = /^([0-9]{5,15})-([A-Za-z0-9]+)-([A-Za-z][A-Za-z0-9_]*)(?:-(\d+))?$/;
+  const mStrict = base.match(strictRegex);
+  if(mStrict){
+    const ord = mStrict[1];
+    const randMid = mStrict[2];
+    const spec = mStrict[3].toUpperCase();
+    const seq = mStrict[4] || "";
+    return {
+      followsFormat: true,
+      orderNumber: ord,
+      randomString: randMid,
+      cardSpec: spec,
+      sequenceNum: seq,
+      source: "Standard filename format"
+    };
+  }
+
+  // 2. If expectedOrderNumber is provided and filename starts with or contains expectedOrderNumber + known CardSpec
+  if(cleanExpected && base.indexOf(cleanExpected) !== -1){
+    const specMatch = base.match(/\b(FRONT|YEARLINE|FOLDED|BACKER|LINER|ENVELOPE|RSVP|INSERT|RECEPTION|DETAILS|BELLYBAND|BACK)\b/i);
+    if(specMatch){
+      const seqMatch = base.match(/-(\d+)$/);
+      return {
+        followsFormat: true,
+        orderNumber: cleanExpected,
+        randomString: "",
+        cardSpec: specMatch[1].toUpperCase(),
+        sequenceNum: seqMatch ? seqMatch[1] : "",
+        source: "OrderNumber + CardSpec match"
+      };
+    }
+    return {
+      followsFormat: false,
+      orderNumber: cleanExpected,
+      randomString: base,
+      cardSpec: "",
+      sequenceNum: "",
+      source: "Matched OrderNumber (Random CardSpec)"
+    };
+  }
+
+  // 3. Even if OrderNumber is missing, check if filename ends with -[CardSpec]-[number]
+  const partialSpecRegex = /[-_](FRONT|YEARLINE|FOLDED|BACKER|LINER|ENVELOPE|RSVP|INSERT|RECEPTION|DETAILS|BELLYBAND)(?:[-_](\d+))?$/i;
+  const mPartial = base.match(partialSpecRegex);
+  if(mPartial){
+    return {
+      followsFormat: false,
+      orderNumber: "",
+      randomString: base,
+      cardSpec: mPartial[1].toUpperCase(),
+      sequenceNum: mPartial[2] || "",
+      source: "Detected CardSpec suffix in filename"
+    };
+  }
+
+  // Otherwise it is a Random String (e.g. UUID / hash like "20261112150546c94b7f6127698fbbb1adf78c5a623c18")
+  return {
+    followsFormat: false,
+    orderNumber: "",
+    randomString: base,
+    cardSpec: "",
+    sequenceNum: "",
+    source: ""
+  };
+}
+
+// ---- Pure-JS ZIP Reader & Decompressor (Zero external dependencies) ----
+async function parseZipArchiveBuffer(arrayBuffer){
+  const view = new DataView(arrayBuffer);
+  const bytes = new Uint8Array(arrayBuffer);
+  const len = bytes.length;
+
+  // Locate End of Central Directory (EOCD) signature 0x06054b50
+  let eocdOffset = -1;
+  const minSearch = Math.max(0, len - 65557);
+  for(let i = len - 22; i >= minSearch; i--){
+    if(view.getUint32(i, true) === 0x06054b50){
+      eocdOffset = i;
+      break;
+    }
+  }
+  if(eocdOffset === -1){
+    throw new Error("Invalid or corrupted .zip file (End of Central Directory not found).");
+  }
+
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  const cdSize = view.getUint32(eocdOffset + 12, true);
+  const cdOffset = view.getUint32(eocdOffset + 16, true);
+
+  const decoder = new TextDecoder("utf-8");
+  const entries = [];
+  let ptr = cdOffset;
+
+  for(let i = 0; i < totalEntries && ptr < cdOffset + cdSize; i++){
+    if(view.getUint32(ptr, true) !== 0x02014b50){
+      break;
+    }
+    const compressionMethod = view.getUint16(ptr + 10, true);
+    const compressedSize = view.getUint32(ptr + 20, true);
+    const uncompressedSize = view.getUint32(ptr + 24, true);
+    const nameLen = view.getUint16(ptr + 28, true);
+    const extraLen = view.getUint16(ptr + 30, true);
+    const commentLen = view.getUint16(ptr + 32, true);
+    const localHeaderOffset = view.getUint32(ptr + 42, true);
+
+    const nameBytes = bytes.subarray(ptr + 46, ptr + 46 + nameLen);
+    const entryPath = decoder.decode(nameBytes);
+
+    ptr += 46 + nameLen + extraLen + commentLen;
+
+    if(isOSJunkZipEntry(entryPath)) continue;
+
+    entries.push({
+      path: entryPath,
+      baseName: entryPath.replace(/\\/g, "/").split("/").pop(),
+      compressionMethod,
+      compressedSize,
+      uncompressedSize,
+      localHeaderOffset
+    });
+  }
+
+  async function extractEntryBytes(entry){
+    const lhOffset = entry.localHeaderOffset;
+    if(view.getUint32(lhOffset, true) !== 0x04034b50){
+      throw new Error("Invalid Local File Header inside ZIP for " + entry.path);
+    }
+    const localNameLen = view.getUint16(lhOffset + 26, true);
+    const localExtraLen = view.getUint16(lhOffset + 28, true);
+    const dataStart = lhOffset + 30 + localNameLen + localExtraLen;
+    const rawSlice = bytes.subarray(dataStart, dataStart + entry.compressedSize);
+
+    if(entry.compressionMethod === 0){
+      return rawSlice.slice().buffer;
+    }
+    if(entry.compressionMethod === 8){
+      if(typeof DecompressionStream === "undefined"){
+        throw new Error("Browser does not support DecompressionStream('deflate-raw').");
+      }
+      const ds = new DecompressionStream("deflate-raw");
+      const stream = new Blob([rawSlice]).stream().pipeThrough(ds);
+      return await new Response(stream).arrayBuffer();
+    }
+    throw new Error("Unsupported ZIP compression method (" + entry.compressionMethod + ") for " + entry.path);
+  }
+
+  return { entries, extractEntryBytes };
+}
+
+// ---- Stage B: Inspect .ai Internal Metadata / XMP Header to Resolve Random Filename ----
+function inspectAiBufferForMetadata(aiArrayBuffer, expectedOrderNumber){
+  try {
+    // Scan first 128 KB and last 64 KB where PostScript comments & XMP metadata live
+    const bytes = new Uint8Array(aiArrayBuffer);
+    const headLen = Math.min(bytes.length, 131072);
+    const decoder = new TextDecoder("latin1");
+    const headText = decoder.decode(bytes.subarray(0, headLen));
+
+    // 1. Check %%Title: or <dc:title> for original filename or CardSpec
+    const titleMatches = [];
+    const psTitle = headText.match(/%%Title:\s*\(?([^\r\n)]+)\)?/i);
+    if(psTitle && psTitle[1]) titleMatches.push(psTitle[1].trim());
+
+    const xmpTitle = headText.match(/<dc:title>[\s\S]{0,200}?<rdf:li[^>]*>([^<]+)<\/rdf:li>/i);
+    if(xmpTitle && xmpTitle[1]) titleMatches.push(xmpTitle[1].trim());
+
+    const hasOrderInHeader = Boolean(expectedOrderNumber && headText.indexOf(expectedOrderNumber) !== -1);
+
+    for(const t of titleMatches){
+      const parsed = parseMintedFileFormat(t, expectedOrderNumber);
+      if(parsed.cardSpec || parsed.orderNumber){
+        return {
+          cardSpec: parsed.cardSpec || "",
+          orderNumber: parsed.orderNumber || (hasOrderInHeader ? expectedOrderNumber : ""),
+          source: "Recovered from .ai internal header (" + t + ")"
+        };
+      }
+    }
+
+    const detectedOrd = hasOrderInHeader ? expectedOrderNumber : "";
+
+    // 2. Check layer names / template markers inside .ai header
+    if(/\bYEARLINE\b/i.test(headText)){
+      return { cardSpec: "YEARLINE", orderNumber: detectedOrd, source: "Detected YEARLINE marker inside .ai" };
+    }
+    if(/\bLINER\b/i.test(headText) && /die[-_\s]?cut|envelope/i.test(headText)){
+      return { cardSpec: "LINER", orderNumber: detectedOrd, source: "Detected LINER layer/template inside .ai" };
+    }
+    if(/\bENVELOPE\b/i.test(headText)){
+      return { cardSpec: "ENVELOPE", orderNumber: detectedOrd, source: "Detected ENVELOPE marker inside .ai" };
+    }
+    if(/\bFOLDED\b/i.test(headText) && /score|fold/i.test(headText)){
+      return { cardSpec: "FOLDED", orderNumber: detectedOrd, source: "Detected FOLDED score/layer inside .ai" };
+    }
+    if(/\bBACKER\b/i.test(headText)){
+      return { cardSpec: "BACKER", orderNumber: detectedOrd, source: "Detected BACKER marker inside .ai" };
+    }
+  } catch(e){
+    console.warn("AI metadata inspection warning:", e);
+  }
+  return null;
+}
+
+// ---- Full Candidate File Analyzer (Implements Flowchart + Random String Resolution) ----
+async function analyzeCandidateFile(fileObj, fileHandle, expectedOrderNumber){
+  const fileName = fileObj.name;
+  const isZip = /\.zip$/i.test(fileName);
+  const isAi = /\.ai$/i.test(fileName);
+
+  // Step 1: Parse outer filename
+  let parsed = parseMintedFileFormat(fileName, expectedOrderNumber);
+  let aiOnlyInFolder = true;
+  let aiEntryCount = isAi ? 1 : 0;
+  let extraAssetCount = 0;
+  let innerSummary = isAi ? "Single .ai file" : "";
+
+  if(isZip){
+    try {
+      const arrayBuf = await fileObj.arrayBuffer();
+      const zipInfo = await parseZipArchiveBuffer(arrayBuf);
+      const aiEntries = zipInfo.entries.filter(e => /\.ai$/i.test(e.baseName));
+      const otherEntries = zipInfo.entries.filter(e => !/\.ai$/i.test(e.baseName));
+
+      aiEntryCount = aiEntries.length;
+      extraAssetCount = otherEntries.length;
+      aiOnlyInFolder = (aiEntries.length > 0 && otherEntries.length === 0);
+
+      innerSummary = aiOnlyInFolder
+        ? "ZIP: .ai file only (" + aiEntries.length + " .ai)"
+        : "ZIP: " + aiEntries.length + " .ai + " + otherEntries.length + " linked asset(s)";
+
+      // Stage A of Random String Resolution:
+      // If outer .zip name is a random string, check inner folder/file names inside the .zip!
+      if(!parsed.cardSpec){
+        for(const entry of zipInfo.entries){
+          // Check both folder segments and filename
+          const segments = entry.path.replace(/\\/g, "/").split("/");
+          for(const seg of segments){
+            const innerParsed = parseMintedFileFormat(seg, expectedOrderNumber);
+            if(innerParsed.cardSpec || innerParsed.orderNumber){
+              parsed = {
+                followsFormat: innerParsed.followsFormat,
+                orderNumber: innerParsed.orderNumber || parsed.orderNumber || "",
+                randomString: innerParsed.randomString || parsed.randomString,
+                cardSpec: innerParsed.cardSpec || parsed.cardSpec,
+                sequenceNum: innerParsed.sequenceNum || parsed.sequenceNum,
+                source: "Resolved from inner ZIP entry (" + seg + ")"
+              };
+              if(parsed.cardSpec) break;
+            }
+          }
+          if(parsed.cardSpec) break;
+        }
+      }
+
+      // Stage B of Random String Resolution:
+      // If still no CardSpec, inspect the first .ai file's XMP / PostScript header inside the .zip!
+      if(!parsed.cardSpec && aiEntries.length > 0){
+        const aiBuf = await zipInfo.extractEntryBytes(aiEntries[0]);
+        const metaResolved = inspectAiBufferForMetadata(aiBuf, expectedOrderNumber);
+        if(metaResolved && metaResolved.cardSpec){
+          parsed.cardSpec = metaResolved.cardSpec;
+          if(metaResolved.orderNumber) parsed.orderNumber = metaResolved.orderNumber;
+          parsed.source = metaResolved.source;
+        }
+      }
+    } catch(err){
+      innerSummary = "ZIP read warning: " + err.message;
+    }
+  } else if(isAi && !parsed.cardSpec){
+    // Loose .ai file with random string name -> inspect its internal XMP / PostScript header
+    try {
+      const arrayBuf = await fileObj.arrayBuffer();
+      const metaResolved = inspectAiBufferForMetadata(arrayBuf, expectedOrderNumber);
+      if(metaResolved && metaResolved.cardSpec){
+        parsed.cardSpec = metaResolved.cardSpec;
+        if(metaResolved.orderNumber) parsed.orderNumber = metaResolved.orderNumber;
+        parsed.source = metaResolved.source;
+      }
+    } catch(err){
+      console.warn("Loose .ai inspect failed:", err);
+    }
+  }
+
+  return {
+    id: "cand_" + Math.random().toString(36).slice(2, 9),
+    selected: true,
+    fileObj,
+    fileHandle: fileHandle || null,
+    fileName,
+    isZip,
+    isAi,
+    lastModified: fileObj.lastModified || Date.now(),
+    followsFormat: parsed.followsFormat,
+    orderNumber: parsed.orderNumber || "",
+    randomString: parsed.randomString || "",
+    cardSpec: parsed.cardSpec || "",
+    sequenceNum: parsed.sequenceNum || "",
+    itemNumber: "1",
+    manualItemNumber: false,
+    resolutionSource: parsed.source || (parsed.followsFormat ? "Standard format" : "Random filename — pick CardSpec below"),
+    aiOnlyInFolder,
+    aiEntryCount,
+    extraAssetCount,
+    innerSummary
+  };
+}
+
+// Groups files into logical Minted Order Items and assigns [itemNumber] (1, 2, 3...):
+// - A Card Item consists of: FRONT (or FOLDED) + optional YEARLINE + optional BACKER (all share the SAME itemNumber)
+// - LINER is always a standalone item (only LINER, no FRONT/BACKER/YEARLINE) -> gets its own itemNumber
+// - ENVELOPE is always a standalone item (only ENVELOPE, no FRONT/LINER/BACKER) -> gets its own itemNumber
+function autoResolveCandidateItemNumbers(cands){
+  if(!Array.isArray(cands) || cands.length === 0) return;
+
+  const active = cands.filter(c => c.selected);
+  if(active.length === 0) return;
+
+  const itemBuckets = []; // Each bucket represents 1 Minted Item in the order
+  const cardBuckets = []; // Subset of itemBuckets that are Card Items (FRONT + optional YEARLINE + optional BACKER)
+
+  // First pass: create Card Item buckets for each FRONT / FOLDED, and standalone buckets for LINER / ENVELOPE
+  active.forEach((cand, orderIdx) => {
+    const spec = (cand.cardSpec || "").toUpperCase();
+    const sortRank = parseInt(cand.sequenceNum || String(orderIdx + 1), 10);
+
+    if(spec === "LINER" || spec === "ENVELOPE"){
+      // LINER and ENVELOPE are always standalone items with no FRONT/BACKER/YEARLINE
+      const standaloneBucket = {
+        type: spec,
+        randomString: cand.randomString || "",
+        firstRank: sortRank,
+        members: [cand],
+        specsUsed: { [spec]: true }
+      };
+      itemBuckets.push(standaloneBucket);
+      cand._autoBucket = standaloneBucket;
+    } else if(spec === "FRONT" || spec === "FOLDED"){
+      // Starts a Card Item that can also hold an optional YEARLINE and optional BACKER
+      const cardBucket = {
+        type: "CARD",
+        randomString: cand.randomString || "",
+        firstRank: sortRank,
+        members: [cand],
+        specsUsed: { [spec]: true }
+      };
+      itemBuckets.push(cardBucket);
+      cardBuckets.push(cardBucket);
+      cand._autoBucket = cardBucket;
+    } else {
+      cand._autoBucket = null;
+    }
+  });
+
+  // Second pass: attach optional YEARLINE and optional BACKER (and any other companion specs) to their Card Item
+  active.forEach((cand, orderIdx) => {
+    if(cand._autoBucket) return;
+    const spec = (cand.cardSpec || "UNKNOWN").toUpperCase();
+    const sortRank = parseInt(cand.sequenceNum || String(orderIdx + 1), 10);
+
+    if(spec === "YEARLINE" || spec === "BACKER" || spec === "BACK"){
+      // 1. Prefer a Card Item bucket with matching middle randomString that doesn't already have this spec
+      let targetBucket = cardBuckets.find(b =>
+        b.randomString &&
+        cand.randomString &&
+        b.randomString === cand.randomString &&
+        !b.specsUsed[spec]
+      );
+      // 2. Otherwise pair sequentially with the first Card Item bucket that doesn't have this spec yet
+      if(!targetBucket){
+        targetBucket = cardBuckets.find(b => !b.specsUsed[spec]);
+      }
+
+      if(targetBucket){
+        targetBucket.specsUsed[spec] = true;
+        targetBucket.members.push(cand);
+        if(sortRank < targetBucket.firstRank) targetBucket.firstRank = sortRank;
+        cand._autoBucket = targetBucket;
+        return;
+      }
+    }
+
+    // Fallback if no FRONT was present or another standalone spec (RSVP, INSERT, etc.)
+    const fallbackBucket = {
+      type: "OTHER",
+      randomString: cand.randomString || "",
+      firstRank: sortRank,
+      members: [cand],
+      specsUsed: { [spec]: true }
+    };
+    itemBuckets.push(fallbackBucket);
+    if(spec === "YEARLINE" || spec === "BACKER" || spec === "BACK"){
+      cardBuckets.push(fallbackBucket);
+    }
+    cand._autoBucket = fallbackBucket;
+  });
+
+  // Sort item buckets by their earliest appearance in the order
+  itemBuckets.sort((a, b) => a.firstRank - b.firstRank);
+
+  // Assign sequential itemNumber (1, 2, 3...) to all members of each bucket
+  itemBuckets.forEach((bucket, idx) => {
+    const itemNumStr = String(idx + 1);
+    bucket.members.forEach(cand => {
+      if(!cand.manualItemNumber){
+        cand.itemNumber = itemNumStr;
+      }
+      delete cand._autoBucket;
+    });
+  });
+}
+
+function buildCandidateTargetBaseName(cand, currentOrderNum){
+  const ord = (currentOrderNum || cand.orderNumber || "ORDER").trim();
+  const spec = (cand.cardSpec || "???").trim().toUpperCase();
+  const itemNum = String(cand.itemNumber || "").trim();
+  if(itemNum){
+    return itemNum + " " + ord + " " + spec; // [itemNumber] [orderNumber] [cardSpec]
+  }
+  return ord + " " + spec; // [orderNumber] [cardSpec]
+}
+
+// ---- Scan Downloads Directory for Order Number + Recent Random-String Files ----
+async function scanDownloadsForOrder(){
+  const orderInput = document.getElementById("folderOrderNumInput");
+  const expectedOrderNum = orderInput ? orderInput.value.trim() : "";
+  const includeRandomRecent = document.getElementById("includeRandomRecentCb")?.checked;
+
+  if(!folderAutoState.downloadsDirHandle){
+    renderFolderCandidates();
+    return;
+  }
+
+  const hasPerm = await ensureDirPermission(folderAutoState.downloadsDirHandle, "read");
+  if(!hasPerm){
+    alert("Permission to read Downloads folder was denied.");
+    return;
+  }
+
+  const listEl = document.getElementById("folderCandidateList");
+  if(listEl){
+    listEl.innerHTML = '<div class="empty-note" style="padding:14px 0;">Scanning Downloads directory&hellip;</div>';
+  }
+
+  const now = Date.now();
+  const recentWindowMs = 45 * 60 * 1000; // 45 minutes for random-string fallback files
+  const rawMatches = [];
+
+  try {
+    for await (const [name, handle] of folderAutoState.downloadsDirHandle.entries()){
+      if(handle.kind !== "file") continue;
+      if(!/\.(zip|ai)$/i.test(name)) continue;
+
+      const fileObj = await handle.getFile();
+      const nameHasOrder = expectedOrderNum && name.indexOf(expectedOrderNum) !== -1;
+      const isRecent = (now - fileObj.lastModified) <= recentWindowMs;
+
+      // Check if it looks like ANOTHER order's standard file (starts with 6+ digits != expectedOrderNum)
+      const otherOrderMatch = name.match(/^(\d{6,15})-/);
+      const belongsToDifferentOrder = Boolean(
+        expectedOrderNum &&
+        otherOrderMatch &&
+        otherOrderMatch[1] !== expectedOrderNum
+      );
+
+      if(nameHasOrder || (includeRandomRecent && isRecent && !belongsToDifferentOrder)){
+        rawMatches.push({ fileObj, handle });
+      }
+    }
+  } catch(err){
+    console.error("Failed scanning Downloads:", err);
+  }
+
+  // Sort by sequence number or lastModified
+  rawMatches.sort((a, b) => b.fileObj.lastModified - a.fileObj.lastModified);
+
+  const analyzed = [];
+  for(const item of rawMatches){
+    const cand = await analyzeCandidateFile(item.fileObj, item.handle, expectedOrderNum);
+    // Reject if the file or its inner ZIP contents belong to a DIFFERENT order number
+    if(expectedOrderNum && cand.orderNumber && cand.orderNumber !== expectedOrderNum){
+      continue;
+    }
+    // Keep if it matched expectedOrderNum, or if no order number was typed, or if unmatched random ZIPs are explicitly enabled
+    if(!expectedOrderNum || cand.orderNumber === expectedOrderNum || (includeRandomRecent && !cand.orderNumber)){
+      if(expectedOrderNum && !cand.orderNumber){
+        cand.orderNumber = expectedOrderNum;
+      }
+      analyzed.push(cand);
+    }
+  }
+
+  // Sort by sequenceNum ascending if present (e.g. FRONT-1, FOLDED-2, BACKER-3, LINER-4)
+  analyzed.sort((a, b) => {
+    const seqA = parseInt(a.sequenceNum || "999", 10);
+    const seqB = parseInt(b.sequenceNum || "999", 10);
+    if(seqA !== seqB) return seqA - seqB;
+    return a.lastModified - b.lastModified;
+  });
+
+  autoResolveCandidateItemNumbers(analyzed);
+  folderAutoState.candidates = analyzed;
+  renderFolderCandidates();
+}
+
+// ---- Handle Manual Drag-and-Drop / File Picker Fallback ----
+async function addManualFilesToCandidates(fileList){
+  const orderInput = document.getElementById("folderOrderNumInput");
+  const expectedOrderNum = orderInput ? orderInput.value.trim() : "";
+
+  for(const fileObj of Array.from(fileList)){
+    if(!/\.(zip|ai)$/i.test(fileObj.name)) continue;
+    const cand = await analyzeCandidateFile(fileObj, null, expectedOrderNum);
+    if(!expectedOrderNum && cand.orderNumber && orderInput){
+      orderInput.value = cand.orderNumber;
+      document.getElementById("orderNumberInput").value = cand.orderNumber;
+    }
+    folderAutoState.candidates.push(cand);
+  }
+  autoResolveCandidateItemNumbers(folderAutoState.candidates);
+  renderFolderCandidates();
+}
+
+function getPreviewTargetOutcome(cand, currentOrderNum){
+  const ord = (currentOrderNum || cand.orderNumber || "ORDER").trim();
+  const baseName = buildCandidateTargetBaseName(cand, ord);
+  const groupInOrder = document.getElementById("groupUnderOrderFolderCb")?.checked;
+  const orderPrefix = groupInOrder ? (ord + " / ") : "";
+
+  if(cand.aiOnlyInFolder){
+    return "➔ .ai only (Yes): " + orderPrefix + baseName + ".ai";
+  }
+  return "➔ .ai + assets (No): " + orderPrefix + baseName + " / " + baseName + ".ai (+" + cand.extraAssetCount + " file" + (cand.extraAssetCount === 1 ? "" : "s") + ")";
+}
+
+function renderFolderCandidates(){
+  const listEl = document.getElementById("folderCandidateList");
+  const headerEl = document.getElementById("folderCandidatesHeader");
+  const footEl = document.getElementById("folderFootStatus");
+  const orderNum = (document.getElementById("folderOrderNumInput")?.value || "").trim();
+
+  if(!listEl) return;
+  const cands = folderAutoState.candidates;
+  if(headerEl){
+    headerEl.textContent = "DETECTED FILES (" + cands.length + ")";
+  }
+
+  if(cands.length === 0){
+    listEl.innerHTML = '<div class="empty-note" style="padding:14px 0;">No matching <code>.zip</code> or <code>.ai</code> files found yet. Click <strong>Scan Downloads</strong> or drop files into the box above.</div>';
+    if(footEl) footEl.textContent = "0 files queued.";
+    return;
+  }
+
+  listEl.innerHTML = "";
+  let unresolvedCount = 0;
+
+  cands.forEach((cand, idx) => {
+    const needsSpec = Boolean(cand.selected && !cand.cardSpec);
+    if(needsSpec) unresolvedCount++;
+
+    const card = document.createElement("div");
+    card.className = "folder-candidate-item " + (needsSpec ? "needs-spec" : "ready-item");
+
+    const timeStr = new Date(cand.lastModified).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const outcomeText = getPreviewTargetOutcome(cand, orderNum);
+
+    const itemNumPillsHtml = ["1", "2", "3", "4", ""].map(numVal => {
+      const label = numVal === "" ? "None" : ("#" + numVal);
+      const isAct = String(cand.itemNumber || "") === numVal;
+      return '<button type="button" class="spec-pill-btn' + (isAct ? ' active' : '') + '" data-cand-idx="' + idx + '" data-set-itemnum="' + numVal + '">' + label + '</button>';
+    }).join("");
+
+    const pillsHtml = KNOWN_CARD_SPECS.map(spec => {
+      const isAct = cand.cardSpec.toUpperCase() === spec;
+      return '<button type="button" class="spec-pill-btn' + (isAct ? ' active' : '') + '" data-cand-idx="' + idx + '" data-set-spec="' + spec + '">' + spec + '</button>';
+    }).join("");
+
+    const badgeLabel = needsSpec
+      ? "⚠ PICK CARDSPEC"
+      : ("✓ " + (cand.itemNumber ? (cand.itemNumber + " ") : "") + cand.cardSpec);
+
+    card.innerHTML =
+      '<div class="folder-candidate-top">' +
+        '<label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;flex:1;">' +
+          '<input type="checkbox" data-cand-toggle="' + idx + '" ' + (cand.selected ? 'checked' : '') + ' style="margin-top:3px;">' +
+          '<div>' +
+            '<div class="folder-candidate-name">' + escapeHTML(cand.fileName) + '</div>' +
+            '<div class="folder-candidate-meta">' +
+              escapeHTML(cand.innerSummary) + ' &middot; ' + escapeHTML(timeStr) + ' &middot; ' +
+              '<strong>' + escapeHTML(cand.resolutionSource) + '</strong>' +
+            '</div>' +
+            '<div style="font-size:12px;font-weight:700;color:' + (needsSpec ? '#B45309' : 'var(--pass)') + ';margin-top:3px;">' +
+              escapeHTML(outcomeText) +
+            '</div>' +
+          '</div>' +
+        '</label>' +
+        '<span class="status-pill ' + (needsSpec ? 'bad' : 'ok') + '">' +
+          escapeHTML(badgeLabel) +
+        '</span>' +
+      '</div>' +
+      '<div class="folder-spec-pills">' +
+        '<span style="font-size:11px;font-weight:700;color:var(--ink-soft);margin-right:2px;">Item #:</span>' +
+        itemNumPillsHtml +
+        '<input type="text" placeholder="Item #" value="' + escapeHTML(cand.itemNumber || "") + '" data-cand-custom-itemnum="' + idx + '" style="padding:3px 6px;font-size:11.5px;border:1px solid var(--border);border-radius:3px;width:54px;font-weight:600;margin-right:8px;" title="Item number prefix (from last digit)">' +
+        '<span style="font-size:11px;font-weight:700;color:var(--ink-soft);margin-right:2px;">CardSpec:</span>' +
+        pillsHtml +
+        '<input type="text" placeholder="Custom spec..." value="' + escapeHTML(cand.cardSpec) + '" data-cand-custom-spec="' + idx + '" style="padding:3px 7px;font-size:11.5px;border:1px solid var(--border);border-radius:3px;width:95px;font-weight:600;">' +
+      '</div>';
+
+    listEl.appendChild(card);
+  });
+
+  const selectedCount = cands.filter(c => c.selected).length;
+  if(footEl){
+    if(unresolvedCount > 0){
+      footEl.innerHTML = '<strong style="color:#B45309;">⚠ ' + unresolvedCount + ' random-named file(s) need a CardSpec</strong> — click a CardSpec pill above to resolve.';
+    } else {
+      footEl.innerHTML = '<strong style="color:var(--pass);">✓ ' + selectedCount + ' file(s) ready</strong> to extract, rename &amp; move to DA Proof Directory.';
+    }
+  }
+}
+
+function appendFolderLog(msg){
+  const box = document.getElementById("folderLogBox");
+  if(!box) return;
+  box.classList.add("active");
+  box.textContent += (box.textContent ? "\n" : "") + msg;
+  box.scrollTop = box.scrollHeight;
+}
+
+async function writeArrayBufferToFile(dirHandle, fileName, arrayBuffer){
+  const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
+  const writable = await fileHandle.createWritable();
+  await writable.write(arrayBuffer);
+  await writable.close();
+}
+
+// Writes nested relative path inside a target subfolder (for linked photos in subfolders)
+async function writeNestedEntryToDir(baseDirHandle, relativeSubPath, arrayBuffer){
+  const parts = relativeSubPath.replace(/\\/g, "/").split("/").filter(Boolean);
+  let currDir = baseDirHandle;
+  for(let i = 0; i < parts.length - 1; i++){
+    currDir = await currDir.getDirectoryHandle(parts[i], { create: true });
+  }
+  const leafName = parts[parts.length - 1];
+  await writeArrayBufferToFile(currDir, leafName, arrayBuffer);
+}
+
+// ---- Create Empty Order Folder Only ----
+async function createEmptyOrderFolderOnly(){
+  const orderNum = (document.getElementById("folderOrderNumInput")?.value || "").trim();
+  if(!orderNum){
+    alert("Please enter an Order Number first.");
+    document.getElementById("folderOrderNumInput")?.focus();
+    return;
+  }
+  if(!folderAutoState.proofDirHandle){
+    await pickProofDirectory();
+    if(!folderAutoState.proofDirHandle) return;
+  }
+  const hasPerm = await ensureDirPermission(folderAutoState.proofDirHandle, "readwrite");
+  if(!hasPerm){
+    alert("Write permission to DA Proof Directory was denied.");
+    return;
+  }
+
+  try {
+    await folderAutoState.proofDirHandle.getDirectoryHandle(orderNum, { create: true });
+    document.getElementById("orderNumberInput").value = orderNum;
+    saveActiveDraft();
+    updateSubmitEnabled();
+    appendFolderLog("✓ Created Order Folder: " + folderAutoState.proofDirHandle.name + " / " + orderNum);
+    showCompareToast("✓ Created Order Folder: " + orderNum);
+  } catch(err){
+    appendFolderLog("✖ Error creating folder: " + err.message);
+  }
+}
+
+// ---- Execute Complete Flowchart Pipeline ----
+async function executeFolderAutomation(){
+  const orderNum = (document.getElementById("folderOrderNumInput")?.value || "").trim();
+  if(!orderNum){
+    alert("Please enter the Order Number first.");
+    document.getElementById("folderOrderNumInput")?.focus();
+    return;
+  }
+
+  // Sync Order Number back to main sticky bar
+  const mainOrderInput = document.getElementById("orderNumberInput");
+  if(mainOrderInput && mainOrderInput.value.trim() !== orderNum){
+    mainOrderInput.value = orderNum;
+    saveActiveDraft();
+    updateSubmitEnabled();
+  }
+
+  const selectedCands = folderAutoState.candidates.filter(c => c.selected);
+  if(selectedCands.length === 0){
+    alert("No files selected. Scan Downloads or drop .zip / .ai files first, or click 'Create Empty Order Folder Only'.");
+    return;
+  }
+
+  // Verify every selected file has a resolved CardSpec
+  const missingSpec = selectedCands.find(c => !c.cardSpec || !c.cardSpec.trim());
+  if(missingSpec){
+    alert("File '" + missingSpec.fileName + "' has a random filename and needs a CardSpec (e.g. FRONT, FOLDED, BACKER, LINER). Please click one of the CardSpec buttons on its card first!");
+    return;
+  }
+
+  if(!folderAutoState.proofDirHandle){
+    await pickProofDirectory();
+    if(!folderAutoState.proofDirHandle) return;
+  }
+
+  const hasPerm = await ensureDirPermission(folderAutoState.proofDirHandle, "readwrite");
+  if(!hasPerm){
+    alert("Write permission to DA Proof Directory is required.");
+    return;
+  }
+
+  const groupInOrder = document.getElementById("groupUnderOrderFolderCb")?.checked;
+  const deleteSource = document.getElementById("deleteSourceAfterMoveCb")?.checked;
+
+  const logBox = document.getElementById("folderLogBox");
+  if(logBox) logBox.textContent = "";
+  appendFolderLog("▶ Starting Order Folder Automation for Order #" + orderNum + "...");
+
+  try {
+    // 1. Target root directory (either [DA Proof Dir]/[OrderNumber] or [DA Proof Dir])
+    let targetRootDir = folderAutoState.proofDirHandle;
+    if(groupInOrder){
+      targetRootDir = await folderAutoState.proofDirHandle.getDirectoryHandle(orderNum, { create: true });
+      appendFolderLog("✓ Order Folder ready: " + folderAutoState.proofDirHandle.name + "/" + orderNum);
+    }
+
+    // Track used targetBaseNames in case two files still share the exact same [itemNumber] [orderNumber] [cardSpec]
+    const usedBaseNames = {};
+
+    for(const cand of selectedCands){
+      let targetBaseName = buildCandidateTargetBaseName(cand, orderNum);
+      usedBaseNames[targetBaseName] = (usedBaseNames[targetBaseName] || 0) + 1;
+      if(usedBaseNames[targetBaseName] > 1){
+        // Prefix or increment itemNumber so duplicate items never overwrite each other
+        const fallbackItemNum = usedBaseNames[targetBaseName];
+        targetBaseName = fallbackItemNum + " " + orderNum + " " + cand.cardSpec.trim().toUpperCase();
+      }
+
+      if(cand.isAi){
+        // Loose .ai file -> "is it .ai file only in the folder? -> Yes"
+        const aiBuf = await cand.fileObj.arrayBuffer();
+        const outAiName = targetBaseName + ".ai";
+        await writeArrayBufferToFile(targetRootDir, outAiName, aiBuf);
+        appendFolderLog("✓ [.ai only -> Yes] Renamed & moved: " + outAiName);
+      } else if(cand.isZip){
+        const zipBuf = await cand.fileObj.arrayBuffer();
+        const zipInfo = await parseZipArchiveBuffer(zipBuf);
+        const aiEntries = zipInfo.entries.filter(e => /\.ai$/i.test(e.baseName));
+        const otherEntries = zipInfo.entries.filter(e => !/\.ai$/i.test(e.baseName));
+
+        if(otherEntries.length === 0 && aiEntries.length > 0){
+          // Flowchart: "is it .ai file only in the folder? -> Yes"
+          // Rename .ai file to "[OrderNumber] [CardSpec].ai" and move directly to order proof dir
+          for(let i = 0; i < aiEntries.length; i++){
+            const entryBytes = await zipInfo.extractEntryBytes(aiEntries[i]);
+            const suffix = aiEntries.length > 1 ? (" " + (i + 1)) : "";
+            const outAiName = targetBaseName + suffix + ".ai";
+            await writeArrayBufferToFile(targetRootDir, outAiName, entryBytes);
+            appendFolderLog("✓ [ZIP .ai only -> Yes] Extracted & renamed: " + outAiName);
+          }
+        } else {
+          // Flowchart: "is it .ai file only in the folder? -> No"
+          // Rename Folder to "[OrderNumber] [CardSpec]" AND rename the .ai file inside the folder to "[OrderNumber] [CardSpec].ai"
+          const subFolderHandle = await targetRootDir.getDirectoryHandle(targetBaseName, { create: true });
+
+          // Strip common top-level wrapper folder inside the zip if all entries share one root folder
+          const allPaths = zipInfo.entries.map(e => e.path.replace(/\\/g, "/"));
+          const firstSegs = allPaths.map(p => p.split("/")[0]);
+          const hasSingleRootFolder = allPaths.every(p => p.indexOf("/") !== -1) &&
+                                      firstSegs.every(s => s === firstSegs[0]);
+
+          for(let i = 0; i < aiEntries.length; i++){
+            const entryBytes = await zipInfo.extractEntryBytes(aiEntries[i]);
+            const suffix = aiEntries.length > 1 ? (" " + (i + 1)) : "";
+            const outAiName = targetBaseName + suffix + ".ai";
+            await writeArrayBufferToFile(subFolderHandle, outAiName, entryBytes);
+          }
+
+          for(const otherEntry of otherEntries){
+            const entryBytes = await zipInfo.extractEntryBytes(otherEntry);
+            let relPath = otherEntry.path.replace(/\\/g, "/");
+            if(hasSingleRootFolder){
+              relPath = relPath.split("/").slice(1).join("/");
+            }
+            await writeNestedEntryToDir(subFolderHandle, relPath || otherEntry.baseName, entryBytes);
+          }
+
+          appendFolderLog(
+            "✓ [ZIP with assets -> No] Created folder '" + targetBaseName + "/', renamed '" +
+            targetBaseName + ".ai', and extracted " + otherEntries.length + " companion file(s)."
+          );
+        }
+      }
+
+      // Optionally remove original file from Downloads after successful move
+      if(deleteSource && folderAutoState.downloadsDirHandle && cand.fileHandle){
+        try {
+          await folderAutoState.downloadsDirHandle.removeEntry(cand.fileName);
+          appendFolderLog("  🗑 Removed source from Downloads: " + cand.fileName);
+        } catch(delErr){
+          appendFolderLog("  ⚠ Could not remove source file from Downloads: " + delErr.message);
+        }
+      }
+    }
+
+    appendFolderLog("🎉 Done! All selected files organized into DA Proof Directory.");
+    showCompareToast("✓ Order #" + orderNum + " files extracted, renamed & moved!");
+  } catch(err){
+    console.error("Folder automation failed:", err);
+    appendFolderLog("✖ Error: " + err.message);
+  }
+}
+
+async function openFolderAutoModal(){
+  await initFolderAutomationIfNeeded();
+  const overlay = document.getElementById("folderAutoOverlay");
+  if(!overlay) return;
+
+  const currentOrder = document.getElementById("orderNumberInput")?.value.trim() || "";
+  const modalOrderInput = document.getElementById("folderOrderNumInput");
+  if(modalOrderInput && currentOrder){
+    modalOrderInput.value = currentOrder;
+  }
+
+  overlay.classList.remove("hidden");
+  updateDirStatusUI();
+
+  if(folderAutoState.downloadsDirHandle){
+    scanDownloadsForOrder();
+  }
+}
+
+function closeFolderAutoModal(){
+  const overlay = document.getElementById("folderAutoOverlay");
+  if(overlay) overlay.classList.add("hidden");
+}
+
+async function initFolderAutomationIfNeeded(){
+  if(folderAutoState.initialized) return;
+  folderAutoState.initialized = true;
+
+  loadFolderAutoPrefs();
+  folderAutoState.downloadsDirHandle = await loadDirHandleFromDB("downloadsDir");
+  folderAutoState.proofDirHandle = await loadDirHandleFromDB("proofDir");
+  updateDirStatusUI();
+
+  document.getElementById("closeFolderAutoBtn")?.addEventListener("click", closeFolderAutoModal);
+  document.getElementById("openFolderSettingsBtn")?.addEventListener("click", openFolderSettingsModal);
+  document.getElementById("folderDirQuickSummaryBtn")?.addEventListener("click", openFolderSettingsModal);
+  document.getElementById("closeFolderSettingsTopBtn")?.addEventListener("click", closeFolderSettingsModal);
+  document.getElementById("doneFolderSettingsBtn")?.addEventListener("click", closeFolderSettingsModal);
+
+  document.getElementById("pickDownloadsDirBtn")?.addEventListener("click", pickDownloadsDirectory);
+  document.getElementById("pickProofDirBtn")?.addEventListener("click", pickProofDirectory);
+  document.getElementById("scanDownloadsBtn")?.addEventListener("click", scanDownloadsForOrder);
+  document.getElementById("includeRandomRecentCb")?.addEventListener("change", () => {
+    saveFolderAutoPrefs();
+    scanDownloadsForOrder();
+  });
+  document.getElementById("groupUnderOrderFolderCb")?.addEventListener("change", () => {
+    saveFolderAutoPrefs();
+    renderFolderCandidates();
+  });
+  document.getElementById("deleteSourceAfterMoveCb")?.addEventListener("change", saveFolderAutoPrefs);
+  document.getElementById("createEmptyOrderFolderBtn")?.addEventListener("click", createEmptyOrderFolderOnly);
+  document.getElementById("executeFolderAutomationBtn")?.addEventListener("click", executeFolderAutomation);
+
+  const orderInput = document.getElementById("folderOrderNumInput");
+  if(orderInput){
+    orderInput.addEventListener("keydown", e => {
+      if(e.key === "Enter"){
+        e.preventDefault();
+        scanDownloadsForOrder();
+      }
+    });
+    orderInput.addEventListener("input", () => {
+      renderFolderCandidates();
+    });
+  }
+
+  // Drag & Drop / Browse fallback zone
+  const dropzone = document.getElementById("folderDropzoneFallback");
+  const manualInput = document.getElementById("folderManualFileInput");
+  if(dropzone && manualInput){
+    dropzone.addEventListener("click", () => manualInput.click());
+    manualInput.addEventListener("change", e => {
+      if(e.target.files && e.target.files.length > 0){
+        addManualFilesToCandidates(e.target.files);
+        manualInput.value = "";
+      }
+    });
+    ["dragenter", "dragover"].forEach(ev => {
+      dropzone.addEventListener(ev, e => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.add("drag-over");
+      });
+    });
+    ["dragleave", "drop"].forEach(ev => {
+      dropzone.addEventListener(ev, e => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.remove("drag-over");
+      });
+    });
+    dropzone.addEventListener("drop", e => {
+      if(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0){
+        addManualFilesToCandidates(e.dataTransfer.files);
+      }
+    });
+  }
+
+  // Delegated listeners for Item#, CardSpec pills, custom inputs, and checkbox selection
+  const listEl = document.getElementById("folderCandidateList");
+  if(listEl){
+    listEl.addEventListener("click", e => {
+      const itemNumPill = e.target.closest("[data-set-itemnum]");
+      if(itemNumPill){
+        const idx = Number(itemNumPill.dataset.candIdx);
+        const val = itemNumPill.dataset.setItemnum;
+        if(folderAutoState.candidates[idx]){
+          folderAutoState.candidates[idx].itemNumber = val;
+          folderAutoState.candidates[idx].manualItemNumber = true;
+          renderFolderCandidates();
+        }
+        return;
+      }
+
+      const pill = e.target.closest("[data-set-spec]");
+      if(pill){
+        const idx = Number(pill.dataset.candIdx);
+        const spec = pill.dataset.setSpec;
+        if(folderAutoState.candidates[idx]){
+          folderAutoState.candidates[idx].cardSpec = spec;
+          folderAutoState.candidates[idx].resolutionSource = "Manually assigned CardSpec (" + spec + ")";
+          autoResolveCandidateItemNumbers(folderAutoState.candidates);
+          renderFolderCandidates();
+        }
+      }
+    });
+
+    listEl.addEventListener("change", e => {
+      const toggleCb = e.target.closest("[data-cand-toggle]");
+      if(toggleCb){
+        const idx = Number(toggleCb.dataset.candToggle);
+        if(folderAutoState.candidates[idx]){
+          folderAutoState.candidates[idx].selected = toggleCb.checked;
+          autoResolveCandidateItemNumbers(folderAutoState.candidates);
+          renderFolderCandidates();
+        }
+      }
+    });
+
+    listEl.addEventListener("input", e => {
+      const customItemInp = e.target.closest("[data-cand-custom-itemnum]");
+      if(customItemInp){
+        const idx = Number(customItemInp.dataset.candCustomItemnum);
+        if(folderAutoState.candidates[idx]){
+          folderAutoState.candidates[idx].itemNumber = customItemInp.value.trim();
+          folderAutoState.candidates[idx].manualItemNumber = true;
+        }
+        return;
+      }
+
+      const customInp = e.target.closest("[data-cand-custom-spec]");
+      if(customInp){
+        const idx = Number(customInp.dataset.candCustomSpec);
+        if(folderAutoState.candidates[idx]){
+          folderAutoState.candidates[idx].cardSpec = customInp.value.trim().toUpperCase();
+          folderAutoState.candidates[idx].resolutionSource = "Custom CardSpec";
+        }
+      }
+    });
+    listEl.addEventListener("blur", e => {
+      if(e.target.closest("[data-cand-custom-spec]") || e.target.closest("[data-cand-custom-itemnum]")){
+        renderFolderCandidates();
+      }
+    }, true);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const openBtn = document.getElementById("openFolderAutoBtn");
+  if(openBtn){
+    openBtn.addEventListener("click", openFolderAutoModal);
+  }
+});
 
 document.addEventListener("DOMContentLoaded", init);
 </script>
