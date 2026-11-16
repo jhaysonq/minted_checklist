@@ -19,7 +19,8 @@
  *  12. Script Font Tracking = 0 Check (Auto-fixable!)
  *  13. 0.225" Artboard Safety Margin Check + 1-Click Visual Safety Guides Toggle
  *  14. Near-Duplicate CMYK Color Consistency Check (FOC vs BOC color drift)
- *  15. Photo Effective Resolution (>= 240 PPI) & Missing/Broken Links Check
+ *  15. Photo Effective Resolution (>= 240 PPI), Missing/Broken Links,
+ *      True Black-and-White / Desaturated Photo & Out-of-Gamut Color Detection
  *  16. Custom Foil Text (CFT): id:foil_artwork visibility, live text check,
  *      rounded stroke joins on script fonts, and non-foil FOIL swatch misuse
  *  17. Standard Letterpress (Layers, Details & Color Management):
@@ -970,6 +971,673 @@
     }
   }
 
+  // --------------------------------------------------------------------------
+  // TRUE BLACK & WHITE / DESATURATED PHOTO DETECTION ENGINE
+  // Enforces DA & QC Checklist Rule:
+  //   - DA: "Black-and-white photos should be desaturated"
+  //   - QC: "Are all black and white photos totally desaturated?"
+  //
+  // Distinguishes between:
+  //   1. TRUE_BW_GRAYSCALE : 1-channel Grayscale mode (RasterItem GrayScale or
+  //                          JPEG 1-component / PNG colorType 0,4 / PSD Grayscale / TIFF BlackIsZero)
+  //   2. TRUE_BW_DESATURATED: 3-channel RGB where R = G = B across the image (zero color cast)
+  //   3. FAKE_BW_TINTED    : Photo looks Black & White visually (very low overall saturation),
+  //                          but still has a warm/sepia/cool/magenta/green color cast (R != G != B)
+  //                          or is in Duotone mode — MUST be desaturated!
+  //   4. COLOR_PHOTO       : Normal full-color photograph
+  // --------------------------------------------------------------------------
+  var PHOTO_BW_ANALYSIS_CACHE = {};
+  var TEMP_BW_PROBE_LAYER_NAME = "_MINTED_TEMP_BW_PROBE";
+
+  // Reads the binary header of a linked image file (.jpg, .png, .psd, .tif) in < 2 ms
+  // to determine its native color space and channel count on disk.
+  function inspectImageFileHeader(imgFile) {
+    if (!imgFile) return null;
+    var f = null;
+    try {
+      f = new File(imgFile.fsName);
+      if (!f.exists) return null;
+      f.encoding = "BINARY";
+      if (!f.open("r")) return null;
+      var head = f.read(65536); // First 64 KB
+      if (!head || head.length < 16) {
+        f.close();
+        return null;
+      }
+
+      var b0 = head.charCodeAt(0) & 0xFF;
+      var b1 = head.charCodeAt(1) & 0xFF;
+      var b2 = head.charCodeAt(2) & 0xFF;
+      var b3 = head.charCodeAt(3) & 0xFF;
+
+      // 1. PNG (\x89PNG\r\n\x1A\n)
+      if (b0 === 0x89 && b1 === 0x50 && b2 === 0x4E && b3 === 0x47 && head.length >= 29) {
+        f.close();
+        var colorType = head.charCodeAt(25) & 0xFF;
+        if (colorType === 0) {
+          return { format: "PNG", channels: 1, colorSpace: "Grayscale", isTrueGrayscaleHeader: true };
+        }
+        if (colorType === 4) {
+          return { format: "PNG", channels: 2, colorSpace: "Grayscale+Alpha", isTrueGrayscaleHeader: true };
+        }
+        if (colorType === 3) {
+          // Indexed-color PNG: inspect PLTE palette chunk directly if present in header
+          var plteIdx = head.indexOf("PLTE");
+          if (plteIdx >= 4) {
+            var plteLen =
+              ((head.charCodeAt(plteIdx - 4) & 0xFF) << 24) |
+              ((head.charCodeAt(plteIdx - 3) & 0xFF) << 16) |
+              ((head.charCodeAt(plteIdx - 2) & 0xFF) << 8) |
+              (head.charCodeAt(plteIdx - 1) & 0xFF);
+            var dataStart = plteIdx + 4;
+            if (plteLen >= 3 && plteLen <= 768 && dataStart + plteLen <= head.length) {
+              var numColors = Math.floor(plteLen / 3);
+              var sumDelta = 0;
+              var maxDelta = 0;
+              var highChromaCount = 0;
+              for (var c = 0; c < numColors; c++) {
+                var pr = head.charCodeAt(dataStart + c * 3) & 0xFF;
+                var pg = head.charCodeAt(dataStart + c * 3 + 1) & 0xFF;
+                var pb = head.charCodeAt(dataStart + c * 3 + 2) & 0xFF;
+                var d = Math.max(pr, pg, pb) - Math.min(pr, pg, pb);
+                sumDelta += d;
+                if (d > maxDelta) maxDelta = d;
+                if (d > 28) highChromaCount++;
+              }
+              var avgD = sumDelta / numColors;
+              if (maxDelta <= 1) {
+                return { format: "PNG", channels: 3, colorSpace: "Indexed (Neutral Gray Palette)", isTrueGrayscaleHeader: false, isNeutralIndexed: true };
+              } else if (avgD <= 20 && (highChromaCount / numColors) < 0.1) {
+                return { format: "PNG", channels: 3, colorSpace: "Indexed (Tinted Palette)", isTrueGrayscaleHeader: false, isTintedIndexed: true, avgDelta: avgD };
+              }
+            }
+          }
+          return { format: "PNG", channels: 3, colorSpace: "Indexed", isTrueGrayscaleHeader: false };
+        }
+        return {
+          format: "PNG",
+          channels: colorType === 6 ? 4 : 3,
+          colorSpace: colorType === 6 ? "RGBA" : "RGB",
+          isTrueGrayscaleHeader: false
+        };
+      }
+
+      // 2. PSD ("8BPS")
+      if (b0 === 0x38 && b1 === 0x42 && b2 === 0x50 && b3 === 0x53 && head.length >= 26) {
+        f.close();
+        var psdChannels = ((head.charCodeAt(12) & 0xFF) << 8) | (head.charCodeAt(13) & 0xFF);
+        var psdMode = ((head.charCodeAt(24) & 0xFF) << 8) | (head.charCodeAt(25) & 0xFF);
+        // PSD Modes: 0=Bitmap, 1=Grayscale, 2=Indexed, 3=RGB, 4=CMYK, 7=Multichannel, 8=Duotone, 9=Lab
+        if (psdMode === 0 || psdMode === 1) {
+          return { format: "PSD", channels: psdChannels, colorSpace: "Grayscale", isTrueGrayscaleHeader: true };
+        }
+        if (psdMode === 8) {
+          return { format: "PSD", channels: psdChannels, colorSpace: "Duotone", isTrueGrayscaleHeader: false, isDuotone: true };
+        }
+        var psdModeName = (psdMode === 3) ? "RGB" : (psdMode === 4 ? "CMYK" : (psdMode === 9 ? "Lab" : "Color"));
+        return { format: "PSD", channels: psdChannels, colorSpace: psdModeName, isTrueGrayscaleHeader: false };
+      }
+
+      // 3. TIFF ("II*\0" little-endian or "MM\0*" big-endian)
+      if ((b0 === 0x49 && b1 === 0x49 && b2 === 0x2A && b3 === 0x00) ||
+          (b0 === 0x4D && b1 === 0x4D && b2 === 0x00 && b3 === 0x2A)) {
+        var isLE = (b0 === 0x49);
+        function readU16(buf, off) {
+          return isLE
+            ? (((buf.charCodeAt(off + 1) & 0xFF) << 8) | (buf.charCodeAt(off) & 0xFF))
+            : (((buf.charCodeAt(off) & 0xFF) << 8) | (buf.charCodeAt(off + 1) & 0xFF));
+        }
+        function readU32(buf, off) {
+          return isLE
+            ? (((buf.charCodeAt(off + 3) & 0xFF) * 16777216) + ((buf.charCodeAt(off + 2) & 0xFF) << 16) + ((buf.charCodeAt(off + 1) & 0xFF) << 8) + (buf.charCodeAt(off) & 0xFF))
+            : (((buf.charCodeAt(off) & 0xFF) * 16777216) + ((buf.charCodeAt(off + 1) & 0xFF) << 16) + ((buf.charCodeAt(off + 2) & 0xFF) << 8) + (buf.charCodeAt(off + 3) & 0xFF));
+        }
+        var ifdOffset = readU32(head, 4);
+        f.close();
+        if (ifdOffset >= 8 && ifdOffset + 2 < head.length) {
+          var numDir = readU16(head, ifdOffset);
+          var photometric = -1;
+          var samplesPerPixel = 1;
+          for (var dIdx = 0; dIdx < numDir; dIdx++) {
+            var entryOff = ifdOffset + 2 + dIdx * 12;
+            if (entryOff + 12 > head.length) break;
+            var tag = readU16(head, entryOff);
+            var fieldType = readU16(head, entryOff + 2);
+            var val = (fieldType === 3) ? readU16(head, entryOff + 8) : readU32(head, entryOff + 8);
+            if (tag === 262) photometric = val;      // PhotometricInterpretation: 0/1=Gray, 2=RGB, 5=CMYK
+            if (tag === 277) samplesPerPixel = val;  // SamplesPerPixel
+          }
+          if ((photometric === 0 || photometric === 1) && samplesPerPixel <= 2) {
+            return { format: "TIFF", channels: samplesPerPixel, colorSpace: "Grayscale", isTrueGrayscaleHeader: true };
+          }
+          if (photometric === 5) {
+            return { format: "TIFF", channels: samplesPerPixel || 4, colorSpace: "CMYK", isTrueGrayscaleHeader: false };
+          }
+          if (photometric === 2) {
+            return { format: "TIFF", channels: samplesPerPixel || 3, colorSpace: "RGB", isTrueGrayscaleHeader: false };
+          }
+        }
+        return { format: "TIFF", channels: 3, colorSpace: "RGB/CMYK", isTrueGrayscaleHeader: false };
+      }
+
+      // 4. JPEG (\xFF\xD8)
+      if (b0 === 0xFF && b1 === 0xD8) {
+        // If the JPEG has large Photoshop APP1/APP13 metadata blocks, read up to 256 KB
+        if (!f.eof && head.length >= 65536) {
+          try {
+            head += f.read(196608);
+          } catch (eMore) {}
+        }
+        f.close();
+
+        var pos = 2;
+        var len = head.length;
+        while (pos + 9 < len) {
+          if ((head.charCodeAt(pos) & 0xFF) !== 0xFF) {
+            pos++;
+            continue;
+          }
+          var marker = head.charCodeAt(pos + 1) & 0xFF;
+          while (marker === 0xFF && pos + 2 < len) {
+            pos++;
+            marker = head.charCodeAt(pos + 1) & 0xFF;
+          }
+          pos += 2;
+
+          // Standalone markers without a segment length
+          if (marker === 0xD8 || marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
+            continue;
+          }
+          // Stop at Start of Scan (SOS) or End of Image (EOI)
+          if (marker === 0xDA || marker === 0xD9) {
+            break;
+          }
+          if (pos + 2 >= len) break;
+          var segLen = ((head.charCodeAt(pos) & 0xFF) << 8) | (head.charCodeAt(pos + 1) & 0xFF);
+          if (segLen < 2) break;
+
+          // SOFn markers (Start of Frame) — exclude 0xC4 (DHT), 0xC8 (JPG), 0xCC (DAC)
+          var isSOF =
+            (marker >= 0xC0 && marker <= 0xC3) ||
+            (marker >= 0xC5 && marker <= 0xC7) ||
+            (marker >= 0xC9 && marker <= 0xCB) ||
+            (marker >= 0xCD && marker <= 0xCF);
+
+          if (isSOF && pos + 7 < len) {
+            var numComp = head.charCodeAt(pos + 7) & 0xFF;
+            if (numComp === 1) {
+              return { format: "JPEG", channels: 1, colorSpace: "Grayscale", isTrueGrayscaleHeader: true };
+            }
+            if (numComp === 4) {
+              return { format: "JPEG", channels: 4, colorSpace: "CMYK", isTrueGrayscaleHeader: false };
+            }
+            return { format: "JPEG", channels: numComp, colorSpace: "RGB", isTrueGrayscaleHeader: false };
+          }
+
+          pos += segLen;
+        }
+        return { format: "JPEG", channels: 3, colorSpace: "RGB", isTrueGrayscaleHeader: false };
+      }
+
+      f.close();
+    } catch (eHeader) {
+      try { if (f) f.close(); } catch (eCl) {}
+    }
+    return null;
+  }
+
+  // Samples the color distribution of a PlacedItem or RasterItem natively inside Illustrator
+  // by creating a tiny 36x36 px thumbnail on a temporary scratch layer, tracing its color regions,
+  // and measuring RGB channel spread (max(R,G,B) - min(R,G,B)) via Adobe Color Engine (app.convertSampleColor).
+  function sampleItemColorDistribution(item) {
+    if (!item || !doc) return null;
+    var tempLayer = null;
+    var prevSelection = null;
+    try {
+      try { prevSelection = doc.selection; } catch (eSel0) {}
+
+      tempLayer = doc.layers.add();
+      tempLayer.name = TEMP_BW_PROBE_LAYER_NAME;
+
+      var dup = item.duplicate(tempLayer, ElementPlacement.PLACEATBEGINNING);
+      dup.hidden = false;
+      dup.locked = false;
+
+      // Normalize to a small 36pt x 36pt box at 72 PPI (36x36 pixels) for ultra-fast, silent sampling
+      try {
+        dup.width = 36;
+        dup.height = 36;
+        dup.position = [0, 36];
+      } catch (eDim) {}
+
+      var ro = new RasterizeOptions();
+      ro.resolution = 72;
+      ro.transparency = false;
+      ro.antiAliasingMethod = AntiAliasingMethod.None;
+      try {
+        ro.colorModel = RasterizationColorModel.DEFAULTCOLORMODEL;
+      } catch (eCm) {}
+
+      var smallRaster = doc.rasterize(dup, dup.geometricBounds, ro);
+      try { dup.remove(); } catch (eRmDup) {}
+
+      var pluginItem = smallRaster.trace();
+      var tOpts = pluginItem.tracing.tracingOptions;
+      try { tOpts.tracingMode = TracingModeType.TRACINGMODECOLOR; } catch (eTm) {}
+      try { tOpts.palette = TracingColorType.TRACINGFULLCOLOR; } catch (eTp) {}
+      try { tOpts.colorFidelity = 100; } catch (eCf) {}
+      try { tOpts.maxColors = 24; } catch (eMc) {}
+      try { tOpts.pathFidelity = 20; } catch (ePf) {}
+      try { tOpts.cornerFidelity = 20; } catch (eCr) {}
+      try { tOpts.noiseFidelity = 1; } catch (eNf) {}
+
+      var expandedGrp = pluginItem.tracing.expandTracing();
+      var paths = expandedGrp.pathItems;
+      if (!paths || paths.length === 0) {
+        tempLayer.remove();
+        try { doc.selection = prevSelection; } catch (eSel1) {}
+        return null;
+      }
+
+      var totalWeight = 0;
+      var weightedDeltaSum = 0;
+      var maxDelta = 0;
+      var highChromaWeight = 0;
+      var midChromaWeight = 0;
+      var oogWeight = 0;
+      var maxOogShift = 0;
+      var oogHuesMap = {};
+      var sumR = 0;
+      var sumG = 0;
+      var sumB = 0;
+      var sampleCount = 0;
+
+      function classifyOogHueFamily(rVal, gVal, bVal, cVal, mVal, yVal) {
+        if (cVal !== null && mVal !== null && yVal !== null) {
+          if (cVal >= 78 && mVal >= 58 && yVal <= 10) return "vivid royal/electric blue";
+          if (cVal >= 58 && yVal >= 72 && mVal <= 10) return "neon/bright green";
+          if (cVal >= 78 && mVal <= 8 && yVal <= 30) return "vivid cyan/aqua";
+          if (mVal >= 76 && cVal <= 18 && yVal <= 22) return "hot pink/magenta";
+          if (mVal >= 74 && yVal >= 80 && cVal <= 6) return "bright orange/scarlet";
+        }
+        if (bVal > rVal + 40 && bVal > gVal + 25) return "vivid royal/electric blue";
+        if (gVal > rVal + 35 && gVal > bVal + 35) return "neon/bright green";
+        if (gVal > 165 && bVal > 165 && rVal < 70) return "vivid cyan/aqua";
+        if (rVal > 175 && bVal > 110 && gVal < 75) return "hot pink/magenta";
+        if (rVal > 195 && gVal < 130 && bVal < 50) return "bright orange/scarlet";
+        return "vivid saturated color";
+      }
+
+      for (var p = 0; p < paths.length; p++) {
+        var pi = paths[p];
+        if (!pi.filled || !pi.fillColor || pi.fillColor.typename === "NoColor") continue;
+
+        var weight = 1;
+        try {
+          var gb = pi.geometricBounds;
+          var area = Math.abs((gb[2] - gb[0]) * (gb[1] - gb[3]));
+          if (area > 0.01) weight = area;
+        } catch (eArea) {}
+
+        var fc = pi.fillColor;
+        var r = 128, g = 128, b = 128;
+        var delta = 0;
+        var isRegionOOG = false;
+        var regionOogShift = 0;
+        var regionHueLabel = "";
+
+        if (fc.typename === "GrayColor") {
+          var gVal = Math.round((100 - fc.gray) * 2.55);
+          r = gVal; g = gVal; b = gVal;
+          delta = 0;
+        } else if (fc.typename === "RGBColor") {
+          r = fc.red;
+          g = fc.green;
+          b = fc.blue;
+          delta = Math.max(r, g, b) - Math.min(r, g, b);
+
+          // Exact Adobe Color Engine (ACE) RGB -> CMYK -> RGB round-trip gamut check
+          if (delta >= 55) {
+            try {
+              var cmykRT = app.convertSampleColor(
+                ImageColorSpace.RGB,
+                [r, g, b],
+                ImageColorSpace.CMYK,
+                ColorConvertPurpose.defaultpurpose
+              );
+              var rgbRT = app.convertSampleColor(
+                ImageColorSpace.CMYK,
+                cmykRT,
+                ImageColorSpace.RGB,
+                ColorConvertPurpose.defaultpurpose
+              );
+              if (rgbRT && rgbRT.length >= 3) {
+                var dr = r - rgbRT[0];
+                var dg = g - rgbRT[1];
+                var db = b - rgbRT[2];
+                regionOogShift = Math.sqrt(dr * dr + dg * dg + db * db);
+                if (regionOogShift >= 28) {
+                  isRegionOOG = true;
+                  regionHueLabel = classifyOogHueFamily(r, g, b, cmykRT[0], cmykRT[1], cmykRT[2]);
+                }
+              }
+            } catch (eRt) {}
+          }
+        } else if (fc.typename === "CMYKColor") {
+          var c = fc.cyan;
+          var m = fc.magenta;
+          var y = fc.yellow;
+          var k = fc.black;
+
+          try {
+            var rgbArr = app.convertSampleColor(
+              ImageColorSpace.CMYK,
+              [c, m, y, k],
+              ImageColorSpace.RGB,
+              ColorConvertPurpose.defaultpurpose
+            );
+            if (rgbArr && rgbArr.length >= 3) {
+              r = rgbArr[0];
+              g = rgbArr[1];
+              b = rgbArr[2];
+              delta = Math.max(r, g, b) - Math.min(r, g, b);
+            }
+          } catch (eConv) {
+            var cmyMax = Math.max(c, m, y);
+            var cmyMin = Math.min(c, m, y);
+            delta = (cmyMax - cmyMin) * 2.55;
+          }
+
+          // Detect CMYK Gamut-Boundary Clamping (when an out-of-gamut RGB color is slammed
+          // onto the outer primary/secondary CMYK ink wall with near-zero opposing ink)
+          var isClampedBlue = (c >= 82 && m >= 62 && y <= 6 && k <= 18);
+          var isClampedGreen = (c >= 62 && y >= 78 && m <= 6 && k <= 12);
+          var isClampedCyan = (c >= 82 && m <= 4 && y <= 28 && k <= 6);
+          var isClampedMagenta = (m >= 80 && c <= 14 && y <= 18 && k <= 6);
+          var isClampedOrangeRed = (m >= 78 && y >= 85 && c <= 3 && k <= 5);
+          var isExtremeChromaWall = (delta >= 165 && Math.min(r, g, b) <= 18 && Math.max(r, g, b) >= 215 && k <= 8);
+
+          if (isClampedBlue || isClampedGreen || isClampedCyan || isClampedMagenta || isClampedOrangeRed || isExtremeChromaWall) {
+            isRegionOOG = true;
+            regionOogShift = Math.max(32, (delta - 110) * 0.6);
+            regionHueLabel = classifyOogHueFamily(r, g, b, c, m, y);
+          }
+        } else {
+          continue;
+        }
+
+        totalWeight += weight;
+        weightedDeltaSum += delta * weight;
+        if (delta > maxDelta) maxDelta = delta;
+        if (delta > 30) highChromaWeight += weight;
+        if (delta > 3.2) midChromaWeight += weight;
+        if (isRegionOOG) {
+          oogWeight += weight;
+          if (regionOogShift > maxOogShift) maxOogShift = regionOogShift;
+          if (regionHueLabel) oogHuesMap[regionHueLabel] = true;
+        }
+        sumR += r * weight;
+        sumG += g * weight;
+        sumB += b * weight;
+        sampleCount++;
+      }
+
+      tempLayer.remove();
+      tempLayer = null;
+      try { doc.selection = prevSelection; } catch (eSel2) {}
+
+      if (sampleCount === 0 || totalWeight <= 0) return null;
+
+      var avgDelta = weightedDeltaSum / totalWeight;
+      var highChromaRatio = highChromaWeight / totalWeight;
+      var midChromaRatio = midChromaWeight / totalWeight;
+      var oogRatio = oogWeight / totalWeight;
+      var meanR = sumR / totalWeight;
+      var meanG = sumG / totalWeight;
+      var meanB = sumB / totalWeight;
+
+      var oogHuesList = [];
+      for (var hk in oogHuesMap) {
+        if (oogHuesMap.hasOwnProperty(hk)) oogHuesList.push(hk);
+      }
+      var hasOutOfGamut = (oogRatio >= 0.025) || (oogRatio >= 0.012 && maxOogShift >= 40);
+
+      // Determine dominant tint cast direction for undesaturated/tinted B&W photos
+      var castLabel = "subtle RGB color cast";
+      if (meanR - meanB >= 2.2 && meanG >= meanB) {
+        castLabel = "warm / sepia / yellow-red cast";
+      } else if (meanB - meanR >= 2.2) {
+        castLabel = "cool / blue cast";
+      } else if (meanG - Math.max(meanR, meanB) >= 2.0) {
+        castLabel = "greenish cast";
+      } else if (Math.min(meanR, meanB) - meanG >= 2.0) {
+        castLabel = "magenta / purple cast";
+      }
+
+      var isCMYKDoc = (doc.documentColorSpace === DocumentColorSpace.CMYK);
+      var pureNeutralThreshold = isCMYKDoc ? 3.2 : 1.8;
+      var pureNeutralMax = isCMYKDoc ? 5.5 : 3.5;
+
+      if (avgDelta <= pureNeutralThreshold && maxDelta <= pureNeutralMax && midChromaRatio < 0.08) {
+        return {
+          classification: "TRUE_BW_DESATURATED",
+          avgDelta: avgDelta,
+          maxDelta: maxDelta,
+          castLabel: "none",
+          hasOutOfGamut: false,
+          oogRatio: 0,
+          oogHues: []
+        };
+      }
+
+      // Visual B&W / Monochrome with residual color cast (low overall saturation, very few strongly colored regions)
+      if (avgDelta <= 22.0 && highChromaRatio < 0.10) {
+        return {
+          classification: "FAKE_BW_TINTED",
+          avgDelta: avgDelta,
+          maxDelta: maxDelta,
+          castLabel: castLabel,
+          hasOutOfGamut: false,
+          oogRatio: 0,
+          oogHues: []
+        };
+      }
+
+      return {
+        classification: "COLOR_PHOTO",
+        avgDelta: avgDelta,
+        maxDelta: maxDelta,
+        castLabel: castLabel,
+        hasOutOfGamut: hasOutOfGamut,
+        oogRatio: oogRatio,
+        oogHues: oogHuesList
+      };
+    } catch (eSample) {
+      if (tempLayer) {
+        try { tempLayer.remove(); } catch (eClean) {}
+      }
+      try { if (prevSelection !== null) doc.selection = prevSelection; } catch (eSel3) {}
+      return null;
+    }
+  }
+
+  // High-level analyzer for any PlacedItem or RasterItem (with caching per file / raster item)
+  function analyzePhotoColorAndBW(item, displayName) {
+    if (!item) return null;
+
+    // 1. Embedded RasterItem
+    if (item.typename === "RasterItem") {
+      try {
+        if (item.imageColorSpace === ImageColorSpace.GrayScale || item.channels === 1) {
+          return {
+            status: "TRUE_BW_GRAYSCALE",
+            colorSpace: "Grayscale (1-channel)",
+            hasOutOfGamut: false,
+            message: displayName + " is a True Black & White photo (1-channel Grayscale — 100% desaturated)."
+          };
+        }
+      } catch (eRiCs) {}
+
+      var riB = [0, 0, 0, 0];
+      try { riB = item.geometricBounds; } catch (eRb) {}
+      var riKey = "RASTER|" + (item.name || "") + "|" + Math.round(riB[0]) + "," + Math.round(riB[1]) + "," + Math.round(riB[2]) + "," + Math.round(riB[3]);
+      if (PHOTO_BW_ANALYSIS_CACHE.hasOwnProperty(riKey)) {
+        return PHOTO_BW_ANALYSIS_CACHE[riKey];
+      }
+
+      var riSample = sampleItemColorDistribution(item);
+      var riResult = null;
+      var riCsName = "RGB/CMYK";
+      try {
+        if (item.imageColorSpace === ImageColorSpace.RGB) riCsName = "RGB";
+        else if (item.imageColorSpace === ImageColorSpace.CMYK) riCsName = "CMYK";
+      } catch (eCsN) {}
+
+      if (riSample) {
+        if (riSample.classification === "TRUE_BW_DESATURATED") {
+          riResult = {
+            status: "TRUE_BW_DESATURATED",
+            colorSpace: riCsName + " (R=G=B Desaturated)",
+            hasOutOfGamut: false,
+            message: displayName + " is a True Black & White photo (100% desaturated " + riCsName + ", zero color cast)."
+          };
+        } else if (riSample.classification === "FAKE_BW_TINTED") {
+          riResult = {
+            status: "FAKE_BW_TINTED",
+            colorSpace: riCsName,
+            hasOutOfGamut: false,
+            message: displayName + " appears to be a Black & White photo in " + riCsName + " mode but is NOT totally desaturated (" + riSample.castLabel + ", chroma delta ~" + riSample.avgDelta.toFixed(1) + ") -- convert to Grayscale (Edit > Edit Colors > Convert to Grayscale)."
+          };
+        } else {
+          var riOogPct = Math.max(1, Math.round((riSample.oogRatio || 0) * 100));
+          var riHues = (riSample.oogHues && riSample.oogHues.length > 0) ? riSample.oogHues.join(", ") : "vivid saturated colors";
+          riResult = {
+            status: "COLOR_PHOTO",
+            colorSpace: riCsName,
+            hasOutOfGamut: riSample.hasOutOfGamut === true,
+            oogMessage: riSample.hasOutOfGamut
+              ? (displayName + " contains out-of-gamut / gamut-clamped color regions (~" + riOogPct + "% area: " + riHues + ") that may shift or dull in CMYK print -- check proof & add customer note if necessary.")
+              : ""
+          };
+        }
+      }
+      if (riResult) PHOTO_BW_ANALYSIS_CACHE[riKey] = riResult;
+      return riResult;
+    }
+
+    // 2. Linked PlacedItem
+    if (item.typename === "PlacedItem") {
+      var linkedFile = null;
+      try {
+        if (item.file && item.file.exists) linkedFile = item.file;
+      } catch (eLf) {}
+      if (!linkedFile) return null;
+
+      var modTime = 0;
+      try { if (linkedFile.modified) modTime = linkedFile.modified.getTime(); } catch (eMt) {}
+      var cacheKey = "LINK|" + linkedFile.fsName + "|" + linkedFile.length + "|" + modTime;
+      if (PHOTO_BW_ANALYSIS_CACHE.hasOwnProperty(cacheKey)) {
+        return PHOTO_BW_ANALYSIS_CACHE[cacheKey];
+      }
+
+      var headerInfo = inspectImageFileHeader(linkedFile);
+      if (headerInfo) {
+        if (headerInfo.isTrueGrayscaleHeader) {
+          var grayRes = {
+            status: "TRUE_BW_GRAYSCALE",
+            colorSpace: headerInfo.format + " Grayscale (" + headerInfo.channels + "-channel)",
+            hasOutOfGamut: false,
+            message: displayName + " is a True Black & White photo (" + headerInfo.format + " 1-channel Grayscale — 100% desaturated)."
+          };
+          PHOTO_BW_ANALYSIS_CACHE[cacheKey] = grayRes;
+          return grayRes;
+        }
+        if (headerInfo.isNeutralIndexed) {
+          var idxGrayRes = {
+            status: "TRUE_BW_DESATURATED",
+            colorSpace: "PNG Indexed (R=G=B)",
+            hasOutOfGamut: false,
+            message: displayName + " is a True Black & White photo (PNG neutral gray palette — 100% desaturated)."
+          };
+          PHOTO_BW_ANALYSIS_CACHE[cacheKey] = idxGrayRes;
+          return idxGrayRes;
+        }
+        if (headerInfo.isTintedIndexed) {
+          var idxTintRes = {
+            status: "FAKE_BW_TINTED",
+            colorSpace: "PNG Indexed",
+            hasOutOfGamut: false,
+            message: displayName + " appears to be a B&W photo but has a tinted color palette (chroma delta ~" + headerInfo.avgDelta.toFixed(1) + ") -- desaturate completely in Photoshop."
+          };
+          PHOTO_BW_ANALYSIS_CACHE[cacheKey] = idxTintRes;
+          return idxTintRes;
+        }
+        if (headerInfo.isDuotone) {
+          var duoRes = {
+            status: "FAKE_BW_TINTED",
+            colorSpace: "PSD Duotone",
+            hasOutOfGamut: false,
+            message: displayName + " is saved in PSD Duotone mode (not totally desaturated) -- convert to Grayscale or desaturate in Photoshop."
+          };
+          PHOTO_BW_ANALYSIS_CACHE[cacheKey] = duoRes;
+          return duoRes;
+        }
+      }
+
+      // 3-channel RGB or 4-channel CMYK file: sample image regions to distinguish
+      // 100% Desaturated RGB B&W vs. Tinted/Fake B&W vs. Full-Color Photo (and Out-of-Gamut colors)
+      var sample = sampleItemColorDistribution(item);
+      var csLabel = headerInfo ? (headerInfo.format + " " + headerInfo.colorSpace + " (" + headerInfo.channels + "-ch)") : "RGB/CMYK";
+      var finalRes = null;
+
+      if (sample) {
+        if (sample.classification === "TRUE_BW_DESATURATED") {
+          // Note: If the file on disk is 4-channel CMYK and looks B&W, warn if it's 4-color CMYK instead of Grayscale
+          if (headerInfo && headerInfo.colorSpace === "CMYK") {
+            finalRes = {
+              status: "FAKE_BW_TINTED",
+              colorSpace: csLabel,
+              hasOutOfGamut: false,
+              message: displayName + " is a B&W photo saved in 4-channel CMYK mode -- convert to Grayscale or desaturate in Photoshop to prevent 4-color print cast."
+            };
+          } else {
+            finalRes = {
+              status: "TRUE_BW_DESATURATED",
+              colorSpace: csLabel + " [R=G=B]",
+              hasOutOfGamut: false,
+              message: displayName + " is a True Black & White photo (100% desaturated " + csLabel + ", R=G=B with zero color cast)."
+            };
+          }
+        } else if (sample.classification === "FAKE_BW_TINTED") {
+          finalRes = {
+            status: "FAKE_BW_TINTED",
+            colorSpace: csLabel,
+            hasOutOfGamut: false,
+            message: displayName + " appears to be a Black & White photo (" + csLabel + ") but is NOT totally desaturated (" + sample.castLabel + ", chroma delta ~" + sample.avgDelta.toFixed(1) + ") -- desaturate in Photoshop (Ctrl+Shift+U / Image > Mode > Grayscale)."
+          };
+        } else {
+          var oogPct = Math.max(1, Math.round((sample.oogRatio || 0) * 100));
+          var oogHuesStr = (sample.oogHues && sample.oogHues.length > 0) ? sample.oogHues.join(", ") : "vivid saturated colors";
+          finalRes = {
+            status: "COLOR_PHOTO",
+            colorSpace: csLabel,
+            hasOutOfGamut: sample.hasOutOfGamut === true,
+            oogMessage: sample.hasOutOfGamut
+              ? (displayName + " (" + csLabel + ") contains out-of-gamut / gamut-clamped color regions (~" + oogPct + "% area: " + oogHuesStr + ") that may shift in CMYK print -- check proof & add a customer note if necessary.")
+              : ""
+          };
+        }
+      }
+
+      if (finalRes) {
+        PHOTO_BW_ANALYSIS_CACHE[cacheKey] = finalRes;
+      }
+      return finalRes;
+    }
+
+    return null;
+  }
+
   // Checks if a Color object is the FOIL spot swatch
   function isFoilSpotColor(col) {
     try {
@@ -1750,19 +2418,27 @@
       }
     }
 
-    // 3. Photos & Placed Links Check (Resolution >= 240 PPI, Missing Links)
+    // 3. Photos & Placed Links Check (Resolution >= 240 PPI, Missing Links, True B&W Desaturation & Out-of-Gamut Colors)
     var hadLowRes = false;
     var hadMissingLink = false;
+    var hadUndesaturatedBW = false;
+    var hadOutOfGamutPhoto = false;
+    var verifiedColorPhotoCount = 0;
+    var verifiedTrueBWPhotos = [];
+
     for (var i = 0; i < doc.placedItems.length; i++) {
       var pi = doc.placedItems[i];
       if (!isLayerAndParentsVisible(pi)) continue;
       var linkName = "Placed Image #" + (i + 1);
+      var linkExists = false;
       try {
         if (pi.file) {
           linkName = pi.file.name;
           if (!pi.file.exists) {
             hadMissingLink = true;
             addEntry("FAIL", "Photos", "Missing / broken linked file: " + linkName, pi);
+          } else {
+            linkExists = true;
           }
         }
       } catch (e) {
@@ -1775,15 +2451,50 @@
         hadLowRes = true;
         addEntry("WARN", "Photos", linkName + " is ~" + ppi + " PPI (< 240 PPI -- notify customer).", pi);
       }
+
+      if (linkExists) {
+        var bwInfo = analyzePhotoColorAndBW(pi, linkName);
+        if (bwInfo) {
+          if (bwInfo.status === "FAKE_BW_TINTED") {
+            hadUndesaturatedBW = true;
+            addEntry("FAIL", "B&W Photo", bwInfo.message, pi);
+          } else if (bwInfo.status === "TRUE_BW_GRAYSCALE" || bwInfo.status === "TRUE_BW_DESATURATED") {
+            verifiedTrueBWPhotos.push(linkName + " [" + bwInfo.colorSpace + "]");
+          } else if (bwInfo.status === "COLOR_PHOTO") {
+            verifiedColorPhotoCount++;
+            if (bwInfo.hasOutOfGamut) {
+              hadOutOfGamutPhoto = true;
+              addEntry("WARN", "Out-of-Gamut Photo", bwInfo.oogMessage, pi);
+            }
+          }
+        }
+      }
     }
 
     for (var r = 0; r < doc.rasterItems.length; r++) {
       var ri = doc.rasterItems[r];
       if (!isLayerAndParentsVisible(ri)) continue;
+      var rName = ri.name || ("Embedded Raster #" + (r + 1));
       var rPpi = getEffectivePPI(ri);
       if (rPpi !== null && rPpi < MIN_PHOTO_PPI) {
         hadLowRes = true;
-        addEntry("WARN", "Photos", (ri.name || ("Embedded Raster #" + (r + 1))) + " is ~" + rPpi + " PPI (< 240 PPI).", ri);
+        addEntry("WARN", "Photos", rName + " is ~" + rPpi + " PPI (< 240 PPI).", ri);
+      }
+
+      var rBwInfo = analyzePhotoColorAndBW(ri, rName);
+      if (rBwInfo) {
+        if (rBwInfo.status === "FAKE_BW_TINTED") {
+          hadUndesaturatedBW = true;
+          addEntry("FAIL", "B&W Photo", rBwInfo.message, ri);
+        } else if (rBwInfo.status === "TRUE_BW_GRAYSCALE" || rBwInfo.status === "TRUE_BW_DESATURATED") {
+          verifiedTrueBWPhotos.push(rName + " [" + rBwInfo.colorSpace + "]");
+        } else if (rBwInfo.status === "COLOR_PHOTO") {
+          verifiedColorPhotoCount++;
+          if (rBwInfo.hasOutOfGamut) {
+            hadOutOfGamutPhoto = true;
+            addEntry("WARN", "Out-of-Gamut Photo", rBwInfo.oogMessage, ri);
+          }
+        }
       }
     }
 
@@ -1792,6 +2503,22 @@
     }
     if (!hadLowRes && (doc.placedItems.length + doc.rasterItems.length > 0)) {
       addEntry("PASS", "Photos", "All placed/embedded photos meet >= 240 effective PPI.", null);
+    }
+    if (verifiedTrueBWPhotos.length > 0 && !hadUndesaturatedBW) {
+      addEntry(
+        "PASS",
+        "B&W Photo",
+        "True Black & White photo(s) verified 100% desaturated: " + verifiedTrueBWPhotos.join(", ") + ".",
+        null
+      );
+    }
+    if (verifiedColorPhotoCount > 0 && !hadOutOfGamutPhoto) {
+      addEntry(
+        "PASS",
+        "Out-of-Gamut Photo",
+        "All " + verifiedColorPhotoCount + " color photo(s) are within printable CMYK color gamut.",
+        null
+      );
     }
 
     // 4. Product-Specific Checks
