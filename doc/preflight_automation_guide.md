@@ -132,7 +132,10 @@ When launched, [`autoDetectProductMode()`](../minted_checklist_preflight_illustr
 | Check Category | Severity | Auto-Fix? | Rule Description |
 | :--- | :--- | :---: | :--- |
 | **`Copy / Overset`** | `FAIL` | No | Detects Area Text frames where characters overflow and are clipped/cut off. |
+| **`Text / Empty`** | `WARN` | **Yes** (Remove) | Detects empty or whitespace-only text frames across layers and safely removes them during 1-click Auto-Fix. |
+| **`Color / Fill & Stroke`** | `FAIL` / `WARN` | No | Flags text or artwork paths where stroke weight > 0 but the stroke color does not match the fill color (critical FAIL on Letterpress and stroked typography). |
 | **`Text / Spaces`** | `FAIL` | **Yes** | Detects double spaces (`  `) or extra spaces before punctuation (` ,`, ` .`, ` ;`, ` !`, ` ?`). |
+| **`Text / Spaces` (No Spaces / Concatenated)** | `WARN` | No | Detects text strings with missing spaces between words (CamelCase like `SaveTheDate`, `DinnerAndDancing`), missing spaces after punctuation (`Saturday,September`), word/number concatenation (`September23`), and joined stationery phrases (`SAVETHEDATE`, `TOGETHERWITHTHEIRFAMILIES`). |
 | **`Typography` (Prime Marks)** | `WARN` | **Yes** | Detects straight prime marks (`'` or `"`) instead of typographer's curly apostrophes/quotes (`’`, `“`, `”`). |
 | **`Text / Dates` (Calendar Check)** | `FAIL` | No | Parses written dates with days of the week (e.g., `"Saturday, October 14, 2026"`) and verifies the actual calendar day of the week (`2020–2035`). |
 | **`Copy` (Placeholders)** | `FAIL` | No | Flags unedited template placeholder text (`lorem`, `ipsum`, `your text`, `sample text`, `bride & groom`, `first last`, `123 main`, `city, state`, `00000`). |
@@ -169,13 +172,14 @@ When launched, [`autoDetectProductMode()`](../minted_checklist_preflight_illustr
 
 Clicking **`Auto-Fix Text & Typography`** runs [`autoFixTextAndTypography()`](../minted_checklist_preflight_illustrator_automation.jsx#L1947-L2100):
 
-1. **Preserves Mixed Styling Within Text Frames**: Iterates through `textRange.characters` from back to front so replacing or removing characters never resets mixed fonts, point sizes, baselines, or colors inside a multi-style text frame.
-2. **Fixes Double Spaces & Space Before Punctuation**: Removes duplicate spaces and extra spaces before `,`, `.`, `;`, `!`, and `?`.
-3. **Converts Straight Primes to Curly Quotes/Apostrophes**: Converts `'` to `’` (`\u2019`) and contextually converts `"` to opening `“` (`\u201C`) or closing `”` (`\u201D`).
-4. **Resets Script Font Tracking to `0`**: Sets `characterAttributes.tracking = 0` on any script font word.
-5. **Applies `>= 0.1 pt` Stroke to White Text**: Applies the fill color as a `>= 0.1 pt` stroke (or the font's required minimum stroke if higher) on white text, with `Round Join` on script fonts.
-6. **Applies `Round Join` on CFT Script Strokes**: In `Custom Foil Text` mode, sets `StrokeJoin.ROUNDENDJOIN` on stroked script words.
-7. **Fixes Letterpress Overprint & Naming**: In `Standard Letterpress` mode, enables `Overprint Fill` and `Overprint Stroke` on all visible layer paths, renames the compound path to `"compound"`, and renames/hides/locks the `"editable"` group.
+1. **Removes Empty & Blank Textboxes**: Safely detects and deletes leftover empty or whitespace-only point/area textboxes from unlocked layers.
+2. **Preserves Mixed Styling Within Text Frames**: Iterates through `textRange.characters` from back to front so replacing or removing characters never resets mixed fonts, point sizes, baselines, or colors inside a multi-style text frame.
+3. **Fixes Double Spaces & Space Before Punctuation**: Removes duplicate spaces and extra spaces before `,`, `.`, `;`, `!`, and `?`.
+4. **Converts Straight Primes to Curly Quotes/Apostrophes**: Converts `'` to `’` (`\u2019`) and contextually converts `"` to opening `“` (`\u201C`) or closing `”` (`\u201D`).
+5. **Resets Script Font Tracking to `0`**: Sets `characterAttributes.tracking = 0` on any script font word.
+6. **Applies `>= 0.1 pt` Stroke to White Text**: Applies the fill color as a `>= 0.1 pt` stroke (or the font's required minimum stroke if higher) on white text, with `Round Join` on script fonts.
+7. **Applies `Round Join` on CFT Script Strokes**: In `Custom Foil Text` mode, sets `StrokeJoin.ROUNDENDJOIN` on stroked script words.
+8. **Fixes Letterpress Overprint & Naming**: In `Standard Letterpress` mode, enables `Overprint Fill` and `Overprint Stroke` on all visible layer paths, renames the compound path to `"compound"`, and renames/hides/locks the `"editable"` group.
 
 ---
 
@@ -191,10 +195,20 @@ Clicking **`Notes & Limits Guide`** in the toolbar opens a searchable companion 
 
 ---
 
-## 8. 1-Click Save Down to Illustrator CS6
+## 8. 1-Click Save Down to Illustrator CS6 & Warning Override Dialog
 
-Clicking **`Save Down to CS6 (.ai)`** in the bottom-right footer runs [`saveDownToCS6()`](../minted_checklist_preflight_illustrator_automation.jsx#L2104-L2141):
+Clicking **`Save Down to CS6 (.ai)`** in the bottom-right footer runs [`saveDownToCS6()`](../minted_checklist_preflight_illustrator_automation.jsx):
 
+### Unresolved Fails & Warnings Override Checklist Dialog
+If the active document contains any unresolved **Critical Fails** or **Warnings**, an interactive Preflight Alert dialog automatically intercepts the save command:
+- **Interactive Issue Checklist**: Lists every failing and warning check with its category, description, and location.
+- **Check to Disregard**: Individual checkboxes permit DA and QC specialists to review each issue and acknowledge/disregard acceptable items.
+- **`Check All to Disregard` / `Uncheck All`**: 1-click bulk toggles for rapid review.
+- **`Select Flagged on Artboard`**: Immediately selects all flagged elements in Illustrator behind the dialog so they can be inspected on canvas.
+- **Safety Lockout**: The **`Disregard & Save Down to CS6 (.ai)`** button remains disabled until all items (or the master review checkbox) are confirmed.
+
+### Clean Document Export
+When all checks pass (or all flagged items are disregarded):
 1. Automatically removes the temporary `_MINTED_SAFETY_GUIDES_0.225in` layer if it is currently shown on the artboard.
 2. Configures `IllustratorSaveOptions` with `Compatibility.ILLUSTRATOR16` (**Illustrator CS6**), `pdfCompatible = true`, `embedICCProfile = true`, and `compressed = true`.
 3. Saves the file **directly into the active document's own folder** without prompting you to browse directories (only showing a save dialog if the document is brand-new/`Untitled` and has never been saved).

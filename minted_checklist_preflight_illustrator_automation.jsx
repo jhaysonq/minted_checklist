@@ -14,16 +14,19 @@
  *   7. 1-Click Native Illustrator Spell Check Integration ("Check Spelling...")
  *   8. Overset / Cut-Off Area Text Detection
  *   9. Hyphenated / Broken Words Across Line Breaks
- *  10. Zip Code (4-digit / missing leading 0), Phone Digits & Website URL Extractor
- *  11. Minimum Font Size Check (6pt standard / 7pt CFT)
- *  12. Script Font Tracking = 0 Check (Auto-fixable!)
- *  13. 0.225" Artboard Safety Margin Check + 1-Click Visual Safety Guides Toggle
- *  14. Near-Duplicate CMYK Color Consistency Check (FOC vs BOC color drift)
- *  15. Photo Effective Resolution (>= 240 PPI), Missing/Broken Links,
+ *  10. Empty Textboxes Detection & 1-Click Removal
+ *  11. Inconsistent Color in Fill & Stroke Detection (Text & Artwork Paths)
+ *  12. No Spaces Texts & Concatenated Words (CamelCase, missing spaces after punctuation, joined stationery words)
+ *  13. Zip Code (4-digit / missing leading 0), Phone Digits & Website URL Extractor
+ *  14. Minimum Font Size Check (6pt standard / 7pt CFT)
+ *  15. Script Font Tracking = 0 Check (Auto-fixable!)
+ *  16. 0.225" Artboard Safety Margin Check + 1-Click Visual Safety Guides Toggle
+ *  17. Near-Duplicate CMYK Color Consistency Check (FOC vs BOC color drift)
+ *  18. Photo Effective Resolution (>= 240 PPI), Missing/Broken Links,
  *      True Black-and-White / Desaturated Photo & Out-of-Gamut Color Detection
- *  16. Custom Foil Text (CFT): id:foil_artwork visibility, live text check,
+ *  19. Custom Foil Text (CFT): id:foil_artwork visibility, live text check,
  *      rounded stroke joins on script fonts, and non-foil FOIL swatch misuse
- *  17. Standard Letterpress (Layers, Details & Color Management):
+ *  20. Standard Letterpress (Layers, Details & Color Management):
  *      - Pantone layer naming (no spaces, capital U) + 3 official exceptions:
  *        NeutralBlackU, WarmGray11U, and BlindDeboss (no "U")
  *      - Optional Shape (die-cut) layer allowed at the very top above Pantone layers
@@ -35,7 +38,10 @@
  *        no tints/screens/opacities < 100%, single matching Pantone swatch per layer)
  *      - Letterpress font strokes (>= 0.1pt general, 0.3pt Burgues Script, 0.2pt Mrs. Eaves,
  *        0.1pt Engravers MT) & Knockout Type (+2pt minimum size + stroke)
- *  18. Photo Mount: Foil layer visibility & 0.225" photo safety guide helper
+ *  21. Photo Mount: Foil layer visibility & 0.225" photo safety guide helper
+ *  22. Preflight Warning & Alert Override Checklist Dialog prior to CS6 Export
+ *  23. Orphan Text Detection (single-word last lines in wrapped paragraphs & manual breaks)
+ *  24. Illustrator CS6 (.ai v16) File Version Detection (reads /RoundtripVersion & %%Creator)
  *
  * HOW TO USE IN ADOBE ILLUSTRATOR:
  *   1. Open your design file (.ai) in Illustrator.
@@ -938,6 +944,122 @@
     return urls;
   }
 
+  // Detects text strings, concatenated words, and phrases missing spaces
+  function checkNoSpacesText(text) {
+    var issues = [];
+    if (!text || text.length === 0) return issues;
+
+    // Remove URLs and emails so they don't produce false positive no-spaces matches
+    var cleanedText = text
+      .replace(/https?:\/\/[^\s]+/gi, "")
+      .replace(/www\.[^\s]+/gi, "")
+      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "");
+
+    // 1. Lowercase followed immediately by uppercase without a space (CamelCase / PascalCase)
+    // E.g. "SaveTheDate", "DinnerAndDancing", "TogetherWithTheirFamilies", "MrAndMrs"
+    // Whitelist common brands/exceptions
+    var camelRegex = /\b(?!(?:iPhone|iPad|iPod|eBay|MacBook|Minted)\b)([A-Za-z]*[a-z][A-Z][A-Za-z]*)\b/g;
+    var cMatch;
+    while ((cMatch = camelRegex.exec(cleanedText)) !== null) {
+      var cWord = cMatch[1];
+      if (/[a-z][A-Z]/.test(cWord)) {
+        issues.push({
+          message: 'Missing space between words (CamelCase): "' + cWord + '"',
+          rawMatch: cWord
+        });
+      }
+    }
+
+    // 2. Missing space after punctuation before a letter
+    // E.g. "Saturday,September", "Denver,CO", "Dinner;Dancing", "RSVP:October"
+    var punctRegex = /\b([A-Za-z0-9]+[,;!?][A-Za-z]+)\b/g;
+    var pMatch;
+    while ((pMatch = punctRegex.exec(cleanedText)) !== null) {
+      issues.push({
+        message: 'Missing space after punctuation: "' + pMatch[1] + '"',
+        rawMatch: pMatch[1]
+      });
+    }
+
+    // Period without space before a capitalized word (excluding web extensions)
+    var periodRegex = /\b([A-Za-z]{3,}\.[A-Z][a-z]+)\b/g;
+    var perMatch;
+    while ((perMatch = periodRegex.exec(cleanedText)) !== null) {
+      if (!/\.(?:com|org|net|edu|gov|io|co|uk|ca)\b/i.test(perMatch[1])) {
+        issues.push({
+          message: 'Missing space after period: "' + perMatch[1] + '"',
+          rawMatch: perMatch[1]
+        });
+      }
+    }
+
+    // 3. Concatenated word and number without space
+    // E.g. "September23", "October2024", "2024Reception" (excluding ordinals like 1st, 2nd, 3rd, 4th)
+    var wordNumRegex = /\b([A-Za-z]{3,}\d{1,4})\b/g;
+    var wnMatch;
+    while ((wnMatch = wordNumRegex.exec(cleanedText)) !== null) {
+      issues.push({
+        message: 'Missing space between word and number: "' + wnMatch[1] + '"',
+        rawMatch: wnMatch[1]
+      });
+    }
+
+    var numWordRegex = /\b(\d{1,4}(?!(?:st|nd|rd|th)\b)[A-Za-z]{3,})\b/gi;
+    var nwMatch;
+    while ((nwMatch = numWordRegex.exec(cleanedText)) !== null) {
+      issues.push({
+        message: 'Missing space between number and word: "' + nwMatch[1] + '"',
+        rawMatch: nwMatch[1]
+      });
+    }
+
+    // 4. Common stationery phrases concatenated without spaces (case-insensitive, catches ALL-CAPS too!)
+    var stationeryPhrases = [
+      { regex: /\b(save\s*the\s*date|savethedate)\b/i, label: "Save the Date" },
+      { regex: /\b(togetherwith(?:their)?families)\b/i, label: "Together with their families" },
+      { regex: /\b(receptiontofollow)\b/i, label: "Reception to follow" },
+      { regex: /\b(dinneranddancing(?:tofollow)?)\b/i, label: "Dinner and dancing" },
+      { regex: /\b(mrandmrs)\b/i, label: "Mr. and Mrs." },
+      { regex: /\b(honorofyourpresence|honourofourpresence)\b/i, label: "Honor of your presence" },
+      { regex: /\b(pleasersvp|rsvpby)\b/i, label: "Please RSVP" },
+      { regex: /\b(formalinvitation|cordiallyinvited)\b/i, label: "Formal invitation" },
+      { regex: /\b(happilyeverafter)\b/i, label: "Happily ever after" },
+      { regex: /\b(celebratewithus)\b/i, label: "Celebrate with us" }, 
+      { regex: /\b(cocktailhour)\b/i, label: "Cocktail hour" },
+      { regex: /\b(blacktieoptional|blacktie)\b/i, label: "Black tie" }
+    ];
+
+    for (var sp = 0; sp < stationeryPhrases.length; sp++) {
+      var spObj = stationeryPhrases[sp];
+      var spMatch = cleanedText.match(spObj.regex);
+      if (spMatch && spMatch[0].indexOf(" ") === -1) {
+        issues.push({
+          message: 'Stationery phrase concatenated with no spaces ("' + spObj.label + '"): "' + spMatch[0] + '"',
+          rawMatch: spMatch[0]
+        });
+      }
+    }
+
+    // 5. Unusually long unbroken alphabetic string (>= 18 characters) with no spaces, tabs or newlines
+    var longWordRegex = /\b([A-Za-z]{18,})\b/g;
+    var lwMatch;
+    while ((lwMatch = longWordRegex.exec(cleanedText)) !== null) {
+      var lwWord = lwMatch[1];
+      var alreadyFlagged = false;
+      for (var f = 0; f < issues.length; f++) {
+        if (issues[f].rawMatch === lwWord) { alreadyFlagged = true; break; }
+      }
+      if (!alreadyFlagged) {
+        issues.push({
+          message: 'Long unbroken text with no spaces (' + lwWord.length + ' letters): "' + lwWord + '"',
+          rawMatch: lwWord
+        });
+      }
+    }
+
+    return issues;
+  }
+
   // Detects if an Area Text frame has overset (overflowing/clipped) text
   function isTextFrameOverset(tf) {
     try {
@@ -954,6 +1076,223 @@
       }
     } catch (e) {}
     return false;
+  }
+
+  // Detects orphan text: a single word left stranded alone on the final line of a
+  // multi-line wrapped paragraph (or an accidental manual return leaving a lone
+  // lowercase word at the end of a sentence). Skips URLs/emails and narrow 1-word columns.
+  function checkOrphanText(tf) {
+    var issues = [];
+    if (!tf) return issues;
+    var urlOrEmailRe = /^(https?:\/\/|www\.|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|\S+\.(com|org|net|io|co|us|edu|wedding)\b)/i;
+
+    function splitWords(str) {
+      var clean = trimStr(str);
+      if (!clean) return [];
+      var rawParts = clean.split(/\s+/);
+      var out = [];
+      for (var i = 0; i < rawParts.length; i++) {
+        // Ignore standalone punctuation/bullets (e.g. "•", "-", "|")
+        if (/[A-Za-z0-9]/.test(rawParts[i])) {
+          out.push(rawParts[i]);
+        }
+      }
+      return out;
+    }
+
+    try {
+      var paras = tf.paragraphs;
+      if (!paras || paras.length === 0) return issues;
+
+      // 1. Wrapped multi-line paragraphs (Area Text auto-wrap or Point Text soft returns)
+      for (var p = 0; p < paras.length; p++) {
+        var para = paras[p];
+        var pLines = null;
+        try { pLines = para.lines; } catch (ePL) { pLines = null; }
+        if (!pLines || pLines.length < 2) continue;
+
+        // Collect non-empty visual lines in this paragraph
+        var nonEmptyLines = [];
+        for (var l = 0; l < pLines.length; l++) {
+          var lTxt = trimStr(pLines[l].contents || "");
+          if (lTxt.length > 0) nonEmptyLines.push(lTxt);
+        }
+        if (nonEmptyLines.length < 2) continue;
+
+        var lastLineStr = nonEmptyLines[nonEmptyLines.length - 1];
+        var prevLineStr = nonEmptyLines[nonEmptyLines.length - 2];
+        var lastWords = splitWords(lastLineStr);
+        var prevWords = splitWords(prevLineStr);
+
+        if (lastWords.length === 1 && prevWords.length >= 2) {
+          var orphanWord = lastWords[0];
+          if (!urlOrEmailRe.test(orphanWord)) {
+            issues.push({
+              message: 'Orphan word ("' + orphanWord + '") alone on last line of paragraph',
+              rawMatch: orphanWord
+            });
+          }
+        }
+      }
+
+      // 2. Manual line-break orphan in Point Text / multi-paragraph frames:
+      //    Previous paragraph has >= 4 words with no sentence-ending punctuation,
+      //    followed by a 1-line, 1-word paragraph starting with a lowercase letter.
+      if (issues.length === 0 && paras.length >= 2) {
+        for (var q = 1; q < paras.length; q++) {
+          var prevParaTxt = trimStr(paras[q - 1].contents || "");
+          var currParaTxt = trimStr(paras[q].contents || "");
+          if (!prevParaTxt || !currParaTxt) continue;
+          var prevParaWords = splitWords(prevParaTxt);
+          var currParaWords = splitWords(currParaTxt);
+          if (
+            prevParaWords.length >= 4 &&
+            !/[.!?:;]$/.test(prevParaTxt) &&
+            currParaWords.length === 1 &&
+            /^[a-z]/.test(currParaWords[0]) &&
+            !urlOrEmailRe.test(currParaWords[0])
+          ) {
+            issues.push({
+              message: 'Possible orphan word ("' + currParaWords[0] + '") on separate line after "' + truncateStr(prevParaTxt, 28) + '"',
+              rawMatch: currParaWords[0]
+            });
+            break;
+          }
+        }
+      }
+    } catch (eOrph) {}
+
+    return issues;
+  }
+
+  // Maps an Adobe Illustrator major file format version number to a readable label
+  function formatAiVersionLabel(majorVer) {
+    if (majorVer === 16) return "Illustrator CS6 (v16)";
+    if (majorVer === 17) return "Illustrator CC (v17)";
+    if (majorVer === 24) return "Illustrator 2020+ (v24)";
+    if (majorVer >= 18) return "Illustrator CC / v" + majorVer;
+    if (majorVer === 15) return "Illustrator CS5 (v15)";
+    if (majorVer === 14) return "Illustrator CS4 (v14)";
+    if (majorVer === 13) return "Illustrator CS3 (v13)";
+    if (majorVer === 12) return "Illustrator CS2 (v12)";
+    if (majorVer === 11) return "Illustrator CS (v11)";
+    return "Illustrator v" + majorVer;
+  }
+
+  // Parses raw .ai file header/tail bytes to detect whether the file on disk was
+  // saved as Adobe Illustrator CS6 (Compatibility.ILLUSTRATOR16 / RoundtripVersion 16).
+  function parseAiCS6Metadata(rawText) {
+    if (!rawText) {
+      return { status: "unknown", isCS6: false, majorVersion: null, versionLabel: "Unknown", detail: "" };
+    }
+
+    // Priority 1: /RoundtripVersion (exact saved compatibility version inside PDF-compatible .ai files)
+    var rtMatch = rawText.match(/\/RoundtripVersion\s+(\d+)/);
+    if (rtMatch) {
+      var rtVer = parseInt(rtMatch[1], 10);
+      if (rtVer === 16) {
+        return { status: "cs6", isCS6: true, majorVersion: 16, versionLabel: "Illustrator CS6 (v16)", detail: "RoundtripVersion 16" };
+      }
+      return { status: "other_version", isCS6: false, majorVersion: rtVer, versionLabel: formatAiVersionLabel(rtVer), detail: "RoundtripVersion " + rtVer };
+    }
+
+    // Priority 2: %%Creator: Adobe Illustrator(R) <major>.<minor>
+    var psCreatorMatch = rawText.match(/%%Creator:\s*Adobe Illustrator(?:\(R\))?\s+(\d+)(?:\.(\d+))?/i);
+    if (psCreatorMatch) {
+      var psVer = parseInt(psCreatorMatch[1], 10);
+      if (psVer === 16) {
+        return { status: "cs6", isCS6: true, majorVersion: 16, versionLabel: "Illustrator CS6 (v16)", detail: "Creator 16.0" };
+      }
+      return { status: "other_version", isCS6: false, majorVersion: psVer, versionLabel: formatAiVersionLabel(psVer), detail: "Creator " + psCreatorMatch[1] + (psCreatorMatch[2] ? ("." + psCreatorMatch[2]) : "") };
+    }
+
+    // Priority 3: XMP <xmp:CreatorTool> or PDF /Creator(...)
+    var xmpMatch = rawText.match(/<xmp:CreatorTool>([^<]+)<\/xmp:CreatorTool>/i);
+    var pdfCreatorMatch = rawText.match(/\/Creator\s*\(([^)]+)\)/);
+    var toolStr = (xmpMatch && xmpMatch[1]) || (pdfCreatorMatch && pdfCreatorMatch[1]) || "";
+    if (toolStr) {
+      if (/\bCS6\b/i.test(toolStr) || /\bIllustrator\s*\(?R?\)?\s*16\b/i.test(toolStr)) {
+        return { status: "cs6", isCS6: true, majorVersion: 16, versionLabel: "Illustrator CS6 (v16)", detail: trimStr(toolStr) };
+      }
+      var verInTool = toolStr.match(/Illustrator\s+(?:CC\s*)?(\d{2})(?:\.\d+)?/i);
+      if (verInTool) {
+        var tVer = parseInt(verInTool[1], 10);
+        if (tVer === 16) {
+          return { status: "cs6", isCS6: true, majorVersion: 16, versionLabel: "Illustrator CS6 (v16)", detail: trimStr(toolStr) };
+        }
+        return { status: "other_version", isCS6: false, majorVersion: tVer, versionLabel: formatAiVersionLabel(tVer), detail: trimStr(toolStr) };
+      }
+      if (/Illustrator\s+CC/i.test(toolStr)) {
+        return { status: "other_version", isCS6: false, majorVersion: 17, versionLabel: "Illustrator CC", detail: trimStr(toolStr) };
+      }
+    }
+
+    return { status: "unknown", isCS6: false, majorVersion: null, versionLabel: "Unknown", detail: "" };
+  }
+
+  // Inspects the active document's file on disk to verify if it is saved as Illustrator CS6 (.ai)
+  function detectIllustratorCS6File(targetDoc) {
+    var f = null;
+    try {
+      if (targetDoc && targetDoc.fullName) {
+        f = new File(targetDoc.fullName.fsName);
+      }
+    } catch (eFullName) {
+      f = null;
+    }
+
+    if (!f || !f.exists) {
+      return {
+        status: "unsaved",
+        isCS6: false,
+        majorVersion: null,
+        versionLabel: "Unsaved",
+        message: "Document is not saved to disk yet — click 'Save Down to CS6 (.ai)' before uploading."
+      };
+    }
+
+    if (!/\.ai$/i.test(f.name)) {
+      return {
+        status: "not_ai",
+        isCS6: false,
+        majorVersion: null,
+        versionLabel: f.name,
+        message: 'Active file ("' + f.name + '") is not an Illustrator (.ai) file — save down as Illustrator CS6 (.ai).'
+      };
+    }
+
+    var chunk = "";
+    var chunkSize = 262144; // 256 KB head/tail scan
+    try {
+      f.encoding = "BINARY";
+      if (f.open("r")) {
+        try {
+          chunk = f.read(chunkSize);
+          var parsed = parseAiCS6Metadata(chunk);
+          // If not resolved from the first 256 KB and file is larger, also inspect the final 256 KB
+          if (parsed.status === "unknown" && f.length > chunkSize) {
+            try {
+              f.seek(Math.max(0, f.length - chunkSize), 0);
+              var tailChunk = f.read(chunkSize);
+              parsed = parseAiCS6Metadata(tailChunk);
+            } catch (eTail) {}
+          }
+          // Fallback to live XMPString if still unknown
+          if (parsed.status === "unknown") {
+            try {
+              if (targetDoc.XMPString) {
+                parsed = parseAiCS6Metadata(targetDoc.XMPString);
+              }
+            } catch (eXmp) {}
+          }
+          return parsed;
+        } finally {
+          try { f.close(); } catch (eClose) {}
+        }
+      }
+    } catch (eRead) {}
+
+    return { status: "unknown", isCS6: false, majorVersion: null, versionLabel: "Unknown", detail: "" };
   }
 
   // Computes effective PPI of a PlacedItem or RasterItem from its transformation matrix
@@ -1673,6 +2012,76 @@
     return false;
   }
 
+  // Checks whether two Illustrator Color objects represent consistent / matching colors
+  function isColorConsistent(c1, c2) {
+    if (!c1 || !c2) return true;
+    var t1 = c1.typename;
+    var t2 = c2.typename;
+    if (t1 === "NoColor" || t2 === "NoColor") return true;
+    if (t1 !== t2) return false;
+
+    if (t1 === "CMYKColor") {
+      return (
+        Math.abs(c1.cyan - c2.cyan) < 1.0 &&
+        Math.abs(c1.magenta - c2.magenta) < 1.0 &&
+        Math.abs(c1.yellow - c2.yellow) < 1.0 &&
+        Math.abs(c1.black - c2.black) < 1.0
+      );
+    }
+    if (t1 === "RGBColor") {
+      return (
+        Math.abs(c1.red - c2.red) < 2.0 &&
+        Math.abs(c1.green - c2.green) < 2.0 &&
+        Math.abs(c1.blue - c2.blue) < 2.0
+      );
+    }
+    if (t1 === "GrayColor") {
+      return Math.abs(c1.gray - c2.gray) < 1.0;
+    }
+    if (t1 === "SpotColor") {
+      var s1Name = (c1.spot && c1.spot.name) ? c1.spot.name : "";
+      var s2Name = (c2.spot && c2.spot.name) ? c2.spot.name : "";
+      return (s1Name === s2Name && Math.abs(c1.tint - c2.tint) < 1.0);
+    }
+    if (t1 === "GradientColor") {
+      var g1 = (c1.gradient && c1.gradient.name) ? c1.gradient.name : "";
+      var g2 = (c2.gradient && c2.gradient.name) ? c2.gradient.name : "";
+      return g1 === g2;
+    }
+    if (t1 === "PatternColor") {
+      var p1 = (c1.pattern && c1.pattern.name) ? c1.pattern.name : "";
+      var p2 = (c2.pattern && c2.pattern.name) ? c2.pattern.name : "";
+      return p1 === p2;
+    }
+    return true;
+  }
+
+  // Formats an Illustrator Color object into a readable descriptive string
+  function formatColorLabel(col) {
+    if (!col || col.typename === "NoColor") return "[None]";
+    var t = col.typename;
+    if (t === "CMYKColor") {
+      return "CMYK(" + Math.round(col.cyan) + "/" + Math.round(col.magenta) + "/" + Math.round(col.yellow) + "/" + Math.round(col.black) + ")";
+    }
+    if (t === "RGBColor") {
+      return "RGB(" + Math.round(col.red) + "/" + Math.round(col.green) + "/" + Math.round(col.blue) + ")";
+    }
+    if (t === "GrayColor") {
+      return "Gray(" + Math.round(col.gray) + "%)";
+    }
+    if (t === "SpotColor") {
+      var sName = (col.spot && col.spot.name) ? col.spot.name : "Spot";
+      return 'Spot "' + sName + '" (' + Math.round(col.tint) + "%)";
+    }
+    if (t === "GradientColor") {
+      return 'Gradient "' + ((col.gradient && col.gradient.name) || "") + '"';
+    }
+    if (t === "PatternColor") {
+      return 'Pattern "' + ((col.pattern && col.pattern.name) || "") + '"';
+    }
+    return t;
+  }
+
   // Safely attempts to highlight/select a specific text substring inside a TextFrame in Illustrator UI
   function highlightTextInFrame(tf, targetSubstr) {
     if (!tf || tf.typename !== "TextFrame" || !targetSubstr) return false;
@@ -1846,6 +2255,7 @@
       failCount: 0,
       warnCount: 0,
       passCount: 0,
+      fixableEmptyBoxes: 0,
       fixableDoubleSpaces: 0,
       fixablePrimeMarks: 0,
       fixableScriptTracking: 0,
@@ -1899,8 +2309,36 @@
       addEntry("PASS", "Design File", "Document color space is CMYK.", null);
     }
 
+    // 1b. Illustrator CS6 (.ai v16) File Version Check
+    var cs6Info = detectIllustratorCS6File(doc);
+    if (cs6Info.isCS6) {
+      addEntry("PASS", "Design File / CS6", "File is saved as Illustrator CS6 (.ai)" + (cs6Info.detail ? (" [" + cs6Info.detail + "]") : "") + ".", null);
+    } else if (cs6Info.status === "unsaved" || cs6Info.status === "not_ai") {
+      addEntry("WARN", "Design File / CS6", cs6Info.message, null);
+    } else if (cs6Info.status === "other_version") {
+      if (cs6Info.majorVersion && cs6Info.majorVersion > 16) {
+        addEntry(
+          "FAIL",
+          "Design File / CS6",
+          "File is saved as " + cs6Info.versionLabel + " — NOT Illustrator CS6! Newer Illustrator versions can cause prepress errors; click 'Save Down to CS6 (.ai)'.",
+          null
+        );
+      } else {
+        addEntry(
+          "WARN",
+          "Design File / CS6",
+          "File is saved as " + cs6Info.versionLabel + " (older than CS6) — re-save as Illustrator CS6 (.ai).",
+          null
+        );
+      }
+    } else {
+      addEntry("WARN", "Design File / CS6", "Could not verify Illustrator CS6 version from file header — click 'Save Down to CS6 (.ai)' to be safe.", null);
+    }
+
     // 2. Scan Text Frames (including inside the locked & hidden "editable" group when in Letterpress mode)
+    var hadEmptyTextBox = false;
     var hadDoubleSpaces = false;
+    var hadNoSpaces = false;
     var hadPrimeMarks = false;
     var hadDateMismatches = false;
     var hadPlaceholders = false;
@@ -1915,7 +2353,9 @@
     var hadScriptMiterJoin = false;
     var hadSafetyMargin = false;
     var hadHyphenBreak = false;
+    var hadOrphanText = false;
     var hadProofGuideIssue = false;
+    var hadInconsistentFillStroke = false;
     var detectedBridgeSwatches = {}; // swatchName -> true (for non-Letterpress associated order reminder)
     var detectedUncoatedOnDigital = {}; // swatchName -> item
     var spelledYearHyphenated = null; // true if "twenty-three", false if "twenty three"
@@ -1928,11 +2368,18 @@
       var inLpEditableGroup = (!isVis && isLetterpress && isInsideLetterpressEditableGroup(tf));
       if (!isVis && !inLpEditableGroup) continue;
       var raw = tf.contents || "";
-      if (trimStr(raw).length === 0) continue;
-
-      var snippet = truncateStr(raw, 42) + (inLpEditableGroup ? " [editable]" : "");
       var lyrName = getItemLayerName(tf);
       var canAutoFixFrame = (isVis && !tf.locked);
+
+      // 2-empty. Detect empty or blank textboxes
+      if (trimStr(raw).length === 0) {
+        hadEmptyTextBox = true;
+        if (canAutoFixFrame) report.fixableEmptyBoxes++;
+        addEntry("WARN", "Text / Empty", 'Empty or blank text box detected on layer "' + lyrName + '"', tf);
+        continue;
+      }
+
+      var snippet = truncateStr(raw, 42) + (inLpEditableGroup ? " [editable]" : "");
 
       // 2a. Overset / Cut-Off Area Text
       if (isTextFrameOverset(tf)) {
@@ -1946,6 +2393,15 @@
         hadDoubleSpaces = true;
         if (canAutoFixFrame) report.fixableDoubleSpaces++;
         addEntry("FAIL", "Text / Spaces", 'Extra space(s) in: "' + snippet + '"', tf, spaceMatch[0]);
+      }
+
+      // 2b-2. Detect no spaces texts (CamelCase, missing spaces after punctuation, joined words)
+      var noSpaceIssues = checkNoSpacesText(raw);
+      for (var ns = 0; ns < noSpaceIssues.length; ns++) {
+        hadNoSpaces = true;
+        var nsMsg = noSpaceIssues[ns].message || noSpaceIssues[ns];
+        var nsMatch = noSpaceIssues[ns].rawMatch || snippet;
+        addEntry("WARN", "Text / Spaces", nsMsg + ' in: "' + snippet + '"', tf, nsMatch);
       }
 
       // 2c. Straight prime marks (' or ")
@@ -2032,6 +2488,19 @@
         }
       } catch (e) {}
 
+      // 2g-2. Orphan text check (single word alone on the last line of a multi-line paragraph)
+      var orphanIssues = checkOrphanText(tf);
+      for (var oi = 0; oi < orphanIssues.length; oi++) {
+        hadOrphanText = true;
+        addEntry(
+          "WARN",
+          "Typography / Orphan",
+          orphanIssues[oi].message + ' in: "' + snippet + '"',
+          tf,
+          orphanIssues[oi].rawMatch || null
+        );
+      }
+
       // 2h. Character-level checks: Official Minted Font Minimum Size & Stroke Weight, White Text Stroke >= 0.1pt, Script Tracking, CFT Stroke Join, CMYK sampling
       try {
         var tr = tf.textRange;
@@ -2045,6 +2514,7 @@
         var frameWhiteStrokeViolations = {}; // fontName -> { actualStroke, reqStroke, sampleWord }
         var frameSpecialCharWarnings = {};   // fontName -> true
         var frameEnvelopeViolations = {};    // fontName -> true
+        var frameInconsistentColors = {};    // colorKey -> { fill, stroke, weight, sampleWord }
 
         var words = tf.words;
         var checkUnits = (words && words.length > 0) ? words : [tr];
@@ -2112,6 +2582,28 @@
             hasStrokeApplied = (ca.strokeColor && ca.strokeColor.typename !== "NoColor");
           } catch (e) {}
           var actualSt = (hasStrokeApplied && ca.strokeWeight) ? ca.strokeWeight : 0;
+
+          // Check inconsistent color in fill and stroke
+          var hasFillColor = false;
+          try {
+            hasFillColor = (ca.fillColor && ca.fillColor.typename !== "NoColor");
+          } catch (eFill) {}
+          if (hasFillColor && hasStrokeApplied && actualSt > 0.001) {
+            if (!isColorConsistent(ca.fillColor, ca.strokeColor)) {
+              var wordSnippet = truncateStr(unitObj.contents || "", 20);
+              var fillDesc = formatColorLabel(ca.fillColor);
+              var strokeDesc = formatColorLabel(ca.strokeColor);
+              var colorKey = fillDesc + " vs " + strokeDesc;
+              if (!frameInconsistentColors[colorKey]) {
+                frameInconsistentColors[colorKey] = {
+                  fill: fillDesc,
+                  stroke: strokeDesc,
+                  weight: actualSt,
+                  sampleWord: wordSnippet
+                };
+              }
+            }
+          }
 
           if (isWhiteTextWord) {
             hadWhiteText = true;
@@ -2318,6 +2810,20 @@
           if (canAutoFixFrame) report.fixableScriptStrokeJoins++;
           addEntry("WARN", "CFT Stroke", 'Script font stroke join is not Round Join in: "' + snippet + '"', tf, frameUnroundedSampleWord);
         }
+
+        // Inconsistent fill and stroke color violations on text
+        for (var icKey in frameInconsistentColors) {
+          if (!frameInconsistentColors.hasOwnProperty(icKey)) continue;
+          hadInconsistentFillStroke = true;
+          var icInfo = frameInconsistentColors[icKey];
+          addEntry(
+            "FAIL",
+            "Color / Fill & Stroke",
+            'Inconsistent fill and stroke color on text ("' + icInfo.sampleWord + '"): Fill is ' + icInfo.fill + ', Stroke is ' + icInfo.stroke + ' (' + icInfo.weight + ' pt) in "' + snippet + '"',
+            tf,
+            icInfo.sampleWord
+          );
+        }
       } catch (e) {}
 
       // 2i. 0.225" Safety Margin from artboard edge
@@ -2341,9 +2847,40 @@
       } catch (e) {}
     }
 
+    // 2j. Check path artwork for inconsistent fill and stroke colors
+    for (var pi = 0; pi < doc.pathItems.length; pi++) {
+      var pPath = doc.pathItems[pi];
+      if (pPath.guides) continue;
+      if (!isLayerAndParentsVisible(pPath)) continue;
+      try {
+        if (pPath.filled && pPath.stroked && pPath.strokeWeight > 0.001) {
+          if (pPath.fillColor && pPath.fillColor.typename !== "NoColor" &&
+              pPath.strokeColor && pPath.strokeColor.typename !== "NoColor") {
+            if (!isColorConsistent(pPath.fillColor, pPath.strokeColor)) {
+              var pLyr = getItemLayerName(pPath);
+              var isLpPath = isLetterpress || isValidLetterpressLayerName(pLyr);
+              hadInconsistentFillStroke = true;
+              addEntry(
+                isLpPath ? "FAIL" : "WARN",
+                "Color / Fill & Stroke",
+                'Inconsistent fill and stroke color on path: Fill is ' +
+                  formatColorLabel(pPath.fillColor) + ', Stroke is ' + formatColorLabel(pPath.strokeColor) +
+                  ' (' + pPath.strokeWeight + ' pt) on layer "' + pLyr + '"',
+                pPath
+              );
+            }
+          }
+        }
+      } catch (ePathColor) {}
+    }
+
     if (!hadOverset) addEntry("PASS", "Copy / Overset", "No overset (clipped) area text frames.", null);
+    if (!hadEmptyTextBox) addEntry("PASS", "Text / Empty", "No empty or blank text boxes detected.", null);
     if (!hadDoubleSpaces) addEntry("PASS", "Text / Spaces", "No double spaces or extra spaces before punctuation.", null);
+    if (!hadNoSpaces) addEntry("PASS", "Text / Spaces", "Words and punctuation have proper spacing (no concatenated words without spaces).", null);
     if (!hadPrimeMarks) addEntry("PASS", "Typography", "No straight prime marks (' or \") found.", null);
+    if (!hadOrphanText) addEntry("PASS", "Typography / Orphan", "No orphan single-word lines detected at the end of paragraphs.", null);
+    if (!hadInconsistentFillStroke) addEntry("PASS", "Color / Fill & Stroke", "Fill and stroke colors are consistent on all stroked text and artwork.", null);
     if (!hadDateMismatches) addEntry("PASS", "Text / Dates", "Written dates match calendar days of the week.", null);
     if (!hadPlaceholders) addEntry("PASS", "Copy", "No unedited stock/placeholder text detected.", null);
     if (!hadSpellIssues) addEntry("PASS", "Spell Check", "No repeated words or common stationery typos detected.", null);
@@ -3013,6 +3550,7 @@
 
   function autoFixTextAndTypography(productMode) {
     syncActiveDocument();
+    var fixedEmptyBoxes = 0;
     var fixedSpaces = 0;
     var fixedPrimes = 0;
     var fixedTracking = 0;
@@ -3022,11 +3560,17 @@
     var isCFT = (productMode === "Custom Foil Text");
     var isLetterpress = (productMode === "Standard Letterpress");
 
-    for (var t = 0; t < doc.textFrames.length; t++) {
+    for (var t = doc.textFrames.length - 1; t >= 0; t--) {
       var tf = doc.textFrames[t];
       if (!isTextFrameEditable(tf)) continue;
       var raw = tf.contents || "";
-      if (!raw || trimStr(raw).length === 0) continue;
+      if (!raw || trimStr(raw).length === 0) {
+        try {
+          tf.remove();
+          fixedEmptyBoxes++;
+        } catch (eRm) {}
+        continue;
+      }
 
       // 1 & 2. In-place character edits from back to front so mixed character
       // styling (different fonts/sizes/colors in the same text frame) is preserved!
@@ -3292,6 +3836,7 @@
 
     app.redraw();
     return {
+      emptyBoxes: fixedEmptyBoxes,
       spaces: fixedSpaces,
       primes: fixedPrimes,
       tracking: fixedTracking,
@@ -3340,6 +3885,523 @@
       app.userInteractionLevel = prevInteraction;
     }
     return targetFile.fsName;
+  }
+
+  // --------------------------------------------------------------------------
+  // PREFLIGHT WARNING & ALERT OVERRIDE DIALOG
+  // When saving down to CS6 with unresolved fails or warnings, displays a modal
+  // checklist allowing the operator to review and disregard them before saving.
+  // --------------------------------------------------------------------------
+  function showPreflightDisregardDialog(audit) {
+    if (!audit) return true;
+    var flagged = [];
+    for (var i = 0; i < audit.entries.length; i++) {
+      var ent = audit.entries[i];
+      if (ent.status === "FAIL" || ent.status === "WARN") {
+        flagged.push(ent);
+      }
+    }
+    if (flagged.length === 0) return true;
+
+    var dlg = new Window("dialog", "Preflight Alert - Fails & Warnings Detected");
+    dlg.orientation = "column";
+    dlg.alignChildren = ["fill", "top"];
+    dlg.spacing = 12;
+    dlg.margins = [16, 16, 16, 16];
+
+    // Header banner with warning icon
+    var headerGroup = dlg.add("group");
+    headerGroup.orientation = "row";
+    headerGroup.alignChildren = ["left", "center"];
+    headerGroup.spacing = 12;
+
+    var warnIcon = headerGroup.add("statictext", undefined, "\u26A0");
+    try { warnIcon.graphics.font = ScriptUI.newFont("dialog", "BOLD", 26); } catch (eF) {}
+
+    var headerTextGroup = headerGroup.add("group");
+    headerTextGroup.orientation = "column";
+    headerTextGroup.alignChildren = ["left", "top"];
+    headerTextGroup.spacing = 4;
+
+    var alertTitle = headerTextGroup.add("statictext", undefined, "PROOF HAS UNRESOLVED PREFLIGHT ISSUES");
+    try { alertTitle.graphics.font = ScriptUI.newFont("dialog", "BOLD", 13); } catch (eF2) {}
+
+    var subTitle = headerTextGroup.add(
+      "statictext",
+      undefined,
+      "Found " + audit.failCount + " Critical Fail(s) and " + audit.warnCount + " Warning(s). Check items below to disregard and enable saving to CS6."
+    );
+
+    // Quick Action Bar
+    var actionBar = dlg.add("group");
+    actionBar.orientation = "row";
+    actionBar.alignChildren = ["left", "center"];
+    actionBar.spacing = 8;
+
+    var checkAllBtn = actionBar.add("button", undefined, "Check All to Disregard");
+    checkAllBtn.preferredSize = [150, 24];
+    var uncheckAllBtn = actionBar.add("button", undefined, "Uncheck All");
+    uncheckAllBtn.preferredSize = [100, 24];
+
+    var actionSpacer = actionBar.add("group");
+    actionSpacer.alignment = ["fill", "center"];
+
+    var selectFlaggedBtn = actionBar.add("button", undefined, "Select Flagged on Artboard");
+    selectFlaggedBtn.preferredSize = [170, 24];
+
+    // Checklist Panel
+    var listPanel = dlg.add("panel", undefined, "Preflight Issues Checklist (" + flagged.length + " items to review)");
+    listPanel.orientation = "column";
+    listPanel.alignChildren = ["fill", "top"];
+    listPanel.margins = [10, 10, 10, 10];
+
+    var maxVisible = 10;
+    var rowHeight = 22;
+    var containerHeight = Math.min(260, Math.max(90, flagged.length * rowHeight + 10));
+
+    var scrollContainer = listPanel.add("group");
+    scrollContainer.orientation = "row";
+    scrollContainer.alignChildren = ["fill", "fill"];
+    scrollContainer.preferredSize = [640, containerHeight];
+    scrollContainer.maximumSize = [640, containerHeight];
+
+    var checkGroup = scrollContainer.add("group");
+    checkGroup.orientation = "column";
+    checkGroup.alignChildren = ["left", "top"];
+    checkGroup.spacing = 4;
+    checkGroup.preferredSize = [600, flagged.length * rowHeight];
+
+    var checkBoxes = [];
+    for (var f = 0; f < flagged.length; f++) {
+      var itm = flagged[f];
+      var prefix = (itm.status === "FAIL" ? "[FAIL] " : "[WARN] ");
+      var textLabel = prefix + itm.category + " \u2014 " + truncateStr(itm.message, 62) + " (" + itm.location + ")";
+      var cb = checkGroup.add("checkbox", undefined, textLabel);
+      cb.entryIndex = f;
+      checkBoxes.push(cb);
+    }
+
+    // Scrollbar if needed
+    if (flagged.length > maxVisible) {
+      var scrollBar = scrollContainer.add("scrollbar", undefined, 0, 0, (flagged.length - maxVisible) * rowHeight);
+      scrollBar.preferredSize = [18, containerHeight];
+      scrollBar.onChanging = function () {
+        checkGroup.location.y = -this.value;
+      };
+      scrollBar.onChange = function () {
+        checkGroup.location.y = -this.value;
+      };
+    }
+
+    // Master Confirmation Checkbox
+    var masterGroup = dlg.add("group");
+    masterGroup.orientation = "row";
+    masterGroup.alignChildren = ["left", "center"];
+    var masterChk = masterGroup.add("checkbox", undefined, " Disregard all unresolved fails and warnings and proceed with CS6 save");
+    try { masterChk.graphics.font = ScriptUI.newFont("dialog", "BOLD", 11); } catch (eF3) {}
+
+    // Status label
+    var statusLabel = dlg.add("statictext", undefined, "Disregarded: 0 of " + flagged.length + " item(s) (check all or master box to enable Save)");
+
+    // Button Row
+    var btnGroup = dlg.add("group");
+    btnGroup.orientation = "row";
+    btnGroup.alignChildren = ["right", "center"];
+    btnGroup.alignment = ["fill", "bottom"];
+    btnGroup.spacing = 10;
+
+    var cancelBtn = btnGroup.add("button", undefined, "Cancel (Return to Edit)");
+    cancelBtn.preferredSize = [150, 32];
+
+    var saveBtn = btnGroup.add("button", undefined, "Disregard & Save Down to CS6 (.ai)");
+    saveBtn.preferredSize = [230, 32];
+    saveBtn.enabled = false;
+
+    function refreshStatus() {
+      var checkedCount = 0;
+      for (var c = 0; c < checkBoxes.length; c++) {
+        if (checkBoxes[c].value) checkedCount++;
+      }
+      var allChecked = (checkedCount === checkBoxes.length && checkBoxes.length > 0);
+      if (masterChk.value || allChecked) {
+        saveBtn.enabled = true;
+        statusLabel.text = "\u2714 All " + checkBoxes.length + " issues disregarded. Ready to save down to CS6.";
+      } else {
+        saveBtn.enabled = false;
+        statusLabel.text = "Disregarded: " + checkedCount + " of " + checkBoxes.length + " item(s) (check all items or master box to enable Save).";
+      }
+    }
+
+    for (var b = 0; b < checkBoxes.length; b++) {
+      checkBoxes[b].onClick = function () {
+        var allChecked = true;
+        for (var k = 0; k < checkBoxes.length; k++) {
+          if (!checkBoxes[k].value) { allChecked = false; break; }
+        }
+        masterChk.value = allChecked;
+        refreshStatus();
+      };
+    }
+
+    masterChk.onClick = function () {
+      var val = masterChk.value;
+      for (var k = 0; k < checkBoxes.length; k++) {
+        checkBoxes[k].value = val;
+      }
+      refreshStatus();
+    };
+
+    checkAllBtn.onClick = function () {
+      masterChk.value = true;
+      for (var k = 0; k < checkBoxes.length; k++) {
+        checkBoxes[k].value = true;
+      }
+      refreshStatus();
+    };
+
+    uncheckAllBtn.onClick = function () {
+      masterChk.value = false;
+      for (var k = 0; k < checkBoxes.length; k++) {
+        checkBoxes[k].value = false;
+      }
+      refreshStatus();
+    };
+
+    selectFlaggedBtn.onClick = function () {
+      try {
+        doc.selection = null;
+        for (var i = 0; i < audit.offendingItems.length; i++) {
+          try { audit.offendingItems[i].selected = true; } catch (eSel) {}
+        }
+        app.redraw();
+      } catch (eSelAll) {}
+    };
+
+    saveBtn.onClick = function () {
+      dlg.close(1);
+    };
+
+    cancelBtn.onClick = function () {
+      dlg.close(0);
+    };
+
+    var res = dlg.show();
+    return (res === 1);
+  }
+
+  // --------------------------------------------------------------------------
+  // QC NOTE GENERATOR  — formats all FAIL/WARN preflight findings into a
+  // copy-ready revision note that can be pasted into the Minted QC workflow.
+  // --------------------------------------------------------------------------
+  function showQcPreflightNoteDialog(audit) {
+    if (!audit) {
+      alert("No audit data available. Please run a scan first.");
+      return;
+    }
+
+    // Gather all FAIL and WARN entries, sorted FAIL first
+    var issues = [];
+    for (var i = 0; i < audit.entries.length; i++) {
+      var ent = audit.entries[i];
+      if (ent.status === "FAIL" || ent.status === "WARN") {
+        issues.push(ent);
+      }
+    }
+
+    if (issues.length === 0) {
+      alert("QC Note Generator:\nNo fails or warnings found!\nAll preflight checks passed — this proof meets Minted standards.");
+      return;
+    }
+
+    // Sort: FAIL first, then WARN
+    issues.sort(function (a, b) {
+      if (a.status === b.status) return 0;
+      return a.status === "FAIL" ? -1 : 1;
+    });
+
+    // ---- Dialog ----
+    var dlg = new Window("dialog", "QC Note Generator — Standards Not Met");
+    dlg.orientation = "column";
+    dlg.alignChildren = ["fill", "top"];
+    dlg.spacing = 10;
+    dlg.margins = [16, 16, 16, 16];
+
+    // Header
+    var headerGrp = dlg.add("group");
+    headerGrp.orientation = "row";
+    headerGrp.alignChildren = ["left", "center"];
+    headerGrp.spacing = 10;
+
+    var hdrIcon = headerGrp.add("statictext", undefined, "\uD83D\uDCCB");
+    try { hdrIcon.graphics.font = ScriptUI.newFont("dialog", "BOLD", 20); } catch (eF) {}
+
+    var hdrTextGrp = headerGrp.add("group");
+    hdrTextGrp.orientation = "column";
+    hdrTextGrp.alignChildren = ["left", "top"];
+    hdrTextGrp.spacing = 2;
+
+    var hdrTitle = hdrTextGrp.add("statictext", undefined, "QC REVISION NOTE — STANDARDS NOT MET");
+    try { hdrTitle.graphics.font = ScriptUI.newFont("dialog", "BOLD", 12); } catch (eF2) {}
+
+    hdrTextGrp.add("statictext", undefined,
+      "Found " + audit.failCount + " Critical Fail(s) and " + audit.warnCount + " Warning(s). " +
+      "Edit the note below and copy it to send your revision request."
+    );
+
+    // ---- Order Info Row ----
+    var infoPanel = dlg.add("panel", undefined, "Order Information (Optional — fills note header)");
+    infoPanel.orientation = "row";
+    infoPanel.alignChildren = ["left", "center"];
+    infoPanel.margins = [10, 12, 10, 10];
+    infoPanel.spacing = 10;
+
+    infoPanel.add("statictext", undefined, "Order #:");
+    var orderInput = infoPanel.add("edittext", [0, 0, 120, 24], "");
+    orderInput.helpTip = "Minted order number";
+
+    infoPanel.add("statictext", undefined, "DA Name:");
+    var daInput = infoPanel.add("edittext", [0, 0, 130, 24], "");
+    daInput.helpTip = "Design Artist's display name";
+
+    infoPanel.add("statictext", undefined, "Product:");
+    var productInput = infoPanel.add("edittext", [0, 0, 150, 24], "");
+    productInput.helpTip = "e.g. Standard, Custom Foil Text, Standard Letterpress";
+
+    // ---- Findings Checklist ----
+    var checkPanel = dlg.add("panel", undefined,
+      "Preflight Findings (" + issues.length + " standards not met) — uncheck to exclude from note");
+    checkPanel.orientation = "column";
+    checkPanel.alignChildren = ["fill", "top"];
+    checkPanel.margins = [10, 12, 10, 10];
+    checkPanel.spacing = 2;
+
+    var maxVisible = 12;
+    var rowH = 20;
+    var panelH = Math.min(240, Math.max(80, issues.length * rowH + 20));
+
+    var scrollBox = checkPanel.add("group", [0, 0, 660, panelH]);
+    scrollBox.orientation = "column";
+    scrollBox.alignChildren = ["left", "top"];
+    scrollBox.spacing = 2;
+
+    var itemChecks = [];
+    for (var j = 0; j < issues.length; j++) {
+      var ent2 = issues[j];
+      var prefix2 = ent2.status === "FAIL" ? "[\u274C FAIL] " : "[\u26A0 WARN] ";
+      var labelText = prefix2 + "[" + ent2.category + "] " + ent2.message;
+      if (ent2.location) labelText += "  (" + ent2.location + ")";
+      // Truncate long lines for the checkbox label
+      var labelShort = labelText.length > 110 ? labelText.substring(0, 107) + "..." : labelText;
+
+      var rowGrp = scrollBox.add("group");
+      rowGrp.orientation = "row";
+      rowGrp.alignChildren = ["left", "center"];
+      rowGrp.spacing = 6;
+
+      var chk = rowGrp.add("checkbox", undefined, "");
+      chk.value = true;
+      chk._entry = ent2;
+      chk._fullText = labelText;
+      itemChecks.push(chk);
+
+      var lbl = rowGrp.add("statictext", undefined, labelShort);
+      lbl.helpTip = labelText;
+    }
+
+    // ---- Format Options Row ----
+    var fmtPanel = dlg.add("panel", undefined, "Note Format");
+    fmtPanel.orientation = "row";
+    fmtPanel.alignChildren = ["left", "center"];
+    fmtPanel.margins = [10, 12, 10, 10];
+    fmtPanel.spacing = 14;
+
+    fmtPanel.add("statictext", undefined, "Format:");
+    var fmtBullet = fmtPanel.add("radiobutton", undefined, "Bullet List  (\u2022)");
+    var fmtNumber = fmtPanel.add("radiobutton", undefined, "Numbered List");
+    var fmtPlain  = fmtPanel.add("radiobutton", undefined, "Plain Sentences");
+    fmtBullet.value = true;
+
+    fmtPanel.add("statictext", undefined, "    Severity prefix:");
+    var showSeverity = fmtPanel.add("checkbox", undefined, "Show FAIL / WARN tag");
+    showSeverity.value = true;
+
+    // ---- Additional Instructions ----
+    var addlPanel = dlg.add("panel", undefined, "Additional Instructions (optional)");
+    addlPanel.orientation = "column";
+    addlPanel.alignChildren = ["fill", "top"];
+    addlPanel.margins = [10, 12, 10, 10];
+    var addlInput = addlPanel.add("edittext", [0, 0, 660, 50], "", { multiline: true });
+    addlInput.helpTip = "Any extra guidance to include at the bottom of the note.";
+
+    // ---- Live Note Preview ----
+    var previewPanel = dlg.add("panel", undefined, "Generated QC Note (editable — Ctrl+A, Ctrl+C to copy)");
+    previewPanel.orientation = "column";
+    previewPanel.alignChildren = ["fill", "top"];
+    previewPanel.margins = [10, 12, 10, 10];
+
+    var noteBox = previewPanel.add("edittext", [0, 0, 660, 160], "", {
+      multiline: true,
+      scrolling: true
+    });
+
+    // ---- Generate Note Text ----
+    function buildNote() {
+      var order   = trimStr(orderInput.text);
+      var da      = trimStr(daInput.text);
+      var product = trimStr(productInput.text);
+
+      var lines = [];
+
+      // Header block
+      lines.push("=== QC REVISION REQUEST ===");
+      if (order)   lines.push("Order #: " + order);
+      if (da)      lines.push("DA: " + da);
+      if (product) lines.push("Product: " + product);
+      lines.push("Date: " + getCurrentDateStr());
+      lines.push("");
+      lines.push("The following Minted standards were NOT met and require revision:");
+      lines.push("");
+
+      var lineNum = 1;
+      var failBlock = [];
+      var warnBlock = [];
+
+      for (var k = 0; k < itemChecks.length; k++) {
+        var c = itemChecks[k];
+        if (!c.value) continue;
+        var e = c._entry;
+        var sev = showSeverity.value
+          ? (e.status === "FAIL" ? "[CRITICAL FAIL] " : "[WARNING] ")
+          : "";
+        var body = sev + "[" + e.category + "] " + e.message;
+        if (e.location) body += "  — " + e.location;
+
+        if (e.status === "FAIL") failBlock.push({ body: body, num: lineNum++ });
+        else                     warnBlock.push({ body: body, num: lineNum++ });
+      }
+
+      function formatBlock(block, heading) {
+        if (block.length === 0) return;
+        lines.push("--- " + heading + " ---");
+        for (var bi = 0; bi < block.length; bi++) {
+          var item = block[bi];
+          if (fmtBullet.value)       lines.push("\u2022 " + item.body);
+          else if (fmtNumber.value)  lines.push(item.num + ". " + item.body);
+          else                       lines.push(item.body + ".");
+        }
+        lines.push("");
+      }
+
+      formatBlock(failBlock, "CRITICAL FAILS (" + failBlock.length + ") — Must Fix Before CS6 Save");
+      formatBlock(warnBlock, "WARNINGS (" + warnBlock.length + ") — Review Required");
+
+      var addl = trimStr(addlInput.text);
+      if (addl.length > 0) {
+        lines.push("--- ADDITIONAL INSTRUCTIONS ---");
+        lines.push(addl);
+        lines.push("");
+      }
+
+      lines.push("Please revise and re-submit for QC review.");
+      return lines.join("\r\n");
+    }
+
+    function refreshNote() {
+      noteBox.text = buildNote();
+    }
+
+    // Helper: get current date as "Nov 22, 2026"
+    function getCurrentDateStr() {
+      var d = new Date();
+      var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+      return months[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear();
+    }
+
+    // Wire live refresh
+    orderInput.onChanging = refreshNote;
+    daInput.onChanging    = refreshNote;
+    productInput.onChanging = refreshNote;
+    addlInput.onChanging  = refreshNote;
+    fmtBullet.onClick  = refreshNote;
+    fmtNumber.onClick  = refreshNote;
+    fmtPlain.onClick   = refreshNote;
+    showSeverity.onClick = refreshNote;
+    for (var ci = 0; ci < itemChecks.length; ci++) {
+      itemChecks[ci].onClick = refreshNote;
+    }
+
+    // ---- Bottom Actions ----
+    var footerGrp = dlg.add("group");
+    footerGrp.orientation = "row";
+    footerGrp.alignChildren = ["left", "center"];
+    footerGrp.alignment = ["fill", "bottom"];
+    footerGrp.spacing = 10;
+
+    var checkAllBtn2 = footerGrp.add("button", undefined, "Include All Issues");
+    checkAllBtn2.preferredSize = [130, 28];
+    checkAllBtn2.onClick = function () {
+      for (var xi = 0; xi < itemChecks.length; xi++) itemChecks[xi].value = true;
+      refreshNote();
+    };
+
+    var uncheckWarnBtn = footerGrp.add("button", undefined, "Fails Only");
+    uncheckWarnBtn.preferredSize = [90, 28];
+    uncheckWarnBtn.onClick = function () {
+      for (var xi = 0; xi < itemChecks.length; xi++) {
+        itemChecks[xi].value = (itemChecks[xi]._entry.status === "FAIL");
+      }
+      refreshNote();
+    };
+
+    var fsGrp = footerGrp.add("group");
+    fsGrp.alignment = ["fill", "center"];
+
+    var copyBtn = footerGrp.add("button", undefined, "\uD83D\uDCCB Copy Note to Clipboard");
+    copyBtn.preferredSize = [170, 28];
+    copyBtn.onClick = function () {
+      // Write to a temp file and copy via OS command (ExtendScript has no direct clipboard API)
+      try {
+        var tmp = new File(Folder.temp.fsName + "/minted_qc_note_clipboard.txt");
+        if (tmp.open("w")) {
+          tmp.encoding = "UTF-8";
+          tmp.write(noteBox.text);
+          tmp.close();
+
+          // Windows: use clip.exe  |  Mac: use pbcopy
+          if ($.os.indexOf("Windows") !== -1 || $.os.indexOf("Win") !== -1) {
+            app.system("cmd /c type \"" + tmp.fsName.replace(/\//g, "\\") + "\" | clip");
+          } else {
+            app.system("cat \"" + tmp.fsName + "\" | pbcopy");
+          }
+          alert("QC Note copied to clipboard!\nPaste it into the Minted QC workflow or revision tool.");
+        }
+      } catch (eClip) {
+        // Fallback: select all in noteBox so user can manually copy
+        noteBox.active = true;
+        alert("Note could not be auto-copied.\nPlease click in the text box above and press Ctrl+A, Ctrl+C to copy.");
+      }
+    };
+
+    var closeBtn2 = footerGrp.add("button", undefined, "Close");
+    closeBtn2.preferredSize = [80, 28];
+    closeBtn2.onClick = function () { dlg.close(); };
+
+    // ---- Auto-detect order info from document name if possible ----
+    try {
+      if (doc && doc.name) {
+        // Typical Minted file names contain the order number, e.g. "12345678 MyProduct_DA.ai"
+        var nameMatch = doc.name.match(/\b(\d{7,10})\b/);
+        if (nameMatch) orderInput.text = nameMatch[1];
+        // Auto-fill product from current mode dropdown label
+        var modeText = modeDropdown && modeDropdown.selection ? modeDropdown.selection.text : "";
+        if (modeText) productInput.text = modeText;
+      }
+    } catch (eDoc) {}
+
+    // Initial render
+    refreshNote();
+    dlg.center();
+    dlg.show();
   }
 
   // --------------------------------------------------------------------------
@@ -3670,6 +4732,10 @@
   var footerSpacer = footerGroup.add("group");
   footerSpacer.alignment = ["fill", "center"];
 
+  var qcNoteBtn = footerGroup.add("button", undefined, "\u{1F4CB} QC Note");
+  qcNoteBtn.preferredSize = [100, 32];
+  qcNoteBtn.helpTip = "Generate a copy-ready QC revision note listing all preflight failures and warnings.";
+
   var saveCS6Btn = footerGroup.add("button", undefined, "Save Down to CS6 (.ai)");
   saveCS6Btn.preferredSize = [170, 32];
 
@@ -3756,6 +4822,7 @@
     currentAudit = runChecklistAudit(mode);
 
     var totalFixable =
+      (currentAudit.fixableEmptyBoxes || 0) +
       currentAudit.fixableDoubleSpaces +
       currentAudit.fixablePrimeMarks +
       currentAudit.fixableScriptTracking +
@@ -3898,6 +4965,7 @@
       refreshAuditDisplay();
       detailBox.text =
         ICON_PASS + " Auto-Fix Complete (Mixed Fonts & Colors Preserved):\r\n" +
+        "• Empty Textboxes Removed: " + (fixed.emptyBoxes || 0) + "\r\n" +
         "• Spaces Cleaned: " + fixed.spaces + "\r\n" +
         "• Straight Quotes/Primes Fixed: " + fixed.primes + "\r\n" +
         "• Script Tracking Reset to 0: " + fixed.tracking + "\r\n" +
@@ -3923,9 +4991,27 @@
     },
     saveCS6: function () {
       try {
+        if (!syncActiveDocument()) {
+          alert("Minted Preflight:\nPlease open an Illustrator (.ai) document first.");
+          return;
+        }
+
+        // Run fresh audit to ensure up-to-date fail and warning counts
+        var mode = getSelectedProductMode();
+        currentAudit = runChecklistAudit(mode);
+
+        if (currentAudit.failCount > 0 || currentAudit.warnCount > 0) {
+          var confirmed = showPreflightDisregardDialog(currentAudit);
+          if (!confirmed) {
+            detailBox.text = ICON_WARN + " Save to CS6 cancelled by user. Resolve flagged issues or check items in the Disregard Checklist.";
+            return;
+          }
+        }
+
         var savedPath = saveDownToCS6();
         if (savedPath) {
-          safetyGuidesBtn.text = 'Show 0.225" Safety Guides';
+          refreshAuditDisplay();
+          safetyGuidesBtn.text = 'Safety Guides';
           detailBox.text = ICON_PASS + " Saved down to Illustrator CS6 in file directory:\r\n" + savedPath;
           readinessBadge.text = ICON_PASS + " SAVED AS CS6 (.AI)";
           setFgColor(readinessBadge, THEME.passFg);
@@ -3933,6 +5019,17 @@
       } catch (e) {
         alert("Error saving as CS6:\n" + e.message);
       }
+    },
+    qcNote: function () {
+      if (!currentAudit) {
+        // Run a fresh scan if no audit exists yet
+        if (!syncActiveDocument()) {
+          alert("Minted Preflight:\nPlease open an Illustrator (.ai) document first.");
+          return;
+        }
+        currentAudit = runChecklistAudit(getSelectedProductMode());
+      }
+      showQcPreflightNoteDialog(currentAudit);
     },
     openLetterpressSetup: function () {
       try {
@@ -4278,6 +5375,19 @@
 
   lpSetupBtn.onClick = function () {
     runPaletteAction("openLetterpressSetup");
+  };
+
+  qcNoteBtn.onClick = function () {
+    // Show the QC Note generator directly — no BridgeTalk needed (read-only dialog)
+    if (!currentAudit) {
+      if (!syncActiveDocument()) {
+        alert("Minted Preflight:\nPlease open an Illustrator (.ai) document first.");
+        return;
+      }
+      currentAudit = runChecklistAudit(getSelectedProductMode());
+      refreshAuditDisplay();
+    }
+    showQcPreflightNoteDialog(currentAudit);
   };
 
   openUrlBtn.onClick = function () {
