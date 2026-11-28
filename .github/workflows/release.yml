@@ -1,34 +1,73 @@
-name: Build & Publish Minted Tools Release
+name: Auto-Build & Publish Minted Tools Release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
+    paths:
+      - "minted_checklist.html"
+      - "*.jsx"
+      - "install_windows.bat"
+      - "install_mac.command"
+      - "doc/**"
   workflow_dispatch:
     inputs:
       version:
-        description: "Release tag / version (e.g. v2.1.0)"
-        required: true
-        default: "v2.1.0"
+        description: "Optional custom tag / version (leave blank to auto-bump from latest tag)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
 jobs:
   release:
+    if: "!contains(github.event.head_commit.message, '[skip release]')"
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout repository (with tags)
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Resolve release version
+      - name: Compute next semantic version
         id: meta
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            VERSION="${{ github.event.inputs.version }}"
+          CUSTOM_VER="${{ github.event.inputs.version }}"
+          if [ -n "$CUSTOM_VER" ]; then
+            VERSION="$CUSTOM_VER"
           else
-            VERSION="${GITHUB_REF_NAME}"
+            LAST_TAG=$(git tag -l "v[0-9]*.[0-9]*.[0-9]*" --sort=-v:refname | head -n 1)
+            if [ -z "$LAST_TAG" ]; then
+              LAST_TAG="v2.0.0"
+            fi
+
+            CLEAN="${LAST_TAG#v}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$CLEAN"
+            MAJOR=${MAJOR:-2}
+            MINOR=${MINOR:-0}
+            PATCH=${PATCH:-0}
+
+            COMMIT_MSG=$(git log -1 --pretty=%B)
+            if echo "$COMMIT_MSG" | grep -Eq '(BREAKING CHANGE|^[a-z]+(\([^)]+\))?!:)'; then
+              MAJOR=$((MAJOR + 1))
+              MINOR=0
+              PATCH=0
+            elif echo "$COMMIT_MSG" | grep -Eq '^feat(\([^)]+\))?:'; then
+              MINOR=$((MINOR + 1))
+              PATCH=0
+            else
+              PATCH=$((PATCH + 1))
+            fi
+
+            VERSION="v${MAJOR}.${MINOR}.${PATCH}"
           fi
+
+          echo "Resolved release version: ${VERSION}"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "zip_name=minted-tools-${VERSION}.zip" >> "$GITHUB_OUTPUT"
 
