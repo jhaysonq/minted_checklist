@@ -115,11 +115,19 @@ jobs:
             - **`scripts/minted_checklist_preflight_illustrator_automation.jsx`** — Minted Preflight & QC Note Generator for Adobe Illustrator
             - **`scripts/minted_letterpress_setup_automation.jsx`** — Letterpress Setup Automation for Adobe Illustrator
             - **`minted_checklist.html`** — Offline DA & QC Productivity Tracker Web App
-            - **`install_windows.bat`** / **`install_mac.command`** — 1-click installers into Adobe Illustrator's Scripts menu
             - **`doc/`** — Preflight & Letterpress automation guides
 
-            ### Quick Install (Adobe Illustrator)
+            ### Manual Installation (Adobe Illustrator `File → Scripts` Menu)
             1. Download and extract `${{ steps.meta.outputs.zip_name }}`.
-            2. **Windows:** Right-click `install_windows.bat` → **Run as administrator**.
-            3. **macOS:** Double-click `install_mac.command` (or run `chmod +x install_mac.command && ./install_mac.command`).
-            4. Restart Adobe Illustrator and open **File → Scripts**.
+            2. Open the extracted **`scripts/`** folder and copy both `.jsx` files:
+               - `minted_checklist_preflight_illustrator_automation.jsx`
+               - `minted_letterpress_setup_automation.jsx`
+            3. Paste the `.jsx` files into your Adobe Illustrator **`Scripts`** folder:
+               - **Windows:** `C:\Program Files\Adobe\Adobe Illustrator <Version>\Presets\en_US\Scripts\` *(click **Continue** if prompted for Administrator permission; replace `en_US` if you use another language)*
+               - **macOS:** `/Applications/Adobe Illustrator <Version>/Presets.localized/en_US/Scripts/` *(or `/Applications/Adobe Illustrator <Version>/Presets/en_US/Scripts/`)*
+            4. Restart Adobe Illustrator and run either script from **`File → Scripts`**.
+
+            ### Alternative: Run Without Installing
+            1. Open your `.ai` file in **Adobe Illustrator**.
+            2. Go to **`File → Scripts → Other Script...`** (Shortcut: **`Ctrl + F12`** on Windows / **`Cmd + F12`** on macOS).
+            3. Select either `.jsx` file from the extracted **`scripts/`** folder.

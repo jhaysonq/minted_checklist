@@ -30,6 +30,18 @@ An end-to-end proofing, quality-control preflight, and Adobe Illustrator automat
 
 ## Quick Start in Adobe Illustrator
 
+### Option 1: Manual Installation (Permanent `File > Scripts` Menu)
+
+1. Copy both `.jsx` script files:
+   - **`minted_checklist_preflight_illustrator_automation.jsx`**
+   - **`minted_letterpress_setup_automation.jsx`**
+2. Paste them into your Adobe Illustrator **`Scripts`** folder:
+   - **Windows:** `C:\Program Files\Adobe\Adobe Illustrator <Version>\Presets\en_US\Scripts\` *(click **Continue** if prompted for Administrator permission; replace `en_US` if you use another language)*
+   - **macOS:** `/Applications/Adobe Illustrator <Version>/Presets.localized/en_US/Scripts/` *(or `/Applications/Adobe Illustrator <Version>/Presets/en_US/Scripts/`)*
+3. Restart **Adobe Illustrator**. Both scripts will now appear permanently under **`File > Scripts`**.
+
+### Option 2: Run Directly Without Installing
+
 1. Open your `.ai` file in **Adobe Illustrator**.
 2. Press **`Ctrl + F12`** (Windows) or **`Cmd + F12`** (Mac) — or go to **`File > Scripts > Other Script...`**.
 3. Select **[`minted_checklist_preflight_illustrator_automation.jsx`](./minted_checklist_preflight_illustrator_automation.jsx)** to open the floating Preflight Palette, or select **[`minted_letterpress_setup_automation.jsx`](./minted_letterpress_setup_automation.jsx)** (also accessible via the **`LP Setup Wizard...`** button inside the Preflight Palette) to automate Wedding Letterpress setup.
