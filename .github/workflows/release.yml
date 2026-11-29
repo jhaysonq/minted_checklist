@@ -117,17 +117,17 @@ jobs:
             - **`minted_checklist.html`** — Offline DA & QC Productivity Tracker Web App
             - **`doc/`** — Preflight & Letterpress automation guides
 
-            ### Manual Installation (Adobe Illustrator `File → Scripts` Menu)
+            ### Manual Setup: Option 1 — Your Own Local Folder (Recommended, No Admin Required)
             1. Download and extract `${{ steps.meta.outputs.zip_name }}`.
-            2. Open the extracted **`scripts/`** folder and copy both `.jsx` files:
+            2. Create your own folder (for example, `Documents\Minted Tools\` on Windows or `~/Documents/Minted Tools/` on macOS).
+            3. Copy **both** `.jsx` files from the extracted **`scripts/`** folder into that same folder *(keeping both together allows the **LP Setup Wizard...** button inside the Preflight Palette to launch automatically)*:
                - `minted_checklist_preflight_illustrator_automation.jsx`
                - `minted_letterpress_setup_automation.jsx`
-            3. Paste the `.jsx` files into your Adobe Illustrator **`Scripts`** folder:
-               - **Windows:** `C:\Program Files\Adobe\Adobe Illustrator <Version>\Presets\en_US\Scripts\` *(click **Continue** if prompted for Administrator permission; replace `en_US` if you use another language)*
-               - **macOS:** `/Applications/Adobe Illustrator <Version>/Presets.localized/en_US/Scripts/` *(or `/Applications/Adobe Illustrator <Version>/Presets/en_US/Scripts/`)*
-            4. Restart Adobe Illustrator and run either script from **`File → Scripts`**.
+            4. In **Adobe Illustrator**, open your `.ai` file, go to **`File → Scripts → Other Script...`** (Shortcut: **`Ctrl + F12`** on Windows / **`Cmd + F12`** on macOS), and select either `.jsx` file from your folder.
 
-            ### Alternative: Run Without Installing
-            1. Open your `.ai` file in **Adobe Illustrator**.
-            2. Go to **`File → Scripts → Other Script...`** (Shortcut: **`Ctrl + F12`** on Windows / **`Cmd + F12`** on macOS).
-            3. Select either `.jsx` file from the extracted **`scripts/`** folder.
+            ### Manual Setup: Option 2 — Permanent `File → Scripts → Minted Tools` Menu (Optional)
+            1. Create a **`Minted Tools`** subfolder inside your Adobe Illustrator **`Scripts`** directory:
+               - **Windows:** `C:\Program Files\Adobe\Adobe Illustrator <Version>\Presets\en_US\Scripts\Minted Tools\` *(click **Continue** if prompted for Administrator permission; replace `en_US` if you use another language)*
+               - **macOS:** `/Applications/Adobe Illustrator <Version>/Presets.localized/en_US/Scripts/Minted Tools/` *(or `/Applications/Adobe Illustrator <Version>/Presets/en_US/Scripts/Minted Tools/`)*
+            2. Copy **both** `.jsx` files from the extracted **`scripts/`** folder into that **`Minted Tools`** subfolder.
+            3. Restart Adobe Illustrator — both scripts will now appear grouped under **`File → Scripts → Minted Tools`**.
