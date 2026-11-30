@@ -9,6 +9,8 @@ on:
       - "*.jsx"
       - "install_windows.bat"
       - "install_mac.command"
+      - "README.md"
+      - ".github/workflows/release.yml"
       - "doc/**"
   workflow_dispatch:
     inputs:
