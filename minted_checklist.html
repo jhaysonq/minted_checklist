@@ -2413,6 +2413,314 @@
         border-top: 1px solid var(--border);
         padding-top: 12px;
       }
+
+      /* ============================================================
+   SMART AUTO-FILL (SMART PASTE + URL PARAMS + BOOKMARKLET)
+   ============================================================ */
+      .dock-top-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .autofill-trigger-btn {
+        background: #ebf3f8;
+        border: 1px solid #aec8dc;
+        border-radius: var(--radius);
+        padding: 4px 10px;
+        font-family: var(--font-display);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--accent-ink);
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        transition: all 0.14s ease;
+      }
+      body.role-qc .autofill-trigger-btn {
+        background: #f8ede7;
+        border-color: #d6b29b;
+        color: var(--qc-accent);
+      }
+      .autofill-trigger-btn:hover {
+        background: var(--accent);
+        border-color: var(--accent-ink);
+        color: #fff;
+      }
+      .autofill-tabs {
+        display: flex;
+        background: #f1f0ec;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+      .autofill-tab-btn {
+        flex: 1;
+        border: none;
+        background: transparent;
+        padding: 9px 12px;
+        font-family: var(--font-display);
+        font-size: 12.5px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--ink-soft);
+        border-bottom: 2.5px solid transparent;
+        transition: all 0.12s ease;
+      }
+      .autofill-tab-btn + .autofill-tab-btn {
+        border-left: 1px solid var(--border);
+      }
+      .autofill-tab-btn.active {
+        background: #fff;
+        color: var(--accent-ink);
+        border-bottom-color: var(--accent);
+      }
+      .autofill-pane {
+        display: none;
+        flex-direction: column;
+        gap: 12px;
+        overflow-y: auto;
+      }
+      .autofill-pane.active {
+        display: flex;
+      }
+      .autofill-textarea {
+        width: 100%;
+        min-height: 118px;
+        padding: 10px 12px;
+        border: 1.5px solid var(--border);
+        border-radius: var(--radius);
+        background: #fdfcfa;
+        color: var(--ink);
+        font-family: var(--font-body);
+        font-size: 13.5px;
+        line-height: 1.45;
+        resize: vertical;
+      }
+      .autofill-textarea:focus {
+        outline: none;
+        border-color: var(--accent);
+        background: #fff;
+      }
+      .autofill-preview-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+      @media (max-width: 600px) {
+        .autofill-preview-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .autofill-preview-item {
+        background: #f7f6f3;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 7px 9px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+      .autofill-preview-item.detected {
+        background: #eef6f0;
+        border-color: #94b8a0;
+      }
+      .autofill-preview-label {
+        font-family: var(--font-display);
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        color: var(--ink-soft);
+        text-transform: uppercase;
+      }
+      .autofill-preview-value {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .autofill-preview-item:not(.detected) .autofill-preview-value {
+        color: #9b9890;
+        font-weight: 400;
+        font-style: italic;
+      }
+      .autofill-meta-strip {
+        display: none;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 8px;
+        padding: 7px 9px;
+        background: #faf9f6;
+        border: 1px dashed var(--border);
+        border-radius: var(--radius);
+        font-size: 11.5px;
+        color: var(--ink-soft);
+      }
+      .autofill-meta-strip.active {
+        display: flex;
+      }
+      .autofill-meta-chip {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        padding: 2px 6px;
+        white-space: nowrap;
+      }
+      .autofill-meta-chip strong {
+        color: var(--ink);
+      }
+
+      /* Inline Smart Paste bar directly inside sticky #submitBar dock */
+      .dock-smart-paste-bar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 8px;
+        margin-bottom: 8px;
+        padding: 5px 8px;
+        background: #f5f4f0;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+      }
+      .dock-smart-paste-label {
+        font-family: var(--font-display);
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        color: var(--accent-ink);
+        text-transform: uppercase;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .dock-smart-paste-input {
+        flex: 1 1 240px;
+        min-width: 160px;
+        height: 30px;
+        min-height: 30px;
+        max-height: 30px;
+        padding: 5px 9px;
+        border: 1px dashed #b9b6ae;
+        border-radius: var(--radius);
+        background: #fff;
+        color: var(--ink);
+        font-family: var(--font-body);
+        font-size: 12.5px;
+        line-height: 18px;
+        resize: none;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      .dock-smart-paste-input:focus {
+        outline: none;
+        border-style: solid;
+        border-color: var(--accent);
+      }
+      .dock-smart-paste-btn {
+        background: #ebf3f8;
+        border-color: #aec8dc;
+        color: var(--accent-ink);
+        font-weight: 700;
+        height: 30px;
+      }
+      body.role-qc .dock-smart-paste-btn {
+        background: #f8ede7;
+        border-color: #d6b29b;
+        color: var(--qc-accent);
+      }
+      .dock-smart-paste-btn:hover:not(:disabled) {
+        background: var(--accent);
+        border-color: var(--accent-ink);
+        color: #fff;
+      }
+      .dock-smart-paste-meta {
+        display: none;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        width: 100%;
+        font-size: 11px;
+        color: var(--ink-soft);
+        padding-top: 2px;
+      }
+      .dock-smart-paste-meta.active {
+        display: flex;
+      }
+      .dock-smart-paste-meta .meta-ok {
+        color: var(--pass);
+        font-weight: 700;
+      }
+      .bookmarklet-box {
+        background: #f7f6f3;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .bookmarklet-drag-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .bookmarklet-drag-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 15px;
+        background: var(--accent);
+        color: #fff;
+        text-decoration: none;
+        border: 2px dashed rgba(255, 255, 255, 0.55);
+        border-radius: var(--radius);
+        font-family: var(--font-display);
+        font-size: 13.5px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        cursor: grab;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+      }
+      .bookmarklet-drag-link:active {
+        cursor: grabbing;
+      }
+      .bookmarklet-drag-link:hover {
+        filter: brightness(1.06);
+      }
+      .autofill-mode-notice {
+        font-size: 12px;
+        line-height: 1.45;
+        padding: 8px 10px;
+        border-radius: var(--radius);
+        border: 1px solid #aec8dc;
+        background: #ebf3f8;
+        color: var(--accent-ink);
+      }
+      .autofill-mode-notice.bridge-mode {
+        border-color: #e3c28d;
+        background: #fffbeb;
+        color: #7c4d0f;
+      }
+      .autofill-url-row {
+        display: flex;
+        gap: 6px;
+        align-items: stretch;
+      }
+      .autofill-url-row input {
+        flex: 1;
+        min-width: 0;
+        padding: 7px 10px;
+        font-size: 12.5px;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: #fff;
+        color: var(--ink);
+      }
     </style>
   </head>
   <body>
@@ -3390,14 +3698,52 @@
             </button>
           </div>
           <div class="submit-status" id="submitStatus" aria-live="polite"></div>
+          <div class="dock-top-actions">
+            <button
+              type="button"
+              class="autofill-trigger-btn"
+              id="openAutoFillBtn"
+              title="1-Click Browser Bookmarklet, URL Auto-Fill &amp; Smart Paste Options"
+            >
+              🔖 BOOKMARKLET
+            </button>
+            <button
+              type="button"
+              class="clear-form-btn"
+              id="clearFormBtn"
+              title="Clear current draft and checklist"
+            >
+              CLEAR
+            </button>
+          </div>
+        </div>
+
+        <div
+          class="dock-smart-paste-bar"
+          id="dockSmartPasteBar"
+          aria-label="Smart Paste Auto-Fill"
+        >
+          <span class="dock-smart-paste-label">⚡ SMART PASTE</span>
+          <textarea
+            id="dockSmartPasteInput"
+            class="dock-smart-paste-input"
+            rows="1"
+            placeholder="Paste Minted Proof/Order Summary, Slack text, or URL here — auto-fills instantly…"
+            aria-label="Smart Paste order details"
+          ></textarea>
           <button
             type="button"
-            class="clear-form-btn"
-            id="clearFormBtn"
-            title="Clear current draft and checklist"
+            class="dock-copy-btn dock-smart-paste-btn"
+            id="dockQuickPasteBtn"
+            title="Read clipboard and auto-fill Order Details in 1 click"
           >
-            CLEAR
+            📋 Paste &amp; Fill
           </button>
+          <div
+            class="dock-smart-paste-meta"
+            id="dockSmartPasteMeta"
+            aria-live="polite"
+          ></div>
         </div>
 
         <div class="submit-dock-grid" id="orderCard">
@@ -3960,6 +4306,260 @@
           >
             ✓ Save &amp; Close Settings
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SMART AUTO-FILL & BOOKMARKLET OVERLAY ================= -->
+    <div class="overlay hidden" id="autoFillOverlay">
+      <div
+        class="folder-modal-card"
+        style="max-width: 680px"
+        role="dialog"
+        aria-labelledby="autoFillHeading"
+      >
+        <div class="folder-modal-head">
+          <div>
+            <h2 id="autoFillHeading">⚡ SMART AUTO-FILL &amp; BOOKMARKLET</h2>
+            <div
+              style="font-size: 12px; color: var(--ink-soft); margin-top: 2px"
+            >
+              Paste order details from Minted, Slack, or a URL — or use the
+              1-click browser bookmarklet to populate Order Details instantly.
+            </div>
+          </div>
+          <button
+            type="button"
+            class="compare-mini-btn"
+            id="closeAutoFillBtn"
+            title="Close Auto-Fill"
+          >
+            ✕ Close
+          </button>
+        </div>
+
+        <div class="autofill-tabs" role="tablist" aria-label="Auto-Fill Modes">
+          <button
+            type="button"
+            class="autofill-tab-btn active"
+            id="autoFillTabPaste"
+            role="tab"
+            aria-selected="true"
+            data-autofill-tab="paste"
+          >
+            📋 SMART PASTE
+          </button>
+          <button
+            type="button"
+            class="autofill-tab-btn"
+            id="autoFillTabBookmarklet"
+            role="tab"
+            aria-selected="false"
+            data-autofill-tab="bookmarklet"
+          >
+            🔖 BOOKMARKLET &amp; URL
+          </button>
+        </div>
+
+        <!-- TAB 1: SMART PASTE -->
+        <div class="autofill-pane active" id="autoFillPanePaste">
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              flex-wrap: wrap;
+              gap: 8px;
+            "
+          >
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+              <button
+                type="button"
+                class="compare-tool-btn primary"
+                id="quickClipboardAutoFillBtn"
+                style="padding: 6px 12px; font-size: 12.5px"
+                title="Read clipboard, parse order details, and auto-fill immediately"
+              >
+                ⚡ Paste &amp; Auto-Fill Now
+              </button>
+              <button
+                type="button"
+                class="compare-tool-btn"
+                id="pasteIntoAutoFillBtn"
+                style="padding: 6px 11px; font-size: 12.5px"
+                title="Paste clipboard into box below to preview before applying"
+              >
+                📋 Paste to Preview
+              </button>
+            </div>
+            <button
+              type="button"
+              class="compare-mini-btn"
+              id="clearAutoFillPasteBtn"
+              title="Clear paste box"
+            >
+              Clear
+            </button>
+          </div>
+
+          <textarea
+            id="autoFillPasteInput"
+            class="autofill-textarea"
+            placeholder="Paste copied Minted order page text, Slack message, filename (e.g. 1455631541-abc-FRONT-1.ai), Order Summary, or an Auto-Fill URL here...&#10;&#10;Tip: You can also press Ctrl+V directly inside the Order Number box!"
+          ></textarea>
+
+          <div>
+            <div
+              style="
+                font-family: var(--font-display);
+                font-size: 11.5px;
+                font-weight: 700;
+                letter-spacing: 0.05em;
+                color: var(--ink-soft);
+                margin-bottom: 6px;
+              "
+            >
+              DETECTED FIELDS PREVIEW
+            </div>
+            <div class="autofill-preview-grid" id="autoFillPreviewGrid"></div>
+            <div
+              class="autofill-meta-strip"
+              id="autoFillMetaStrip"
+              aria-label="Additional Minted portal details detected"
+            ></div>
+          </div>
+
+          <label
+            style="
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              font-size: 12.5px;
+              color: var(--ink-soft);
+              cursor: pointer;
+              user-select: none;
+            "
+          >
+            <input type="checkbox" id="autoFillResetChecklistCb" checked />
+            <span
+              >Reset checklist ticks when auto-filling a different Order #</span
+            >
+          </label>
+
+          <div class="folder-modal-foot">
+            <div
+              style="font-size: 12px; color: var(--ink-soft)"
+              id="autoFillPasteStatus"
+            >
+              Paste order text above to detect fields automatically.
+            </div>
+            <button
+              type="button"
+              class="compare-tool-btn primary"
+              id="applyAutoFillBtn"
+              disabled
+            >
+              ⚡ Apply to Order Details
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 2: BOOKMARKLET & URL PARAMS -->
+        <div class="autofill-pane" id="autoFillPaneBookmarklet">
+          <div class="bookmarklet-box">
+            <div class="folder-dir-label">
+              1. 1-CLICK BROWSER BOOKMARKLET (FOR MINTED ORDER PAGES)
+            </div>
+            <div style="font-size: 12.5px; color: var(--ink-soft); line-height: 1.45">
+              Drag the button below to your browser&rsquo;s
+              <strong>Bookmarks Bar</strong>. When viewing a Minted order page,
+              click the bookmarklet to scrape Order #, Product Type, DA Name,
+              Stage &amp; Customer Name automatically.
+            </div>
+
+            <div>
+              <label
+                for="bookmarkletTargetUrlInput"
+                style="
+                  display: block;
+                  font-size: 11px;
+                  font-weight: 700;
+                  color: var(--ink-soft);
+                  text-transform: uppercase;
+                  letter-spacing: 0.04em;
+                  margin-bottom: 4px;
+                "
+                >Checklist App URL (auto-detected)</label
+              >
+              <div class="autofill-url-row">
+                <input
+                  type="text"
+                  id="bookmarkletTargetUrlInput"
+                  placeholder="https://your-site/minted_checklist.html"
+                  autocomplete="off"
+                />
+                <button
+                  type="button"
+                  class="compare-mini-btn"
+                  id="resetBookmarkletUrlBtn"
+                  title="Reset to current page URL"
+                >
+                  ↺ Current
+                </button>
+              </div>
+            </div>
+
+            <div class="autofill-mode-notice" id="bookmarkletModeNotice"></div>
+
+            <div class="bookmarklet-drag-row">
+              <a
+                href="#"
+                id="bookmarkletDragLink"
+                class="bookmarklet-drag-link"
+                title="Drag this button to your Bookmarks Bar"
+              >
+                📌 Minted Auto-Fill
+              </a>
+              <button
+                type="button"
+                class="compare-tool-btn"
+                id="copyBookmarkletCodeBtn"
+                style="padding: 7px 12px; font-size: 12.5px"
+              >
+                📋 Copy Bookmarklet Code
+              </button>
+            </div>
+          </div>
+
+          <div class="bookmarklet-box">
+            <div class="folder-dir-label">
+              2. URL QUERY PARAMETERS &amp; SHAREABLE AUTO-FILL LINK
+            </div>
+            <div style="font-size: 12px; color: var(--ink-soft); line-height: 1.45">
+              Opening this page with URL parameters auto-fills Order Details on
+              load. Supported params:
+              <code>?order=</code>, <code>&amp;product=</code>,
+              <code>&amp;da=</code>, <code>&amp;stage=</code>,
+              <code>&amp;reason=</code>, <code>&amp;customer=</code>,
+              <code>&amp;role=DA|QC</code>, or <code>&amp;text=</code>.
+            </div>
+            <div class="autofill-url-row">
+              <input
+                type="text"
+                id="autoFillShareUrlInput"
+                readonly
+                aria-label="Generated auto-fill URL for current order"
+              />
+              <button
+                type="button"
+                class="compare-tool-btn primary"
+                id="copyAutoFillUrlBtn"
+                style="padding: 6px 12px; font-size: 12px; white-space: nowrap"
+              >
+                🔗 Copy URL
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -6399,6 +6999,13 @@
       function resetLogEntryForm() {
         document.getElementById("orderNumberInput").value = "";
         document.getElementById("productTypeSelect").value = "";
+        const dockPasteEl = document.getElementById("dockSmartPasteInput");
+        if (dockPasteEl) dockPasteEl.value = "";
+        const dockMetaEl = document.getElementById("dockSmartPasteMeta");
+        if (dockMetaEl) {
+          dockMetaEl.innerHTML = "";
+          dockMetaEl.classList.remove("active");
+        }
         const qcCustName = document.getElementById("qcCustomerNameInput");
         if (qcCustName) qcCustName.value = "";
         qcAutoNoteUserEdited = false;
@@ -7758,6 +8365,19 @@
               renderRecentDAChips();
               updateSubmitEnabled();
             }
+
+            if (
+              typeof pendingUrlAutoFillData !== "undefined" &&
+              pendingUrlAutoFillData
+            ) {
+              const queued = pendingUrlAutoFillData;
+              pendingUrlAutoFillData = null;
+              applyAutoFillData(queued, {
+                sourceLabel: "URL Auto-Fill",
+                resetChecklistOnOrderChange: true,
+                switchToLogView: true,
+              });
+            }
           });
 
         document
@@ -7891,6 +8511,9 @@
 
         if (currentUser && currentRole) {
           applyRoleToForm(true);
+          if (typeof processIncomingUrlAutoFill === "function") {
+            processIncomingUrlAutoFill();
+          }
         } else {
           // Nothing usable stored yet -- still render an empty checklist
           // shell so the page isn't broken, then prompt for identity.
@@ -7898,6 +8521,9 @@
           renderOrderStageOptions();
           updateOverallProgress();
           updateClearButtonState();
+          if (typeof capturePendingUrlAutoFillBeforeIdentity === "function") {
+            capturePendingUrlAutoFillBeforeIdentity();
+          }
           openIdentityOverlay(false);
         }
         const submitBarEl = document.getElementById("submitBar");
@@ -10596,7 +11222,1651 @@
         }
       });
 
+      /* ================================================================
+         SECTION 10: SMART AUTO-FILL (SMART PASTE + URL PARAMS + BOOKMARKLET)
+         ================================================================ */
+      const LS_KEY_AUTOFILL_PREFS = "minted_autofill_prefs_v1";
+      let pendingUrlAutoFillData = null;
+      let autoFillCurrentParsed = null;
+
+      function normalizeAutoFillStr(str) {
+        return String(str || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+
+      function autoFillMatchRole(raw) {
+        const s = normalizeAutoFillStr(raw);
+        if (!s) return "";
+        if (s === "qc" || s === "quality control") return ROLE_QC;
+        if (s === "da" || s === "design associate") return ROLE_DA;
+        return "";
+      }
+
+      function autoFillMatchProductType(raw, isExplicitField) {
+        const text = String(raw || "").trim();
+        if (!text) return "";
+        const norm = normalizeAutoFillStr(text);
+
+        // 1. Exact match against PRODUCT_TYPES
+        for (let i = 0; i < PRODUCT_TYPES.length; i++) {
+          if (normalizeAutoFillStr(PRODUCT_TYPES[i]) === norm) {
+            return PRODUCT_TYPES[i];
+          }
+        }
+
+        // 2. Ordered keyword / alias rules (most specific first)
+        const rules = [
+          {
+            re: /\b(?:custom[\s-]*foil[\s-]*text|cft|id:foil_artwork|foil[\s-]*text)\b/i,
+            val: "Custom Foil Text",
+          },
+          {
+            re: /\b(?:photo[\s-]*letterpress|photo[\s-]*lp)\b/i,
+            val: "Photo Letterpress",
+          },
+          {
+            re: /\b(?:standard[\s-]*letterpress|wedding[\s-]*letterpress|letterpress|blind[\s-]*deboss)\b/i,
+            val: "Standard Letterpress",
+          },
+          {
+            re: /\b(?:foil[\s-]*pressed|real[\s-]*foil|foil[\s-]*stamped|foil[\s-]*card|foil)\b/i,
+            val: "Foil Pressed",
+          },
+          {
+            re: /\b(?:photo[\s-]*mount|photomount)\b/i,
+            val: "Photo Mount",
+          },
+          {
+            re: /\b(?:photo[\s-]*art[\s-]*prints?|art[\s-]*prints?)\b/i,
+            val: "Photo Art Prints",
+          },
+          {
+            re: /\b(?:standard[\s-]*vellum|vellum|translucent)\b/i,
+            val: "Standard Vellum",
+          },
+          {
+            re: /\b(?:sub[\s-]*wedding|subwedding)\b/i,
+            val: "Sub-Wedding",
+          },
+          {
+            re: /\b(?:low[\s-]*atv)\b/i,
+            val: "Low ATV",
+          },
+          {
+            re: /\b(?:memorial|sympathy|in\s+loving\s+memory)\b/i,
+            val: "Memorial",
+          },
+        ];
+
+        for (let i = 0; i < rules.length; i++) {
+          if (rules[i].re.test(text)) {
+            return rules[i].val;
+          }
+        }
+
+        // 3. Generic types ("Standard" / "Others") only when explicit or paired with product context
+        if (isExplicitField && /\bstandard\b/i.test(text)) {
+          return "Standard";
+        }
+        if (
+          !isExplicitField &&
+          /\bstandard\s+(?:card|print|digital|flat|folded|invitation|stationery|product)\b/i.test(
+            text,
+          )
+        ) {
+          return "Standard";
+        }
+        if (isExplicitField && /\bothers?\b/i.test(text)) {
+          return "Others";
+        }
+        return "";
+      }
+
+      function autoFillMatchDAName(raw, fullText, allowFullTextScan) {
+        const normalizedUsers = USER_NAMES.map((name) => ({
+          name,
+          norm: normalizeAutoFillStr(name),
+          tokens: normalizeAutoFillStr(name).split(" ").filter(Boolean),
+        }));
+
+        // 1. Try explicit raw candidate first (from Preferred DA / DA: label or ?da= param)
+        const normRaw = normalizeAutoFillStr(raw);
+        if (
+          normRaw &&
+          !/^(?:-|—|–|none|n\/a|na|unassigned|null)$/i.test(normRaw)
+        ) {
+          const exact = normalizedUsers.find((u) => u.norm === normRaw);
+          if (exact) return exact.name;
+
+          const rawTokens = normRaw.split(" ").filter((t) => t.length >= 2);
+          if (rawTokens.length > 0) {
+            let best = null;
+            let bestScore = 0;
+            let tie = false;
+
+            normalizedUsers.forEach((u) => {
+              let score = 0;
+              if (u.norm.indexOf(normRaw) !== -1) score += 50;
+              rawTokens.forEach((tok) => {
+                if (u.tokens.indexOf(tok) !== -1) {
+                  score += 20;
+                } else if (u.tokens.some((ut) => ut.startsWith(tok))) {
+                  score += 10;
+                }
+              });
+              if (score > bestScore) {
+                bestScore = score;
+                best = u.name;
+                tie = false;
+              } else if (score > 0 && score === bestScore) {
+                tie = true;
+              }
+            });
+
+            if (best && bestScore >= 20 && !tie) {
+              return best;
+            }
+          }
+        }
+
+        // 2. Scan full text for any known full name in USER_NAMES (unless explicitly disabled)
+        if (fullText && allowFullTextScan !== false) {
+          // Strip explicit QC & Brand/Designer lines (both inline and 2-line Minted portal format)
+          const cleaned = String(fullText).replace(
+            /^\s*(?:preferred\s*qc|assigned\s*qc|qc|quality\s*control|reviewer|brand\s*\/\s*designer)\s*(?:[:=\-].*|(?:\r?\n[^\r\n]*)?)$/gim,
+            "",
+          );
+          const normFull = normalizeAutoFillStr(cleaned);
+          const matches = [];
+          normalizedUsers.forEach((u) => {
+            if (u.norm.length < 5) return;
+            const escaped = u.norm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const re = new RegExp("(^|[^a-z0-9])" + escaped + "($|[^a-z0-9])");
+            if (re.test(normFull)) {
+              matches.push(u.name);
+            }
+          });
+          if (matches.length === 1) return matches[0];
+          if (matches.length > 1) {
+            const nonSelf = matches.find((n) => n !== currentUser);
+            return nonSelf || matches[0];
+          }
+        }
+        return "";
+      }
+
+      function autoFillMatchOrderStage(raw, targetRole, isExplicitField) {
+        const text = String(raw || "").trim();
+        if (!text) return "";
+        const role = targetRole || currentRole || ROLE_DA;
+        const stages = getOrderStagesForRole(role);
+        const norm = normalizeAutoFillStr(text);
+
+        for (let i = 0; i < stages.length; i++) {
+          if (normalizeAutoFillStr(stages[i]) === norm) {
+            return stages[i];
+          }
+        }
+
+        if (
+          /\b(?:reproof\s*from\s*(?:the\s*)?customer|customer\s*reproof|cust\.?\s*reproof|customer\s*revision|reproof\s*[-:]\s*customer)\b/i.test(
+            text,
+          )
+        ) {
+          return role === ROLE_QC
+            ? QC_STAGE_CUSTOMER_REPROOF
+            : DA_STAGE_CUSTOMER_REPROOF;
+        }
+        if (
+          /\b(?:reproof\s*from\s*qc|qc\s*reproof|revision\s*needed|needs?\s*revision|qc\s*reject(?:ed|ion)?|reproof\s*[-:]\s*qc)\b/i.test(
+            text,
+          )
+        ) {
+          return role === ROLE_QC ? QC_STAGE_REVISION : DA_STAGE_QC_REPROOF;
+        }
+        if (
+          /\b(?:new\s*order|first\s*proof|initial\s*proof|proof\s*#?\s*1)\b/i.test(
+            text,
+          ) ||
+          (isExplicitField && /^new$/i.test(text))
+        ) {
+          return "New Order";
+        }
+        return "";
+      }
+
+      function autoFillMatchReason(raw, targetRole, stage) {
+        const text = String(raw || "").trim();
+        if (!text) return "";
+        const role = targetRole || currentRole || ROLE_DA;
+        const norm = normalizeAutoFillStr(text);
+
+        const cfg = stage ? getReasonConfig(role, stage) : null;
+        const list = cfg
+          ? cfg.list
+          : REJECTION_REASONS.concat(CUSTOMER_REPROOF_REASONS);
+
+        for (let i = 0; i < list.length; i++) {
+          if (normalizeAutoFillStr(list[i]) === norm) {
+            return list[i];
+          }
+        }
+
+        if (
+          list === CUSTOMER_REPROOF_REASONS ||
+          stage === DA_STAGE_CUSTOMER_REPROOF ||
+          stage === QC_STAGE_CUSTOMER_REPROOF
+        ) {
+          if (
+            /\b(?:minted\s*fault|yes|fault)\b/i.test(text) &&
+            !/\b(?:not|no)\b/i.test(text)
+          ) {
+            return "Minted Fault";
+          }
+          if (/^(?:no|none|not\s*minted|customer\s*fault)$/i.test(norm)) {
+            return "No";
+          }
+        }
+
+        let best = "";
+        REJECTION_REASONS.forEach((reason) => {
+          const rNorm = normalizeAutoFillStr(reason);
+          if (
+            (norm.indexOf(rNorm) !== -1 ||
+              (norm.length >= 4 && rNorm.indexOf(norm) !== -1)) &&
+            rNorm.length > best.length
+          ) {
+            best = reason;
+          }
+        });
+        return best;
+      }
+
+      // Unwraps Markdown link syntax e.g. "[406534277](https://...)" -> "406534277"
+      function unwrapMarkdownValue(val) {
+        const s = String(val || "").trim();
+        const m = s.match(/^\[([^\]]+)\]\([^)]+\)$/);
+        return m ? m[1].trim() : s;
+      }
+
+      // Parses Minted MBO Proof Summary & Order Summary multi-line / tab-separated blocks.
+      function extractMintedPortalFields(rawText) {
+        const knownKeys = {
+          sku: "sku",
+          "preferred da": "preferredDA",
+          "assigned da": "preferredDA",
+          "preferred qc": "preferredQC",
+          "assigned qc": "preferredQC",
+          "preferred team": "preferredTeam",
+          "skill group": "skillGroup",
+          "due in": "dueIn",
+          "customer cycles": "customerCycles",
+          "customer cycle": "customerCycles",
+          "brand/designer": "brandDesigner",
+          "color scheme": "colorScheme",
+          "foil/gloss color": "foilColor",
+          "backer option": "backerOption",
+          "format customization": "formatCustomization",
+          "paper customization": "paperCustomization",
+          shape: "shape",
+          item: "item",
+          queue: "queue",
+          "collection/design": "collectionDesign",
+          description: "description",
+          "alternate greeting": "alternateGreeting",
+          "proof state": "proofState",
+          "order date": "orderDate",
+          "proof due date": "proofDueDate",
+          "proof sla": "proofSLA",
+          "order number": "orderNumber",
+          "customer info": "customerInfo",
+          phone: "phone",
+          "proof id": "proofId",
+          "prod id": "prodId",
+          printer: "printer",
+        };
+        const sectionHeaders = {
+          "proof summary": true,
+          "order summary": true,
+          "▲": true,
+          "▼": true,
+          "▴": true,
+          "▾": true,
+        };
+
+        const fields = {};
+        const lines = String(rawText || "")
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => l.length > 0);
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          const lower = line.toLowerCase();
+          if (sectionHeaders[lower]) continue;
+
+          const sepMatch = line.match(/^([^\t:=]+?)(?:\t+|\s*[:=]\s*)(.+)$/);
+          if (sepMatch) {
+            const kNorm = sepMatch[1].trim().toLowerCase();
+            if (knownKeys[kNorm]) {
+              const fieldName = knownKeys[kNorm];
+              const cleanedVal = unwrapMarkdownValue(sepMatch[2]);
+              if (fields[fieldName] === undefined || fields[fieldName] === "") {
+                fields[fieldName] = cleanedVal;
+              }
+              continue;
+            }
+          }
+
+          if (knownKeys[lower] && i + 1 < lines.length) {
+            const nextLine = lines[i + 1];
+            const nextLower = nextLine.toLowerCase();
+            if (!knownKeys[nextLower] && !sectionHeaders[nextLower]) {
+              const fieldName = knownKeys[lower];
+              const cleanedVal = unwrapMarkdownValue(nextLine);
+              if (fields[fieldName] === undefined || fields[fieldName] === "") {
+                fields[fieldName] = cleanedVal;
+              }
+              i++;
+            }
+          }
+        }
+
+        return fields;
+      }
+
+      function autoFillCleanFirstName(val) {
+        const skipWords = {
+          da: true,
+          qc: true,
+          team: true,
+          there: true,
+          customer: true,
+          first: true,
+          name: true,
+          order: true,
+          minted: true,
+          none: true,
+          na: true,
+          hi: true,
+          hello: true,
+          dear: true,
+          reproof: true,
+          from: true,
+          the: true,
+          info: true,
+        };
+        const withoutEmail = String(val || "")
+          .replace(/\([^)]*@[^)]*\)/g, "")
+          .replace(/<[^>]*@[^>]*>/g, "")
+          .trim();
+        const first = withoutEmail
+          .replace(/^[^A-Za-zÀ-ÖØ-öø-ÿ]+|[^A-Za-zÀ-ÖØ-öø-ÿ'-]+$/g, "")
+          .split(/\s+/)[0];
+        if (!first || first.length < 2 || first.length > 26) return "";
+        if (skipWords[first.toLowerCase()]) return "";
+        if (first === first.toUpperCase() || first === first.toLowerCase()) {
+          return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
+        }
+        return first;
+      }
+
+      function autoFillExtractOrderNumber(text) {
+        const raw = String(text || "");
+        if (!raw.trim()) return "";
+
+        const mLabel = raw.match(
+          /\border\s*(?:number|num|no\.?|id|#)?\s*(?:[:#=\-]\s*|\t+|\r?\n\s*)\[?#?(\d{6,15})\]?\b/i,
+        );
+        if (mLabel) return mLabel[1];
+
+        const mUrl = raw.match(
+          /(?:orders?\/|[?&#](?:order|order_?id|order_?number|orderNumber|o)=)(\d{6,15})\b/i,
+        );
+        if (mUrl) return mUrl[1];
+
+        const mFile = raw.match(
+          /\b(\d{6,15})-[A-Za-z0-9]+-(?:FRONT|YEARLINE|FOLDED|BACKER|LINER|ENVELOPE|RSVP|INSERT|RECEPTION|DETAILS|BELLYBAND|BACK)\b/i,
+        );
+        if (mFile) return mFile[1];
+
+        const mHash = raw.match(/#(\d{7,15})\b/);
+        if (mHash) return mHash[1];
+
+        const scrubbed = raw
+          .replace(
+            /(?:phone|proof\s*id|prod\s*id)\s*(?:[:=\t]\s*|\r?\n\s*)[^\r\n]+/gi,
+            "",
+          )
+          .replace(/\boid=\d+/gi, "")
+          .replace(/\bPROD-\d+/gi, "");
+        const mDigits = scrubbed.match(/\b(\d{8,12})\b/);
+        if (mDigits) return mDigits[1];
+
+        const mPlain = raw.trim().match(/^(\d{6,15})$/);
+        if (mPlain) return mPlain[1];
+
+        return "";
+      }
+
+      function autoFillExtractCustomerName(text) {
+        const raw = String(text || "");
+        if (!raw.trim()) return "";
+
+        const mLabel = raw.match(
+          /(?:^|[\r\n|•·])\s*(?:customer\s*info|customer(?:\s*first)?\s*name|customer|client|buyer|recipient|ship\s*to)\s*(?:[:=\t]\s*|\r?\n\s*)([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'\- ]{1,45})/i,
+        );
+        if (mLabel) {
+          const n = autoFillCleanFirstName(mLabel[1]);
+          if (n) return n;
+        }
+
+        const mGreeting = raw.match(
+          /(?:^|[\r\n|•·\-–—]\s*)(?:hi|hello|dear)\s+([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'-]{1,25})\s*[,!]/im,
+        );
+        if (mGreeting) {
+          const n = autoFillCleanFirstName(mGreeting[1]);
+          if (n) return n;
+        }
+
+        return "";
+      }
+
+      // Extracts URLSearchParams from a query string, hash string, or full URL
+      function parseAutoFillParamsObject(searchParams, targetRole) {
+        const getFirst = (keys) => {
+          for (let i = 0; i < keys.length; i++) {
+            const val = searchParams.get(keys[i]);
+            if (val !== null && String(val).trim() !== "") {
+              return String(val).trim();
+            }
+          }
+          return "";
+        };
+
+        const rawRole = getFirst(["role"]);
+        const resolvedRole = autoFillMatchRole(rawRole);
+        const effRole = resolvedRole || targetRole || currentRole || ROLE_DA;
+
+        const rawTextParam = getFirst(["text", "raw", "paste"]);
+        const base = rawTextParam
+          ? parseAutoFillText(rawTextParam, effRole, true)
+          : {
+              orderNumber: "",
+              productType: "",
+              assignedDA: "",
+              orderStage: "",
+              reason: "",
+              customerName: "",
+              role: "",
+            };
+
+        const rawOrder = getFirst([
+          "order",
+          "orderNumber",
+          "order_number",
+          "orderId",
+          "order_id",
+          "id",
+          "o",
+        ]);
+        const rawProduct = getFirst([
+          "product",
+          "productType",
+          "product_type",
+          "type",
+          "p",
+        ]);
+        const rawDA = getFirst([
+          "da",
+          "daName",
+          "da_name",
+          "assignedDA",
+          "assigned_da",
+          "designer",
+        ]);
+        const rawStage = getFirst([
+          "stage",
+          "orderStage",
+          "order_stage",
+          "s",
+        ]);
+        const rawReason = getFirst([
+          "reason",
+          "rejectionReason",
+          "reproofReason",
+          "r",
+        ]);
+        const rawCustomer = getFirst([
+          "customer",
+          "customerName",
+          "customer_name",
+          "firstName",
+          "first_name",
+          "c",
+        ]);
+
+        if (resolvedRole) base.role = resolvedRole;
+        if (rawOrder) {
+          const digits = rawOrder.replace(/[^0-9]/g, "");
+          if (digits) base.orderNumber = digits;
+        }
+        if (rawProduct) {
+          const prod = autoFillMatchProductType(rawProduct, true);
+          if (prod) base.productType = prod;
+        }
+        if (rawDA) {
+          const da = autoFillMatchDAName(rawDA, "", false);
+          if (da) base.assignedDA = da;
+        }
+        if (rawStage) {
+          const stg = autoFillMatchOrderStage(rawStage, effRole, true);
+          if (stg) base.orderStage = stg;
+        }
+        if (rawReason) {
+          const rsn = autoFillMatchReason(rawReason, effRole, base.orderStage);
+          if (rsn) base.reason = rsn;
+        }
+        if (rawCustomer) {
+          const first = rawCustomer.trim().split(/\s+/)[0];
+          if (first) base.customerName = first;
+        }
+
+        return base;
+      }
+
+      // Main Smart Paste Parser: handles Minted Proof Summary / Order Summary
+      // multi-line blocks, labeled text, Order Summary, Slack messages, filenames,
+      // AND pasted Auto-Fill URLs.
+      function parseAutoFillText(inputText, targetRole, skipUrlCheck) {
+        const text = String(inputText || "").trim();
+        const role = targetRole || currentRole || ROLE_DA;
+        const result = {
+          orderNumber: "",
+          productType: "",
+          assignedDA: "",
+          orderStage: "",
+          reason: "",
+          customerName: "",
+          role: "",
+          portalMeta: null,
+        };
+        if (!text) return result;
+
+        // 1. Parse Minted MBO Proof Summary / Order Summary structured key-value lines first
+        const portal = extractMintedPortalFields(text);
+        const hasPortalBlock = Object.keys(portal).length >= 2;
+        if (hasPortalBlock) {
+          const meta = {};
+          if (portal.sku) meta.sku = portal.sku;
+          if (portal.foilColor) meta.foilColor = portal.foilColor;
+          if (portal.paperCustomization) meta.paper = portal.paperCustomization;
+          if (portal.formatCustomization)
+            meta.format = portal.formatCustomization;
+          if (portal.backerOption) meta.backer = portal.backerOption;
+          if (portal.customerCycles) meta.cycles = portal.customerCycles;
+          if (portal.proofState) meta.proofState = portal.proofState;
+          if (
+            portal.preferredQC &&
+            !/^(?:-|—|none|n\/a)$/i.test(portal.preferredQC)
+          ) {
+            meta.preferredQC = portal.preferredQC;
+          }
+          if (portal.proofId) meta.proofId = portal.proofId;
+          if (Object.keys(meta).length > 0) {
+            result.portalMeta = meta;
+          }
+        }
+
+        // 2. Check if text contains an Auto-Fill URL with query/hash params
+        if (!skipUrlCheck && !hasPortalBlock) {
+          const urlMatch = text.match(/https?:\/\/[^\s)]+|file:\/\/\/[^\s)]+/i);
+          if (urlMatch) {
+            try {
+              const u = new URL(urlMatch[0]);
+              const combined = new URLSearchParams(u.search);
+              if (u.hash && u.hash.indexOf("=") !== -1) {
+                const hashQuery = u.hash.replace(/^#(?:autofill\??)?/, "");
+                const hp = new URLSearchParams(hashQuery);
+                hp.forEach((v, k) => {
+                  if (!combined.has(k)) combined.set(k, v);
+                });
+              }
+              const fromUrl = parseAutoFillParamsObject(combined, role);
+              Object.keys(fromUrl).forEach((k) => {
+                if (fromUrl[k]) result[k] = fromUrl[k];
+              });
+            } catch (_e) {}
+          }
+        }
+
+        const effRole = result.role || role;
+
+        // 3. Apply structured Minted portal fields with highest priority
+        if (!result.orderNumber && portal.orderNumber) {
+          const ordDigits = String(portal.orderNumber).replace(/[^0-9]/g, "");
+          if (ordDigits.length >= 6) result.orderNumber = ordDigits;
+        }
+
+        if (!result.productType) {
+          const portalProdRaw = portal.skillGroup || portal.queue || "";
+          if (portalProdRaw) {
+            result.productType = autoFillMatchProductType(portalProdRaw, true);
+          }
+        }
+
+        const hasExplicitPreferredDA = portal.preferredDA !== undefined;
+        if (!result.assignedDA && portal.preferredDA) {
+          result.assignedDA = autoFillMatchDAName(portal.preferredDA, "", false);
+        }
+
+        if (!result.orderStage) {
+          if (portal.proofState) {
+            const fromState = autoFillMatchOrderStage(
+              portal.proofState,
+              effRole,
+              false,
+            );
+            if (fromState) result.orderStage = fromState;
+          }
+          if (!result.orderStage && portal.customerCycles !== undefined) {
+            const cycMatch = String(portal.customerCycles).match(/(\d+)/);
+            if (cycMatch) {
+              const cycNum = parseInt(cycMatch[1], 10);
+              if (cycNum <= 1) {
+                result.orderStage = "New Order";
+              } else if (cycNum >= 2) {
+                result.orderStage =
+                  effRole === ROLE_QC
+                    ? QC_STAGE_CUSTOMER_REPROOF
+                    : DA_STAGE_CUSTOMER_REPROOF;
+              }
+            }
+          }
+        }
+
+        if (!result.customerName && portal.customerInfo) {
+          result.customerName = autoFillCleanFirstName(portal.customerInfo);
+        }
+
+        // 4. Extract generic inline labeled key:value lines for Slack / Summary / custom pastes
+        const extractLabeled = (labelPattern) => {
+          const re = new RegExp(
+            "(?:^|[\\r\\n|•·])\\s*(?:" +
+              labelPattern +
+              ")\\s*[:=\\-]\\s*([^\\r\\n|]+)",
+            "i",
+          );
+          const m = text.match(re);
+          return m ? m[1].trim() : "";
+        };
+
+        if (!result.orderNumber) {
+          result.orderNumber = autoFillExtractOrderNumber(text);
+        }
+
+        const labeledRole = extractLabeled("role");
+        if (!result.role && labeledRole) {
+          result.role = autoFillMatchRole(labeledRole);
+        }
+
+        const labeledProduct = extractLabeled(
+          "skill\\s*group|queue|product\\s*type|product|card\\s*type|print\\s*type|category|line",
+        );
+        if (!result.productType) {
+          if (labeledProduct) {
+            result.productType = autoFillMatchProductType(labeledProduct, true);
+          }
+          if (!result.productType) {
+            result.productType = autoFillMatchProductType(text, false);
+          }
+        }
+
+        const labeledDA = extractLabeled(
+          "preferred\\s*da|da\\s*name|assigned\\s*da|design\\s*associate|(?<!brand\\/)designer|da",
+        );
+        if (!result.assignedDA) {
+          result.assignedDA = autoFillMatchDAName(
+            labeledDA,
+            text,
+            !hasExplicitPreferredDA,
+          );
+        }
+
+        const labeledStage = extractLabeled(
+          "order\\s*stage|stage|round|proof\\s*stage|status",
+        );
+        if (!result.orderStage) {
+          if (labeledStage) {
+            result.orderStage = autoFillMatchOrderStage(
+              labeledStage,
+              result.role || effRole,
+              true,
+            );
+          }
+          if (!result.orderStage) {
+            result.orderStage = autoFillMatchOrderStage(
+              text,
+              result.role || effRole,
+              false,
+            );
+          }
+        }
+
+        const labeledReason = extractLabeled(
+          "rejection\\s*reason|reproof\\s*reason|reason|issue",
+        );
+        if (!result.reason && labeledReason) {
+          result.reason = autoFillMatchReason(
+            labeledReason,
+            result.role || effRole,
+            result.orderStage,
+          );
+        }
+        if (!result.reason && result.orderStage) {
+          const cfg = getReasonConfig(result.role || effRole, result.orderStage);
+          if (cfg) {
+            const normText = normalizeAutoFillStr(text);
+            if (cfg.list === CUSTOMER_REPROOF_REASONS) {
+              if (/\bminted\s*fault\b/i.test(text)) {
+                result.reason = "Minted Fault";
+              }
+            } else {
+              let bestMatch = "";
+              cfg.list.forEach((reason) => {
+                const rNorm = normalizeAutoFillStr(reason);
+                const esc = rNorm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                if (
+                  new RegExp("(^|[^a-z0-9])" + esc + "($|[^a-z0-9])").test(
+                    normText,
+                  ) &&
+                  rNorm.length > bestMatch.length
+                ) {
+                  bestMatch = reason;
+                }
+              });
+              if (bestMatch) result.reason = bestMatch;
+            }
+          }
+        }
+
+        if (!result.customerName) {
+          result.customerName = autoFillExtractCustomerName(text);
+        }
+
+        return result;
+      }
+
+      function countAutoFillDetectedFields(data) {
+        if (!data) return 0;
+        let n = 0;
+        if (data.orderNumber) n++;
+        if (data.productType) n++;
+        if (data.assignedDA) n++;
+        if (data.orderStage) n++;
+        if (data.reason) n++;
+        if (data.customerName) n++;
+        return n;
+      }
+
+      function applyAutoFillData(data, options) {
+        if (!data) return [];
+        const opts = Object.assign(
+          {
+            sourceLabel: "Auto-Fill",
+            resetChecklistOnOrderChange: true,
+            switchToLogView: false,
+          },
+          options || {},
+        );
+
+        const filledSummary = [];
+
+        if (
+          data.role &&
+          data.role !== currentRole &&
+          currentUser &&
+          (data.role === ROLE_DA || data.role === ROLE_QC)
+        ) {
+          switchRoleQuickly(data.role);
+          filledSummary.push("Role: " + data.role);
+        }
+
+        const orderInput = document.getElementById("orderNumberInput");
+        const prevOrder = orderInput ? orderInput.value.trim() : "";
+        const incomingOrder = String(data.orderNumber || "")
+          .replace(/[^0-9]/g, "")
+          .trim();
+
+        if (
+          opts.resetChecklistOnOrderChange &&
+          incomingOrder &&
+          prevOrder &&
+          incomingOrder !== prevOrder
+        ) {
+          checklistState = {};
+          reloadChecklist(false);
+        }
+
+        if (incomingOrder && orderInput) {
+          orderInput.value = incomingOrder;
+          pulseAndFocusElement(document.getElementById("orderNumberField"));
+          filledSummary.push("Order #" + incomingOrder);
+        }
+
+        if (data.productType) {
+          const matchedProd = autoFillMatchProductType(data.productType, true);
+          const prodSelect = document.getElementById("productTypeSelect");
+          if (matchedProd && prodSelect) {
+            prodSelect.value = matchedProd;
+            if (currentRole === ROLE_QC) {
+              reloadChecklist(true);
+            }
+            pulseAndFocusElement(document.getElementById("productTypeField"));
+            filledSummary.push(matchedProd);
+          }
+        }
+
+        if (data.assignedDA) {
+          const matchedDA = autoFillMatchDAName(data.assignedDA, "", false);
+          if (matchedDA) {
+            const daSearch = document.getElementById("assignedDASearch");
+            if (daSearch) daSearch.value = "";
+            renderAssignedDAOptions("", matchedDA);
+            if (currentRole === ROLE_QC) {
+              pulseAndFocusElement(document.getElementById("assignedDAField"));
+            }
+            filledSummary.push("DA: " + matchedDA);
+          }
+        }
+
+        let appliedStage = "";
+        if (data.orderStage) {
+          appliedStage = autoFillMatchOrderStage(
+            data.orderStage,
+            currentRole,
+            true,
+          );
+          if (appliedStage) {
+            selectOrderStage(appliedStage);
+            pulseAndFocusElement(document.getElementById("orderStageField"));
+            filledSummary.push(appliedStage);
+          }
+        }
+
+        if (data.reason) {
+          const effStage =
+            appliedStage || document.getElementById("orderStageSelect").value;
+          const cfg = getReasonConfig(currentRole, effStage);
+          if (cfg) {
+            const matchedReason = autoFillMatchReason(
+              data.reason,
+              currentRole,
+              effStage,
+            );
+            if (matchedReason && cfg.list.indexOf(matchedReason) !== -1) {
+              updateReasonField(matchedReason);
+              pulseAndFocusElement(document.getElementById("reasonField"));
+              filledSummary.push("Reason: " + matchedReason);
+            }
+          }
+        }
+
+        if (data.customerName) {
+          const cleanCust = String(data.customerName).trim().split(/\s+/)[0];
+          if (cleanCust) {
+            const qcNameEl = document.getElementById("qcCustomerNameInput");
+            const guideNameEl = document.getElementById("noteCustomerNameInput");
+            if (qcNameEl) qcNameEl.value = cleanCust;
+            if (guideNameEl) guideNameEl.value = cleanCust;
+            qcAutoNoteUserEdited = false;
+            updateQcAutoNote(true);
+            filledSummary.push("Customer: " + cleanCust);
+          }
+        }
+
+        saveActiveDraft();
+        updateSubmitEnabled();
+        syncSubmitBarPadding();
+
+        if (opts.switchToLogView && typeof switchView === "function") {
+          switchView("log");
+        }
+
+        if (filledSummary.length > 0 && typeof showCompareToast === "function") {
+          showCompareToast(
+            "⚡ " + opts.sourceLabel + ": " + filledSummary.join(" · "),
+          );
+        }
+
+        return filledSummary;
+      }
+
+      // ---- URL Query Parameter & Hash Auto-Fill (Option 4) ----
+      function readIncomingUrlAutoFillData() {
+        try {
+          const combined = new URLSearchParams(window.location.search || "");
+          const hash = window.location.hash || "";
+          if (hash && hash.indexOf("=") !== -1) {
+            const hashQuery = hash.replace(/^#(?:autofill\??)?/, "");
+            const hp = new URLSearchParams(hashQuery);
+            hp.forEach((v, k) => {
+              if (!combined.has(k)) combined.set(k, v);
+            });
+          }
+          if (Array.from(combined.keys()).length === 0) return null;
+
+          const parsed = parseAutoFillParamsObject(combined, currentRole);
+          if (countAutoFillDetectedFields(parsed) === 0 && !parsed.role) {
+            return null;
+          }
+          return parsed;
+        } catch (e) {
+          console.warn("URL Auto-Fill parse warning:", e);
+          return null;
+        }
+      }
+
+      function clearUrlAutoFillQuery() {
+        try {
+          if (
+            window.history &&
+            typeof window.history.replaceState === "function"
+          ) {
+            const cleanUrl = window.location.href.split("?")[0].split("#")[0];
+            window.history.replaceState(null, "", cleanUrl);
+          }
+        } catch (_e) {}
+      }
+
+      function capturePendingUrlAutoFillBeforeIdentity() {
+        const incoming = readIncomingUrlAutoFillData();
+        if (!incoming) return;
+        pendingUrlAutoFillData = incoming;
+        if (
+          incoming.role &&
+          (incoming.role === ROLE_DA || incoming.role === ROLE_QC)
+        ) {
+          pendingRole = incoming.role;
+          if (typeof setRoleButtonState === "function") {
+            setRoleButtonState(pendingRole);
+          }
+        }
+        clearUrlAutoFillQuery();
+      }
+
+      function processIncomingUrlAutoFill() {
+        const incoming = readIncomingUrlAutoFillData();
+        if (!incoming) return;
+        applyAutoFillData(incoming, {
+          sourceLabel: "URL Auto-Fill",
+          resetChecklistOnOrderChange: true,
+          switchToLogView: true,
+        });
+        clearUrlAutoFillQuery();
+      }
+
+      // ---- Bookmarklet & Shareable Auto-Fill URL Builder ----
+      function loadAutoFillPrefs() {
+        try {
+          const raw = localStorage.getItem(LS_KEY_AUTOFILL_PREFS);
+          return raw ? JSON.parse(raw) : {};
+        } catch (_e) {
+          return {};
+        }
+      }
+
+      function saveAutoFillPrefs(patch) {
+        try {
+          const next = Object.assign(loadAutoFillPrefs(), patch || {});
+          localStorage.setItem(LS_KEY_AUTOFILL_PREFS, JSON.stringify(next));
+        } catch (_e) {}
+      }
+
+      function getCurrentBaseAppUrl() {
+        return window.location.href.split("?")[0].split("#")[0];
+      }
+
+      function buildBookmarkletSource(targetUrl) {
+        const cleanTarget = String(targetUrl || "").trim();
+        const isHttp = /^https?:\/\//i.test(cleanTarget);
+        const safeTargetLiteral = JSON.stringify(cleanTarget);
+
+        const body =
+          "(function(){" +
+          "var sel=(window.getSelection?String(window.getSelection()):'').trim();" +
+          "var txt=(sel?sel+'\\n':'')+(document.body?document.body.innerText:'');" +
+          "var href=location.href||'';" +
+          "function gv(lbl){var re=new RegExp('(?:^|[\\\\r\\\\n])\\\\s*(?:'+lbl+')\\\\s*(?:[:=\\\\t]\\\\s*|\\\\r?\\\\n\\\\s*)([^\\\\r\\\\n]+)','i');var m=txt.match(re);if(!m)return '';var v=m[1].trim();var ml=v.match(/^\\[([^\\]]+)\\]\\([^)]+\\)$/);return ml?ml[1].trim():v;}" +
+          "var ord=(gv('order\\\\s*number')||'').replace(/[^0-9]/g,'');" +
+          "if(ord.length<6){var m=href.match(/(?:orders?\\/|[?&](?:order|order_?id|order_?number)=)(\\d{6,15})/i);ord=m?m[1]:'';}" +
+          "if(!ord){var m2=txt.match(/\\border\\s*(?:number|num|no\\.?|id|#)?\\s*[:#=\\-]\\s*#?(\\d{6,15})\\b/i);if(m2)ord=m2[1];}" +
+          "if(!ord){var sc=txt.replace(/(?:phone|proof\\s*id|prod\\s*id)\\s*(?:[:=\\t]\\s*|\\r?\\n\\s*)[^\\r\\n]+/gi,'').replace(/\\boid=\\d+/gi,'');var m3=sc.match(/#(\\d{7,15})\\b/)||sc.match(/\\b(\\d{9,11})\\b/);if(m3)ord=m3[1];}" +
+          "var prod=gv('skill\\\\s*group')||gv('queue')||'';" +
+          "if(!prod){var pr=[[/custom[\\s-]*foil[\\s-]*text|\\bcft\\b|foil[\\s-]*text/i,'Custom Foil Text'],[/photo[\\s-]*letterpress/i,'Photo Letterpress'],[/standard[\\s-]*letterpress|wedding[\\s-]*letterpress|letterpress|blind[\\s-]*deboss/i,'Standard Letterpress'],[/foil[\\s-]*pressed|real[\\s-]*foil|foil[\\s-]*stamped|\\bfoil\\b/i,'Foil Pressed'],[/photo[\\s-]*mount|photomount/i,'Photo Mount'],[/photo[\\s-]*art[\\s-]*prints?|art[\\s-]*prints?/i,'Photo Art Prints'],[/standard[\\s-]*vellum|\\bvellum\\b/i,'Standard Vellum'],[/sub[\\s-]*wedding/i,'Sub-Wedding'],[/low[\\s-]*atv/i,'Low ATV'],[/\\bmemorial\\b/i,'Memorial']];for(var i=0;i<pr.length;i++){if(pr[i][0].test(txt)){prod=pr[i][1];break;}}}" +
+          "var da=gv('preferred\\\\s*da|assigned\\\\s*da|da\\\\s*name|design\\\\s*associate')||'';" +
+          "if(/^(?:-|—|–|none|n\\/a|na|unassigned)$/i.test(da))da='';" +
+          "var stg='';var ps=gv('proof\\\\s*state');var cyc=gv('customer\\\\s*cycles?');var cm=cyc.match(/(\\d+)/);" +
+          "if(/reproof\\s*from\\s*qc|qc\\s*reproof|revision\\s*needed|reject/i.test(ps))stg='Reproof from QC';" +
+          "else if(/reproof\\s*from\\s*(?:the\\s*)?customer|customer\\s*reproof/i.test(ps))stg='Reproof from the customer';" +
+          "else if(cm){stg=parseInt(cm[1],10)<=1?'New Order':'Reproof from the customer';}" +
+          "else if(/reproof\\s*from\\s*(?:the\\s*)?customer|customer\\s*reproof/i.test(txt))stg='Reproof from the customer';" +
+          "else if(/reproof\\s*from\\s*qc|qc\\s*reproof|revision\\s*needed/i.test(txt))stg='Reproof from QC';" +
+          "else if(/\\bnew\\s*order\\b/i.test(txt))stg='New Order';" +
+          "var custRaw=gv('customer\\\\s*info|customer(?:\\\\s*first)?\\\\s*name|customer|client|buyer|ship\\\\s*to')||'';" +
+          "var cust=custRaw.replace(/\\([^)]*@[^)]*\\)/g,'').trim().split(/\\s+/)[0]||'';" +
+          "if(cust&&(cust===cust.toLowerCase()||cust===cust.toUpperCase()))cust=cust.charAt(0).toUpperCase()+cust.slice(1).toLowerCase();" +
+          (isHttp
+            ? "var p=new URLSearchParams();" +
+              "if(ord)p.set('order',ord);" +
+              "if(prod)p.set('product',prod);" +
+              "if(da)p.set('da',da);" +
+              "if(stg)p.set('stage',stg);" +
+              "if(cust)p.set('customer',cust);" +
+              "var u=" +
+              safeTargetLiteral +
+              "+(p.toString()?'?'+p.toString():'');" +
+              "window.open(u,'minted_checklist_tracker');"
+            : "var lines=[];" +
+              "if(ord)lines.push('Order #: '+ord);" +
+              "if(prod)lines.push('Product Type: '+prod);" +
+              "if(da)lines.push('DA Name: '+da);" +
+              "if(stg)lines.push('Order Stage: '+stg);" +
+              "if(cust)lines.push('Customer Name: '+cust);" +
+              "if(!lines.length)lines.push(sel||txt.slice(0,500));" +
+              "var out=lines.join('\\n');" +
+              "function showMsg(t){var d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;bottom:18px;right:18px;z-index:2147483647;background:#22221f;color:#fff;padding:10px 14px;border-radius:6px;font:600 13px/1.4 Inter,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);';document.body.appendChild(d);setTimeout(function(){d.remove();},3600);}" +
+              "if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(out).then(function(){showMsg('Copied Minted Auto-Fill'+(ord?' (Order #'+ord+')':'')+' — paste in Checklist!');}).catch(function(){prompt('Copy and paste into Minted Checklist Auto-Fill:',out);});}" +
+              "else{prompt('Copy and paste into Minted Checklist Auto-Fill:',out);}") +
+          "})();";
+
+        return "javascript:" + body;
+      }
+
+      function buildShareableAutoFillUrl(baseUrl) {
+        const cleanBase = (baseUrl || getCurrentBaseAppUrl())
+          .split("?")[0]
+          .split("#")[0];
+        const d = getDockOrderSummaryData();
+        const params = new URLSearchParams();
+        if (d.orderNumber) params.set("order", d.orderNumber);
+        if (d.productType) params.set("product", d.productType);
+        if (d.assignedDA) params.set("da", d.assignedDA);
+        if (d.orderStage) params.set("stage", d.orderStage);
+        if (d.reason) params.set("reason", d.reason);
+        const custName = (
+          document.getElementById("qcCustomerNameInput")?.value ||
+          document.getElementById("noteCustomerNameInput")?.value ||
+          ""
+        ).trim();
+        if (custName) params.set("customer", custName);
+        if (currentRole) params.set("role", currentRole);
+
+        const qs = params.toString();
+        if (!qs) {
+          return (
+            cleanBase +
+            "?order=1455631541&product=Foil+Pressed&stage=New+Order&customer=Sarah"
+          );
+        }
+        return cleanBase + "?" + qs;
+      }
+
+      function refreshBookmarkletAndUrlUI() {
+        const urlInput = document.getElementById("bookmarkletTargetUrlInput");
+        const noticeEl = document.getElementById("bookmarkletModeNotice");
+        const linkEl = document.getElementById("bookmarkletDragLink");
+        const shareInput = document.getElementById("autoFillShareUrlInput");
+        if (!urlInput || !linkEl) return;
+
+        const targetUrl = (urlInput.value || getCurrentBaseAppUrl()).trim();
+        const isHttp = /^https?:\/\//i.test(targetUrl);
+
+        linkEl.setAttribute("href", buildBookmarkletSource(targetUrl));
+
+        if (noticeEl) {
+          if (isHttp) {
+            noticeEl.classList.remove("bridge-mode");
+            noticeEl.innerHTML =
+              "<strong>✓ Direct Launch Mode (http/https):</strong> Clicking the bookmarklet on a Minted page opens/focuses this checklist tab with Order Details automatically filled via URL parameters.";
+          } else {
+            noticeEl.classList.add("bridge-mode");
+            noticeEl.innerHTML =
+              "<strong>📋 Clipboard Bridge Mode (local file://):</strong> Browsers block websites from opening local <code>file://</code> tabs directly. Clicking the bookmarklet on Minted scrapes the order and copies a structured auto-fill block to your clipboard — then click <strong>📋 Paste &amp; Fill</strong> in the dock (or press <code>Ctrl+V</code> in Smart Paste). <em>Tip: Paste a hosted <code>https://</code> or <code>http://localhost</code> URL above to switch to Direct Launch Mode.</em>";
+          }
+        }
+
+        if (shareInput) {
+          shareInput.value = buildShareableAutoFillUrl(targetUrl);
+        }
+      }
+
+      // ---- Smart Paste Modal UI ----
+      function renderAutoFillPreview(parsed) {
+        const grid = document.getElementById("autoFillPreviewGrid");
+        const applyBtn = document.getElementById("applyAutoFillBtn");
+        const statusEl = document.getElementById("autoFillPasteStatus");
+        if (!grid) return;
+
+        autoFillCurrentParsed = parsed;
+        const fields = [
+          { label: "Order #", val: parsed ? parsed.orderNumber : "" },
+          { label: "Product Type", val: parsed ? parsed.productType : "" },
+          { label: "DA Name", val: parsed ? parsed.assignedDA : "" },
+          { label: "Order Stage", val: parsed ? parsed.orderStage : "" },
+          { label: "Reason", val: parsed ? parsed.reason : "" },
+          { label: "Customer Name", val: parsed ? parsed.customerName : "" },
+        ];
+
+        grid.innerHTML = fields
+          .map((f) => {
+            const hasVal = Boolean(f.val);
+            return (
+              '<div class="autofill-preview-item' +
+              (hasVal ? " detected" : "") +
+              '">' +
+              '<span class="autofill-preview-label">' +
+              (hasVal ? "✓ " : "") +
+              escapeHTML(f.label) +
+              "</span>" +
+              '<span class="autofill-preview-value" title="' +
+              escapeHTML(f.val || "Not detected") +
+              '">' +
+              escapeHTML(f.val || "Not detected") +
+              "</span>" +
+              "</div>"
+            );
+          })
+          .join("");
+
+        const metaStrip = document.getElementById("autoFillMetaStrip");
+        if (metaStrip) {
+          const meta = parsed && parsed.portalMeta ? parsed.portalMeta : null;
+          const chips = [];
+          if (meta) {
+            if (meta.sku)
+              chips.push("SKU: <strong>" + escapeHTML(meta.sku) + "</strong>");
+            if (meta.foilColor)
+              chips.push(
+                "Foil: <strong>" + escapeHTML(meta.foilColor) + "</strong>",
+              );
+            if (meta.format)
+              chips.push(
+                "Format: <strong>" + escapeHTML(meta.format) + "</strong>",
+              );
+            if (meta.backer)
+              chips.push(
+                "Backer: <strong>" + escapeHTML(meta.backer) + "</strong>",
+              );
+            if (meta.cycles)
+              chips.push(
+                "Cycles: <strong>" + escapeHTML(meta.cycles) + "</strong>",
+              );
+            if (meta.preferredQC)
+              chips.push(
+                "Preferred QC: <strong>" +
+                  escapeHTML(meta.preferredQC) +
+                  "</strong>",
+              );
+          }
+          if (chips.length > 0) {
+            metaStrip.innerHTML = chips
+              .map((c) => '<span class="autofill-meta-chip">' + c + "</span>")
+              .join("");
+            metaStrip.classList.add("active");
+          } else {
+            metaStrip.innerHTML = "";
+            metaStrip.classList.remove("active");
+          }
+        }
+
+        const count = countAutoFillDetectedFields(parsed);
+        if (applyBtn) applyBtn.disabled = count === 0;
+        if (statusEl) {
+          if (count > 0) {
+            statusEl.innerHTML =
+              '<strong style="color:var(--pass);">✓ ' +
+              count +
+              " field" +
+              (count === 1 ? "" : "s") +
+              " detected</strong> — click Apply or press <kbd>Ctrl+Enter</kbd>.";
+          } else {
+            statusEl.textContent =
+              "Paste order text, Slack message, filename, or Auto-Fill URL above.";
+          }
+        }
+      }
+
+      function switchAutoFillTab(tabName) {
+        const isPaste = tabName !== "bookmarklet";
+        const tabPaste = document.getElementById("autoFillTabPaste");
+        const tabBm = document.getElementById("autoFillTabBookmarklet");
+        const panePaste = document.getElementById("autoFillPanePaste");
+        const paneBm = document.getElementById("autoFillPaneBookmarklet");
+
+        if (tabPaste) {
+          tabPaste.classList.toggle("active", isPaste);
+          tabPaste.setAttribute("aria-selected", isPaste ? "true" : "false");
+        }
+        if (tabBm) {
+          tabBm.classList.toggle("active", !isPaste);
+          tabBm.setAttribute("aria-selected", !isPaste ? "true" : "false");
+        }
+        if (panePaste) panePaste.classList.toggle("active", isPaste);
+        if (paneBm) paneBm.classList.toggle("active", !isPaste);
+
+        if (!isPaste) {
+          refreshBookmarkletAndUrlUI();
+        }
+      }
+
+      function openAutoFillModal(initialTab) {
+        const overlay = document.getElementById("autoFillOverlay");
+        if (!overlay) return;
+        overlay.classList.remove("hidden");
+        switchAutoFillTab(initialTab || "bookmarklet");
+
+        const pasteInput = document.getElementById("autoFillPasteInput");
+        if (pasteInput) {
+          renderAutoFillPreview(parseAutoFillText(pasteInput.value, currentRole));
+          if (initialTab === "paste") {
+            setTimeout(() => pasteInput.focus(), 40);
+          }
+        }
+        refreshBookmarkletAndUrlUI();
+      }
+
+      function closeAutoFillModal() {
+        const overlay = document.getElementById("autoFillOverlay");
+        if (overlay) overlay.classList.add("hidden");
+      }
+
+      async function readClipboardAndAutoFill(applyImmediately) {
+        const pasteInput = document.getElementById("autoFillPasteInput");
+        if (!navigator.clipboard || !navigator.clipboard.readText) {
+          if (pasteInput) pasteInput.focus();
+          if (typeof showCompareToast === "function") {
+            showCompareToast("Press Ctrl+V (or Cmd+V) inside the paste box.");
+          }
+          return;
+        }
+        try {
+          const clipText = await navigator.clipboard.readText();
+          if (!clipText || !clipText.trim()) {
+            if (typeof showCompareToast === "function") {
+              showCompareToast("Clipboard is empty — copy order text first.");
+            }
+            return;
+          }
+          if (pasteInput) pasteInput.value = clipText;
+          const parsed = parseAutoFillText(clipText, currentRole);
+          renderAutoFillPreview(parsed);
+
+          if (applyImmediately) {
+            if (countAutoFillDetectedFields(parsed) > 0) {
+              const resetCb = document.getElementById("autoFillResetChecklistCb");
+              applyAutoFillData(parsed, {
+                sourceLabel: "Smart Paste",
+                resetChecklistOnOrderChange: resetCb ? resetCb.checked : true,
+              });
+              closeAutoFillModal();
+            } else if (typeof showCompareToast === "function") {
+              showCompareToast(
+                "No recognizable order fields found in clipboard text.",
+              );
+            }
+          }
+        } catch (_err) {
+          if (pasteInput) pasteInput.focus();
+          if (typeof showCompareToast === "function") {
+            showCompareToast(
+              "Clipboard permission needed — press Ctrl+V into the box below.",
+            );
+          }
+        }
+      }
+
+      function initAutoFillModule() {
+        const prefs = loadAutoFillPrefs();
+
+        const resetCb = document.getElementById("autoFillResetChecklistCb");
+        if (resetCb) {
+          if (typeof prefs.resetChecklistOnOrderChange === "boolean") {
+            resetCb.checked = prefs.resetChecklistOnOrderChange;
+          }
+          resetCb.addEventListener("change", () => {
+            saveAutoFillPrefs({ resetChecklistOnOrderChange: resetCb.checked });
+          });
+        }
+
+        const bmUrlInput = document.getElementById("bookmarkletTargetUrlInput");
+        if (bmUrlInput) {
+          bmUrlInput.value = prefs.bookmarkletTargetUrl || getCurrentBaseAppUrl();
+          bmUrlInput.addEventListener("input", () => {
+            saveAutoFillPrefs({ bookmarkletTargetUrl: bmUrlInput.value.trim() });
+            refreshBookmarkletAndUrlUI();
+          });
+        }
+
+        document
+          .getElementById("resetBookmarkletUrlBtn")
+          ?.addEventListener("click", () => {
+            const cur = getCurrentBaseAppUrl();
+            if (bmUrlInput) bmUrlInput.value = cur;
+            saveAutoFillPrefs({ bookmarkletTargetUrl: "" });
+            refreshBookmarkletAndUrlUI();
+          });
+
+        document
+          .getElementById("openAutoFillBtn")
+          ?.addEventListener("click", () => openAutoFillModal("bookmarklet"));
+        document
+          .getElementById("closeAutoFillBtn")
+          ?.addEventListener("click", closeAutoFillModal);
+
+        // Inline Smart Paste directly inside sticky #submitBar dock
+        const updateDockSmartPasteMeta = (parsed, filledList) => {
+          const metaEl = document.getElementById("dockSmartPasteMeta");
+          if (!metaEl) return;
+          const chips = [];
+          if (filledList && filledList.length > 0) {
+            chips.push(
+              '<span class="meta-ok">✓ Auto-filled ' +
+                filledList.length +
+                " field" +
+                (filledList.length === 1 ? "" : "s") +
+                "</span>",
+            );
+          }
+          const meta = parsed && parsed.portalMeta ? parsed.portalMeta : null;
+          if (meta) {
+            if (meta.sku)
+              chips.push(
+                '<span class="autofill-meta-chip">SKU: <strong>' +
+                  escapeHTML(meta.sku) +
+                  "</strong></span>",
+              );
+            if (meta.foilColor)
+              chips.push(
+                '<span class="autofill-meta-chip">Foil: <strong>' +
+                  escapeHTML(meta.foilColor) +
+                  "</strong></span>",
+              );
+            if (meta.format)
+              chips.push(
+                '<span class="autofill-meta-chip">Format: <strong>' +
+                  escapeHTML(meta.format) +
+                  "</strong></span>",
+              );
+            if (meta.cycles)
+              chips.push(
+                '<span class="autofill-meta-chip">Cycles: <strong>' +
+                  escapeHTML(meta.cycles) +
+                  "</strong></span>",
+              );
+            if (meta.preferredQC)
+              chips.push(
+                '<span class="autofill-meta-chip">Pref QC: <strong>' +
+                  escapeHTML(meta.preferredQC) +
+                  "</strong></span>",
+              );
+          }
+          if (chips.length > 0) {
+            metaEl.innerHTML = chips.join("");
+            metaEl.classList.add("active");
+          } else {
+            metaEl.innerHTML = "";
+            metaEl.classList.remove("active");
+          }
+          syncSubmitBarPadding();
+        };
+
+        const runDockSmartPasteText = (rawText, sourceLabel) => {
+          const text = String(rawText || "").trim();
+          if (!text) return false;
+          const modalPaste = document.getElementById("autoFillPasteInput");
+          if (modalPaste) modalPaste.value = text;
+          const parsed = parseAutoFillText(text, currentRole);
+          renderAutoFillPreview(parsed);
+
+          if (countAutoFillDetectedFields(parsed) > 0) {
+            const cb = document.getElementById("autoFillResetChecklistCb");
+            const filled = applyAutoFillData(parsed, {
+              sourceLabel: sourceLabel || "Smart Paste",
+              resetChecklistOnOrderChange: cb ? cb.checked : true,
+            });
+            updateDockSmartPasteMeta(parsed, filled);
+            const dockInp = document.getElementById("dockSmartPasteInput");
+            if (dockInp) dockInp.value = "";
+            return true;
+          }
+          if (typeof showCompareToast === "function") {
+            showCompareToast(
+              "No recognizable order fields found — copy the full Proof/Order Summary.",
+            );
+          }
+          return false;
+        };
+
+        const dockPasteInput = document.getElementById("dockSmartPasteInput");
+        if (dockPasteInput) {
+          dockPasteInput.addEventListener("paste", (e) => {
+            const clip =
+              (e.clipboardData || window.clipboardData)?.getData("text") || "";
+            if (!clip.trim()) return;
+            e.preventDefault();
+            runDockSmartPasteText(clip, "Smart Paste");
+          });
+          dockPasteInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              runDockSmartPasteText(dockPasteInput.value, "Smart Paste");
+            }
+          });
+        }
+
+        const dockQuickPasteBtn = document.getElementById("dockQuickPasteBtn");
+        if (dockQuickPasteBtn) {
+          dockQuickPasteBtn.addEventListener("click", async () => {
+            if (!navigator.clipboard || !navigator.clipboard.readText) {
+              if (dockPasteInput) dockPasteInput.focus();
+              if (typeof showCompareToast === "function") {
+                showCompareToast(
+                  "Click in the Smart Paste box and press Ctrl+V (or Cmd+V).",
+                );
+              }
+              return;
+            }
+            try {
+              const clipText = await navigator.clipboard.readText();
+              if (!clipText || !clipText.trim()) {
+                if (typeof showCompareToast === "function") {
+                  showCompareToast("Clipboard is empty — copy order text first.");
+                }
+                return;
+              }
+              runDockSmartPasteText(clipText, "Smart Paste");
+            } catch (_err) {
+              if (dockPasteInput) dockPasteInput.focus();
+              if (typeof showCompareToast === "function") {
+                showCompareToast(
+                  "Clipboard blocked — press Ctrl+V directly inside the Smart Paste box.",
+                );
+              }
+            }
+          });
+        }
+
+        const overlay = document.getElementById("autoFillOverlay");
+        if (overlay) {
+          overlay.addEventListener("click", (e) => {
+            if (e.target === overlay) closeAutoFillModal();
+          });
+        }
+        document.addEventListener("keydown", (e) => {
+          if (
+            e.key === "Escape" &&
+            overlay &&
+            !overlay.classList.contains("hidden")
+          ) {
+            closeAutoFillModal();
+          }
+        });
+
+        document.querySelectorAll("[data-autofill-tab]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            switchAutoFillTab(btn.dataset.autofillTab);
+          });
+        });
+
+        const pasteInput = document.getElementById("autoFillPasteInput");
+        if (pasteInput) {
+          pasteInput.addEventListener("input", () => {
+            renderAutoFillPreview(
+              parseAutoFillText(pasteInput.value, currentRole),
+            );
+          });
+          pasteInput.addEventListener("keydown", (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+              e.preventDefault();
+              document.getElementById("applyAutoFillBtn")?.click();
+            }
+          });
+        }
+
+        document
+          .getElementById("quickClipboardAutoFillBtn")
+          ?.addEventListener("click", () => readClipboardAndAutoFill(true));
+        document
+          .getElementById("pasteIntoAutoFillBtn")
+          ?.addEventListener("click", () => readClipboardAndAutoFill(false));
+        document
+          .getElementById("clearAutoFillPasteBtn")
+          ?.addEventListener("click", () => {
+            if (pasteInput) {
+              pasteInput.value = "";
+              pasteInput.focus();
+            }
+            renderAutoFillPreview(null);
+          });
+
+        document
+          .getElementById("applyAutoFillBtn")
+          ?.addEventListener("click", () => {
+            if (!autoFillCurrentParsed) return;
+            const cb = document.getElementById("autoFillResetChecklistCb");
+            const filled = applyAutoFillData(autoFillCurrentParsed, {
+              sourceLabel: "Smart Paste",
+              resetChecklistOnOrderChange: cb ? cb.checked : true,
+            });
+            updateDockSmartPasteMeta(autoFillCurrentParsed, filled);
+            closeAutoFillModal();
+          });
+
+        document
+          .getElementById("bookmarkletDragLink")
+          ?.addEventListener("click", (e) => {
+            e.preventDefault();
+            if (typeof showCompareToast === "function") {
+              showCompareToast(
+                "Drag '📌 Minted Auto-Fill' to your Bookmarks Bar, or click Copy Bookmarklet Code!",
+              );
+            }
+          });
+
+        document
+          .getElementById("copyBookmarkletCodeBtn")
+          ?.addEventListener("click", () => {
+            const href =
+              document
+                .getElementById("bookmarkletDragLink")
+                ?.getAttribute("href") || "";
+            if (!href) return;
+            const done = () => {
+              if (typeof showCompareToast === "function") {
+                showCompareToast(
+                  "✓ Bookmarklet code copied! Paste it as a new bookmark URL.",
+                );
+              }
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard
+                .writeText(href)
+                .then(done)
+                .catch(() => {
+                  fallbackCopyText(href);
+                  done();
+                });
+            } else {
+              fallbackCopyText(href);
+              done();
+            }
+          });
+
+        document
+          .getElementById("copyAutoFillUrlBtn")
+          ?.addEventListener("click", () => {
+            refreshBookmarkletAndUrlUI();
+            const shareVal =
+              document.getElementById("autoFillShareUrlInput")?.value || "";
+            if (!shareVal) return;
+            const done = () => {
+              if (typeof showCompareToast === "function") {
+                showCompareToast("✓ Auto-Fill URL copied to clipboard!");
+              }
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard
+                .writeText(shareVal)
+                .then(done)
+                .catch(() => {
+                  fallbackCopyText(shareVal);
+                  done();
+                });
+            } else {
+              fallbackCopyText(shareVal);
+              done();
+            }
+          });
+
+        const orderInput = document.getElementById("orderNumberInput");
+        if (orderInput) {
+          orderInput.addEventListener("paste", (e) => {
+            const clip =
+              (e.clipboardData || window.clipboardData)?.getData("text") || "";
+            const trimmed = clip.trim();
+            if (!trimmed || /^\d{1,15}$/.test(trimmed)) return;
+
+            const parsed = parseAutoFillText(trimmed, currentRole);
+            const detectedCount = countAutoFillDetectedFields(parsed);
+            if (detectedCount >= 1) {
+              e.preventDefault();
+              const cb = document.getElementById("autoFillResetChecklistCb");
+              const filled = applyAutoFillData(parsed, {
+                sourceLabel: "Smart Paste",
+                resetChecklistOnOrderChange: cb ? cb.checked : true,
+              });
+              updateDockSmartPasteMeta(parsed, filled);
+            }
+          });
+        }
+
+        window.addEventListener("hashchange", () => {
+          if (currentUser && currentRole) {
+            processIncomingUrlAutoFill();
+          }
+        });
+
+        renderAutoFillPreview(null);
+        refreshBookmarkletAndUrlUI();
+      }
+
       document.addEventListener("DOMContentLoaded", init);
+      document.addEventListener("DOMContentLoaded", initAutoFillModule);
     </script>
   </body>
 </html>
