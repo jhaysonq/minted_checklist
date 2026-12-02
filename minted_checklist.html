@@ -1529,6 +1529,70 @@
         color: #fff;
       }
 
+      table.ledger tr.ledger-row-has-note td {
+        border-bottom: none;
+        padding-bottom: 4px;
+      }
+      table.ledger tr.ledger-note-row td {
+        padding: 0 6px 10px 6px;
+        border-bottom: 1px solid #efeeea;
+      }
+      .ledger-note-box {
+        background: #f9f8f6;
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--accent);
+        border-radius: var(--radius);
+        padding: 8px 10px;
+      }
+      .ledger-note-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      .ledger-note-label {
+        font-family: var(--font-display);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--accent-ink);
+        text-transform: uppercase;
+      }
+      .ledger-note-copy-btn {
+        background: #fff;
+        border: 1px solid var(--accent);
+        color: var(--accent-ink);
+        border-radius: var(--radius);
+        padding: 3px 9px;
+        font-family: var(--font-display);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: all 0.12s ease;
+      }
+      .ledger-note-copy-btn:hover {
+        background: var(--accent);
+        color: #fff;
+      }
+      .ledger-note-copy-btn.copied {
+        background: var(--pass);
+        border-color: var(--pass);
+        color: #fff;
+      }
+      .ledger-note-text {
+        font-family: var(--font-body);
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: var(--ink);
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: 180px;
+        overflow-y: auto;
+      }
+
       .empty-note {
         font-size: 13.5px;
         color: var(--ink-soft);
@@ -5177,6 +5241,7 @@
 
       function saveActiveDraft() {
         if (!currentRole) return;
+        const noteTextarea = document.getElementById("qcAutoNoteTextarea");
         const draft = {
           role: currentRole,
           orderNumber: document.getElementById("orderNumberInput").value,
@@ -5185,6 +5250,10 @@
           orderStage: document.getElementById("orderStageSelect").value,
           reason: document.getElementById("reasonSelect").value,
           checklistState: Object.assign({}, checklistState),
+          qcNote:
+            currentRole === ROLE_QC && noteTextarea ? noteTextarea.value : "",
+          qcNoteUserEdited:
+            currentRole === ROLE_QC ? Boolean(qcAutoNoteUserEdited) : false,
         };
         try {
           localStorage.setItem(LS_KEY_DRAFT, JSON.stringify(draft));
@@ -6382,40 +6451,13 @@
 
         // 1. Primary QC -> DA Revision Note when Order Stage === "Revision Needed"
         if (stage === QC_STAGE_REVISION) {
-          const lines = [daGreeting];
-          lines.push(
-            "Please revise " +
-              orderLabel +
-              (prod ? " (" + prod + ")" : "") +
-              " before we send it to the customer:",
-          );
-          lines.push("");
-          if (reason) {
-            const guidance =
-              QC_REJECTION_GUIDANCE[reason] ||
-              "Please resolve the " + reason + " issue noted during QC.";
-            lines.push("• [" + reason + "] " + guidance);
-          } else {
-            lines.push(
-              "• [Revision Needed] Please review the flagged QC issue(s) and update the proof.",
-            );
-          }
-          if (prod === "Custom Foil Text") {
-            lines.push(
-              "• [CFT Check] Verify id:foil_artwork layer visibility, live text >= 7pt, and Round Join on script strokes.",
-            );
-          } else if (isLetterpress) {
-            lines.push(
-              "• [Letterpress Check] Verify Pantone Uncoated ('U') layer naming, compound/editable groups, overprint, and >= 0.75pt lines.",
-            );
-          } else if (prod === "Photo Mount") {
-            lines.push(
-              '• [Photo Mount Check] Verify photo resolution (>= 240 PPI), foil layer visibility, and 0.225" safety zone.',
-            );
-          }
+          const lines = [
+            "Hello DA,",
+            "",
+            "Sorry to send this back. Please change the following:",
+            "",
+          ];
           if (unchecked.length > 0) {
-            lines.push("");
-            lines.push("Unchecked QC Standards (" + unchecked.length + "):");
             unchecked.slice(0, 12).forEach((u) => {
               lines.push("- [" + u.category + "] " + u.text);
             });
@@ -6426,11 +6468,13 @@
                   " more unchecked item(s).",
               );
             }
+          } else {
+            lines.push("- Changes");
+            lines.push("- Changes");
+            lines.push("- Changes");
           }
           lines.push("");
-          lines.push(
-            "Please save down to Illustrator CS6 (.ai) and re-submit for QC. Thank you!",
-          );
+          lines.push("Thank you!");
 
           notes.push({
             id: "da-revision",
@@ -6850,6 +6894,20 @@
           ? document.getElementById("reasonSelect").value
           : "";
 
+        // Capture the active QC note so it is saved in the Performance tab history
+        const noteTextarea = document.getElementById("qcAutoNoteTextarea");
+        const savedNote =
+          currentRole === ROLE_QC && noteTextarea
+            ? noteTextarea.value.trim()
+            : "";
+        const activeNoteMeta =
+          currentRole === ROLE_QC
+            ? qcAutoNoteCandidates.find((n) => n.id === qcAutoNoteSelectedId) ||
+              qcAutoNoteCandidates[0]
+            : null;
+        const savedNoteLabel =
+          savedNote && activeNoteMeta ? activeNoteMeta.label : "";
+
         // ---- Payload sent to Google Sheets: order/tracking data ONLY ----
         const payload = {
           timestamp: new Date().toISOString(),
@@ -6878,6 +6936,8 @@
               assignedDA: payload.assignedDA,
               orderStage: payload.orderStage,
               reason: payload.reason,
+              note: savedNote,
+              noteLabel: savedNoteLabel,
               status: "Submitted",
               synced: true,
             });
@@ -6901,6 +6961,8 @@
               assignedDA: payload.assignedDA,
               orderStage: payload.orderStage,
               reason: payload.reason,
+              note: savedNote,
+              noteLabel: savedNoteLabel,
               status: "Not Synced",
               synced: false,
             });
@@ -7022,6 +7084,7 @@
         reloadChecklist(false); // rebuilds + resets the checklist for the current role
         clearActiveDraft(); // removes the active draft from localStorage
         updateSubmitEnabled();
+        updateQcAutoNote(true);
       }
 
       /* ================================================================
@@ -7211,8 +7274,13 @@
               escapeHTML(r.localId || "") +
               '" title="Tap to retry sending this order to Google Sheets">NOT SYNCED &middot; &#8635; RETRY</button>';
 
+          const savedNoteText = (r.note || "").trim();
+          const hasNote = savedNoteText.length > 0;
+
           rowsHTML.push(
-            "<tr>" +
+            '<tr' +
+              (hasNote ? ' class="ledger-row-has-note"' : "") +
+              ">" +
               "<td>" +
               time +
               "</td>" +
@@ -7228,6 +7296,29 @@
               "</td>" +
               "</tr>",
           );
+
+          if (hasNote) {
+            const noteHeading = r.noteLabel
+              ? "📝 SAVED NOTE · " + r.noteLabel
+              : "📝 SAVED NOTE";
+            rowsHTML.push(
+              '<tr class="ledger-note-row"><td colspan="4">' +
+                '<div class="ledger-note-box">' +
+                '<div class="ledger-note-head">' +
+                '<span class="ledger-note-label">' +
+                escapeHTML(noteHeading) +
+                "</span>" +
+                '<button type="button" class="ledger-note-copy-btn" data-local-id="' +
+                escapeHTML(r.localId || "") +
+                '" title="Copy saved note to clipboard">📋 Copy Note</button>' +
+                "</div>" +
+                '<div class="ledger-note-text">' +
+                escapeHTML(savedNoteText) +
+                "</div>" +
+                "</div>" +
+                "</td></tr>",
+            );
+          }
         });
 
         wrap.innerHTML =
@@ -7238,6 +7329,46 @@
           rowsHTML.join("") +
           "</tbody>" +
           "</table>";
+
+        const ledgerRecordsById = new Map();
+        history.slice(0, 30).forEach((r) => {
+          if (r && r.localId) ledgerRecordsById.set(r.localId, r);
+        });
+
+        wrap.querySelectorAll(".ledger-note-copy-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.localId;
+            const rec = id ? ledgerRecordsById.get(id) : null;
+            const textToCopy = rec && rec.note ? rec.note.trim() : "";
+            if (!textToCopy) return;
+
+            const onCopied = () => {
+              btn.classList.add("copied");
+              btn.textContent = "✓ Copied!";
+              clearTimeout(btn._copyResetTimer);
+              btn._copyResetTimer = setTimeout(() => {
+                btn.classList.remove("copied");
+                btn.textContent = "📋 Copy Note";
+              }, 1800);
+              if (typeof showCompareToast === "function") {
+                showCompareToast("Saved note copied to clipboard!");
+              }
+            };
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard
+                .writeText(textToCopy)
+                .then(onCopied)
+                .catch(() => {
+                  fallbackCopyText(textToCopy);
+                  onCopied();
+                });
+            } else {
+              fallbackCopyText(textToCopy);
+              onCopied();
+            }
+          });
+        });
 
         wrap.querySelectorAll(".ledger-retry-btn").forEach((btn) => {
           btn.addEventListener("click", () => {
@@ -7292,6 +7423,11 @@
           title: "Reproof Note",
           tag: "NOTE TEMPLATE",
           body: "Hello [First Name],\n\nI reviewed your notes and appreciate your feedback. I made the following changes:\n• A brief summary of request/DA change\n• A brief summary of request/DA change\n• A brief summary of request/DA change\n\nIf everything looks ready, please approve your design for print.",
+        },
+        {
+          title: "Revise-Proof Note (QC to DA)",
+          tag: "REVISION",
+          body: "Hello DA,\n\nSorry to send this back. Please change the following:\n\n- Changes\n- Changes\n- Changes\n\nThank you!",
         },
         {
           title: "Foil Note",
@@ -8093,6 +8229,13 @@
 
         checklistState = Object.assign({}, draft.checklistState || {});
         reloadChecklist(true);
+        if (currentRole === ROLE_QC && draft.qcNoteUserEdited && draft.qcNote) {
+          const noteTextarea = document.getElementById("qcAutoNoteTextarea");
+          if (noteTextarea) {
+            qcAutoNoteUserEdited = true;
+            noteTextarea.value = draft.qcNote;
+          }
+        }
         updateClearButtonState();
         updateSubmitEnabled();
         return true;
@@ -8159,6 +8302,7 @@
         if (qcAutoNoteTextarea) {
           qcAutoNoteTextarea.addEventListener("input", () => {
             qcAutoNoteUserEdited = true;
+            saveActiveDraft();
           });
         }
         const qcCustomerNameInput = document.getElementById(

@@ -16,7 +16,7 @@
  *   9. Hyphenated / Broken Words Across Line Breaks
  *  10. Empty Textboxes Detection & 1-Click Removal
  *  11. Inconsistent Color in Fill & Stroke Detection (Text & Artwork Paths)
- *  12. No Spaces Texts & Concatenated Words (CamelCase, missing spaces after punctuation, joined stationery words)
+ *  12. No Spaces Texts & Concatenated Words (CamelCase, same-case joined words like "ourlives", missing spaces after punctuation)
  *  13. Zip Code (4-digit / missing leading 0), Phone Digits & Website URL Extractor
  *  14. Minimum Font Size Check (6pt standard / 7pt CFT)
  *  15. Script Font Tracking = 0 Check (Auto-fixable!)
@@ -42,6 +42,10 @@
  *  22. Preflight Warning & Alert Override Checklist Dialog prior to CS6 Export
  *  23. Orphan Text Detection (single-word last lines in wrapped paragraphs & manual breaks)
  *  24. Illustrator CS6 (.ai v16) File Version Detection (reads /RoundtripVersion & %%Creator)
+ *  25. Document File Size Limit Check (<= 300 MB)
+ *  26. Minted Logo Visibility & 0.225" Safe Guide Verification (checks all layers incl. Layer 4/5)
+ *  27. Light-Colored Elements Stroke Check (flags unstroked near-white/light elements that may print/knock out)
+ *  28. Text Overlap & Touching Detection (text-to-text and text-to-artwork collisions)
  *
  * HOW TO USE IN ADOBE ILLUSTRATOR:
  *   1. Open your design file (.ai) in Illustrator.
@@ -156,6 +160,10 @@
   var MAX_LETTERPRESS_COLORS = 3;                   // Maximum 3 Pantone spot colors offered per Letterpress card
   var HEAVY_INK_COVERAGE_PTS = 0.5 * 72;            // > 0.5 inch (36 pt) solid ink coverage threshold
   var MIN_PHOTO_PPI = 240;                          // Minimum effective photo resolution
+  var MAX_FILE_SIZE_MB = 300;                       // Maximum allowed .ai file size (MB)
+  var MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+  var LIGHT_COLOR_LUMINANCE_THRESHOLD = 0.82;       // Light non-white colors (>= 82% luminance) needing stroke review
+  var TEXT_OVERLAP_TOLERANCE_PTS = 0.5;             // Touch/overlap tolerance (pt) for text collision detection
   var SAFETY_GUIDE_LAYER_NAME = "_MINTED_SAFETY_GUIDES_0.225in";
 
   // Three official Minted Wedding Letterpress color layer name exceptions (doc/letterpress_file_setup_layers.md)
@@ -1024,9 +1032,15 @@
       { regex: /\b(pleasersvp|rsvpby)\b/i, label: "Please RSVP" },
       { regex: /\b(formalinvitation|cordiallyinvited)\b/i, label: "Formal invitation" },
       { regex: /\b(happilyeverafter)\b/i, label: "Happily ever after" },
-      { regex: /\b(celebratewithus)\b/i, label: "Celebrate with us" }, 
+      { regex: /\b(celebratewithus)\b/i, label: "Celebrate with us" },
       { regex: /\b(cocktailhour)\b/i, label: "Cocktail hour" },
-      { regex: /\b(blacktieoptional|blacktie)\b/i, label: "Black tie" }
+      { regex: /\b(blacktieoptional|blacktie)\b/i, label: "Black tie" },
+      { regex: /\b(restofourlives)\b/i, label: "rest of our lives" },
+      { regex: /\b(daysofourlives)\b/i, label: "days of our lives" },
+      { regex: /\b(bestdayever)\b/i, label: "best day ever" },
+      { regex: /\b(seeyouthere)\b/i, label: "see you there" },
+      { regex: /\b(loveyoumore)\b/i, label: "love you more" },
+      { regex: /\b(fortheloveof)\b/i, label: "for the love of" }
     ];
 
     for (var sp = 0; sp < stationeryPhrases.length; sp++) {
@@ -1057,7 +1071,281 @@
       }
     }
 
+    // 6. Missing spaces between words with the same casing (e.g., "ourlives" -> "our lives", "OURLIVES" -> "OUR LIVES")
+    var sameCaseMatches = detectSameCaseConcatenatedWords(cleanedText);
+    for (var sc = 0; sc < sameCaseMatches.length; sc++) {
+      var scItem = sameCaseMatches[sc];
+      var scAlready = false;
+      for (var sf = 0; sf < issues.length; sf++) {
+        if (issues[sf].rawMatch === scItem.rawMatch) { scAlready = true; break; }
+      }
+      if (!scAlready) {
+        issues.push(scItem);
+      }
+    }
+
     return issues;
+  }
+
+  // Lazy-initialized lookup sets for same-case missing space detection (ES3-compatible)
+  var SAME_CASE_DICT_CACHE = null;
+
+  function buildSameCaseWordDict() {
+    if (SAME_CASE_DICT_CACHE) return SAME_CASE_DICT_CACHE;
+
+    function toSet(str) {
+      var map = {};
+      var arr = str.split(" ");
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i]) map[arr[i]] = true;
+      }
+      return map;
+    }
+
+    // Valid English words & compounds that naturally split into two shorter words — NEVER flag these
+    var exclusions = toSet(
+      "about above across after afterlife aftermath afternoon aftershock aftertaste afterthought afterward afterwards " +
+      "airport allay alley alliance allied alligator allocate allot allow allowance allowed alloy allude allure ally " +
+      "almanac almighty almond almost alone along alongside aloof aloud already also altar alter alternate although " +
+      "altitude altogether always amaze amber ambient ambition amend amenity amethyst amid amidst amiss among amongst " +
+      "amount ample amplify amuse android angel anger angle angry animal ankle annex announce annual another answer " +
+      "anthem antique anybody anyone anything anytime anyway anyways anywhere around assert assign assist assume " +
+      "assure attach attain attempt attend attendance attended attending attends attention attest autumn autumnal " +
+      "away awesome babies babysit babysitter babysitting backyard ballroom barber bare barefoot barely bargain barge " +
+      "bark barley barn barnyard baron baroque barrel barren barrier barter bartender bathroom bayside beach beachside " +
+      "beachfront became because become becomes bedroom before beforehand begin beginning begins behalf behave behind " +
+      "behold belong belongs beloved below beneath beside besides bestman bestow bestseller between beyond birthday " +
+      "birthdays birthplace blackbird blackboard blackberry blacksmith blacktop blackout blessed blessing blissful " +
+      "boardroom boathouse bookmark bookstore bookcase booklet bookshelf breakfast bride brides bridesmaid bridesmaids " +
+      "bridal bringing brings brownstone brunch brunches butterfly button bypass calendar caller calling called calls " +
+      "candlelight cannot capable cardboard cardigan cardinal carefree careful careless caress caregiver caretaker " +
+      "carolina causeway celebrate celebration ceremonial ceremonies ceremony centerpiece checkbook checkered checkers " +
+      "checkin checklist checkmate checkout checkpoint checkup cheerful cheerfully cheering cheered cheers cheery " +
+      "childhood christmas church churches classroom clockwise clubhouse cobblestone cocktail cocktails colorful " +
+      "colorado comeback comedy comfort comfortable coming comes countryside courtyard couple couples coupling " +
+      "craftsman cupcake cupcakes curbside dance danced dancer dances dancing datebook dateline dated dates dating " +
+      "daybreak daydream daylight daytime dayside deadline delicate delightful dinner dinnerware dinners dogwood " +
+      "dollar domain donate doorway double downtown driftwood drinkable drinker drinking drinks driveway earring " +
+      "earthly eastern easygoing eater eatery eating eats doorway entryway evergreen everlast everlasting evermore " +
+      "everybody everyday everyone everything everywhere eventful fallback falling fallen falls fallout family " +
+      "families farewell farmhouse farmyard fatherland faithful fairway feedback fellowship festival fireplace " +
+      "fireside fireworks firstborn firsthand flagstone flower flowers floral fondly fondness football footnote " +
+      "footprint forbid force forced forces forecast forefront forehead foreign forest forever forevermore forget " +
+      "forgive fork form formal formally format formation former formerly formula forsake fort forth fortify " +
+      "fortnight fortunate fortunately fortune forty forum forward foster found founder fountain four fourth " +
+      "freeway friendly friendliness friendship friendships fromage fundraiser fundraising gangway garden gardener " +
+      "gardening gardens gateway gift gifted gifting gifts godfather godmother godparent godparents golden goodbye " +
+      "goodness goodwill gospel gossip graceful grandchild grandchildren granddaughter grandfather grandma grandmother " +
+      "grandpa grandparent grandparents grandson grateful greatly greatness greenhouse groom groomed grooming grooms " +
+      "groomsman groomsmen guestbook guestroom guests hallway hallmark handbook handcraft handcrafted handful " +
+      "handkerchief handle handled handles handling handmade handout handrail handshake handsome handwork handwriting " +
+      "handwritten handy happily happiness happy harbor headline headstone heartache heartbeat heartbreak heartbroken " +
+      "heartburn heartfelt hearth heartily heartland heartless heartwarming hearty heaven heavenly heavens helpful " +
+      "hereafter herself highway hillside himself holiday holidays homecoming homeland homeless homely homemade " +
+      "homesick homespun homestead hometown homeward homework honeymoon honeydew honor honorable honored honoring " +
+      "honour hopeful hopefully hopeless hoping hoped hopes hotel hotels hour hourglass household housekeeper " +
+      "housewarming housework housing housed houses however inbox income incoming indeed indoor indoors infant " +
+      "inform informal information inline inland inlet input inset inside insight insist install instant instead " +
+      "instill intake intend intense intent interact interest interior internal internet interpret interval intimate " +
+      "into invite invited invites inviting island islands isolate issue issues joiner joinery joining joint jointly " +
+      "joyful joyfully joyous keepsake keynote kindhearted kindly kindness kindred landmark lakefront lakeshore " +
+      "lakeside lakeview layout lifetime lifelike lifelong lifestyle lighthouse likewise limestone lively liven " +
+      "liver livestock living lookout lovable loveliness lover lovers lovesick loving lovingly lunch luncheon lunches " +
+      "mailbox mailman mailer mailing mailed mails mainland mainstream mandate mankind manner manor mansion mantle " +
+      "manual marketplace masterpiece maybe meadow meantime meanwhile meaningful meeting meetings meets memorable " +
+      "merrily merriment merry midday midnight midlife midsummer midtown midway midweek midwinter midyear milestone " +
+      "minnesota mississippi missouri monograms monthly months moonlight morning mornings motherhood myself namesake " +
+      "nearby necklace network newborn newcomer newfound newsletter newspaper newsstand newsworthy newly newlywed " +
+      "newlyweds nightfall nightgown nightlife nightmare nighttime nobody normal normally northeast northern " +
+      "northbound northwest notable nothing notice noticed notion nowhere notebook notepad offshore offline offset " +
+      "often offer offered offering offers office offices official online oneself ongoing onto onward openhouse " +
+      "oranges orbit order ordered orders organ organic orient origin original otherwise outcome outdoor outdoors " +
+      "outfit outfits outgoing outlaw outlet outline outlook outpost output outrage outset outside outspoken " +
+      "outstanding outward oval overall overcome overdo overdue overflow overhaul overhead overjoyed overlap overlay " +
+      "overload overlook overnight overpass overrate override overrun oversee overseen oversight overtake overtaken " +
+      "overtime overture overturn overwhelm overwhelmed overwhelming park parked parking parks parkway partake " +
+      "partial particle particular partisan partner partners partnership party parties partied partying pass passage " +
+      "passion past pasta pastel pastor pastry pasture pathway peaceful peanut penthouse people percent perhaps " +
+      "person photobooth photocopy photogenic photograph photographer photography photos photoshop pineapple " +
+      "place placed placement places plain playful playground playhouse playing playlist playmate playoff playroom " +
+      "playtime pleasant please pleased pleasure poolside popcorn portable postcard postcards postage postal poster " +
+      "postman postmark postpone postscript pray prayed prayer prayers praying prays presence present pretty " +
+      "rainbow raindrop railway readout ready reception receptionist receptions redwood rehearse rehearsed rehearsing " +
+      "rehearsals reply report request requests respect respectful respond response restful ringbearer riverside " +
+      "roadside roommate roommates rooms roomy rosewood runway sandstone Saturday saving savings saved saver savior " +
+      "savor savory schoolhouse seafood seaport seaside season seasonal seasoned seasoning seasons seating second " +
+      "seconds secret section secure seeing seem seemed seems seen select self sell send sender sending senior " +
+      "sense sent sentence separate september series serious serve service session settle seven several severe " +
+      "share shared shareholder shares sharing showroom showplace shower showered showering showers showery side " +
+      "sidewalk sideways sight sign signal signature simple simply since sincere sincerely sincerity single sister " +
+      "site skylight skyline small smart smile smiles snowflake snowfall snowman software solid solve some somebody " +
+      "someday somehow someone something sometimes somewhat somewhere songbook soon sorry soulful souls sound sounds " +
+      "southbound southeast southern southwest special species specific spring springing springs springtime stairway " +
+      "starlight start startup state station stationery stay stayed staying stays stepfather stepmother stock " +
+      "stonework storyboard straightforward strawberry streetcar subway succeed success successful such sudden " +
+      "suitable suitcase summer summers summertime summery summit sunbeam sunburst Sunday sunflower sunglasses " +
+      "sunlight sunny sunrise sunset sunshine super supper supply support suppose supreme surface surprise surround " +
+      "sweeten sweetener sweetheart sweetie sweetly sweetmeat sweetness sweets table tabletop tablecloth takeaway " +
+      "takeout teammate teamwork teapot textbook textile texture thankful thankfully thankless thanksgiving theater " +
+      "theatre theatrical theirs them thematic theme themes themselves then thence theology theorem theory therapy " +
+      "there thereby therefore therein thereof thermal these thesis they thorough thoughtful throughout Thursday " +
+      "timeline timeless timely timepiece timeshare timetable today together tomorrow tonight toothpaste topic " +
+      "total totally totality tote touch touched touching tough tour tourism tourist tournament toward towards " +
+      "tower town townhouse township trademark tradition trail trailer travel treasure treatment treehouse tribute " +
+      "truly truthful Tuesday twilight two-tone umbrella underdog undergo underground underline underlying undermine " +
+      "underneath understand understanding understood undertake undertaking underwear unfold unforgettable uniform " +
+      "union unique united universal university unlike unlimited unlock unpack upbeat update updated updates upgrade " +
+      "uphold upkeep upland uplift upload upon upper upright uproar upset upside upstairs upstate upstream uptown " +
+      "upward usable useful useless usually vacation valuable venue vineyard vintage violet visit visited visiting " +
+      "visitor visitors vista walkway wallpaper warehouse warm warmed warmer warmest warming warmly warmth warmup " +
+      "waterfall waterfront waterway website wedding weddings weekday weekend weekends weeknight weekly weeks " +
+      "welcome welcomed welcoming welfare wellbeing western westbound whatever whenever where whereas whereby " +
+      "wherever whichever while whitewash whoever wholehearted wholesale wholesome widespread wildflower wildflowers " +
+      "winery winter winters wintertime wintery wintry wireless wisdom wish wished wishes wishful wishing withdraw " +
+      "withdrawn wither withhold within without withstand witness womanhood wonderful woodblock woodland woodwork " +
+      "workbook workday workforce workout workplace workshop world worldwide worthwhile worthy wrapper yearbook " +
+      "yearlong yearly yearn yearning years yesterday yourself yourselves youthful"
+    );
+
+    // High-confidence left words (length >= 3) that frequently lose their trailing space
+    var leftWords = toSet(
+      "our your their his her its the and for with from this that these those all both each every many more most " +
+      "much some such very just only also now new old big one two three four five six seven eight nine ten first " +
+      "next last best good great true pure full free real dear sweet warm kind happy merry joyful lovely little " +
+      "small special thank thanks please kindly join save share love wish hope send come stay play dine drink " +
+      "dance toast cheer celebrate honor honour welcome invite visit check find see meet call text email mail " +
+      "rsvp reply dress wear bring enjoy eat baby bridal wedding bride groom family friends couple guest guests " +
+      "party dinner lunch brunch drinks music cocktail cocktails ceremony reception rehearsal shower birthday " +
+      "holiday christmas season winter spring summer autumn fall morning evening night day days year years month " +
+      "week time date place home house church chapel hotel park garden beach lake room hall club card gift gifts " +
+      "photo photos life lives heart hearts soul hand hands forever always together happily cordially joyfully " +
+      "warmly fondly truly sincerely formal black white filled lots part rest start excited pleased honored " +
+      "thrilled delighted blessed grateful thankful ready looking cannot cant peace joy food you they who"
+    );
+
+    // 2-letter left words allowed ONLY when paired with a strict right word below (prevents prefix false positives)
+    var short2Left = toSet("in on at to of by my we us is as or");
+
+    // High-confidence right words paired with length >= 3 left words
+    var rightWords = toSet(
+      "lives life love loves loved loving heart hearts soul souls home homes house family families friend friends " +
+      "wedding weddings bride groom couple marriage marry married ceremony reception rehearsal dinner lunch brunch " +
+      "breakfast drinks drink cocktails cocktail hour hours dancing dance music party celebration celebrate " +
+      "celebrating shower birthday holiday holidays christmas year years day days date dates time times night " +
+      "nights evening morning afternoon weekend week month months season seasons winter spring summer fall autumn " +
+      "moment moments memory memories story stories journey future chapter adventure beginning start dream dreams " +
+      "wish wishes blessing blessings joy peace hope faith grace bliss laughter happiness happy forever always " +
+      "together after follow following presence company honor honour pleasure invitation invite invited join " +
+      "joining share sharing visit visiting rsvp reply respond response info information details detail website " +
+      "registry address location venue place hotel hotels travel accommodations attire tie dress optional casual " +
+      "formal black white garden estate manor church chapel temple hall room club park beach lake vineyard farm " +
+      "barn street avenue road lane drive city state town world earth sun moon stars sky light baby boy girl child " +
+      "children son daughter kids parents mother father mom dad sister brother grandma grandpa guest guests " +
+      "everyone everybody all both each every many more most some other others one two three four five six seven " +
+      "eight nine ten first second third next last new old big little small great good best special sweet dear " +
+      "warm kind true pure beautiful wonderful amazing lovely merry bright the and for with from this that these " +
+      "those our your their his her its you they them him she are was were will would can could should have has " +
+      "had been being does did out off over under into onto about around through forward back here there where " +
+      "when while now then soon today tonight tomorrow again still just only also very much well too not wait see " +
+      "meet thank thanks please welcome cheers toast gift gifts card cards photo photos picture pictures ring " +
+      "rings vows cake food wine champagne flowers floral name names hand hands side way ways thing things people " +
+      "person work school class grad graduate graduation degree college university team game fun smiles smile " +
+      "hugs kisses kiss hug lots full part rest end ever never"
+    );
+
+    // Strict right words paired with 2-letter left words (e.g. "inthe", "inour", "inlove", "atthe", "tothe", "toshare", "mylove", "weare")
+    var strictRightFor2 = toSet(
+      "the our your their this that you love life lives heart hearts home house family families friends wedding " +
+      "bride groom couple date day days year years night evening morning church chapel hotel park garden room " +
+      "hall club party dinner ceremony reception celebrate share follow join visit rsvp honor honour memory " +
+      "all are will have wait wish hope new best first last next now here there time world"
+    );
+
+    // Specific safe 2-letter right words allowed after >= 3-letter left words (e.g. "joinus", "withus", "fullof", "happyto", "thisis")
+    var allowedShort2RightPairs = toSet(
+      "joinus withus forus fromus callus textus emailus tellme sendus showus giveus " +
+      "allof fullof lotsof partof restof mostof oneof twoof daysof yearsof startof honorof honourof pleasureof loveof " +
+      "happyto excitedto pleasedto honoredto thrilledto delightedto blessedto readyto loveto wantto needto hopeto wishto cometo " +
+      "thisis thatis whatis hereis thereis loveis lifeis timeis " +
+      "andwe forwe andmy formy withmy frommy allmy andus forit withit fromit"
+    );
+
+    SAME_CASE_DICT_CACHE = {
+      exclusions: exclusions,
+      leftWords: leftWords,
+      short2Left: short2Left,
+      rightWords: rightWords,
+      strictRightFor2: strictRightFor2,
+      allowedShort2RightPairs: allowedShort2RightPairs
+    };
+    return SAME_CASE_DICT_CACHE;
+  }
+
+  // Detects same-case concatenated two-word tokens such as "ourlives" ("our lives") or "OURLIVES" ("OUR LIVES")
+  function detectSameCaseConcatenatedWords(cleanedText) {
+    var findings = [];
+    if (!cleanedText) return findings;
+    var dict = buildSameCaseWordDict();
+
+    var tokenRe = /\b([A-Za-z]{5,17})\b/g;
+    var m;
+    var seenTokens = {};
+
+    while ((m = tokenRe.exec(cleanedText)) !== null) {
+      var token = m[1];
+      // Must be same-case (all lowercase, all UPPERCASE, or Titlecase with single leading capital)
+      var isAllLower = /^[a-z]+$/.test(token);
+      var isAllUpper = /^[A-Z]+$/.test(token);
+      var isTitleCase = /^[A-Z][a-z]+$/.test(token);
+      if (!isAllLower && !isAllUpper && !isTitleCase) continue;
+
+      var lower = token.toLowerCase();
+      if (seenTokens[token]) continue;
+      if (
+        dict.exclusions[lower] ||
+        (lower.length >= 6 && lower.charAt(lower.length - 1) === "s" && dict.exclusions[lower.substring(0, lower.length - 1)])
+      ) {
+        continue;
+      }
+
+      var bestSplitIdx = -1;
+
+      // Check explicit safe short-right pairs first (e.g. "joinus", "withus", "allof", "happyto", "thisis")
+      if (dict.allowedShort2RightPairs[lower]) {
+        bestSplitIdx = lower.length - 2;
+      } else {
+        // Prefer longer, well-balanced splits (try split positions from 3..len-3 first, then 2..len-3)
+        for (var i = 3; i <= lower.length - 3; i++) {
+          var left = lower.substring(0, i);
+          var right = lower.substring(i);
+          if (dict.leftWords[left] && dict.rightWords[right]) {
+            // Avoid splitting common English -s/-es/-ed/-ing/-er/-ly/-ness/-ment/-ful/-less derivatives
+            if (right === "led" || right === "ing" || right === "ion" || right === "ers") continue;
+            bestSplitIdx = i;
+            break;
+          }
+        }
+        // Try 2-letter left word + strict right word (e.g. "inthe", "inour", "inlove", "atthe", "tothe", "mylove", "weare")
+        if (bestSplitIdx === -1 && lower.length >= 5) {
+          var left2 = lower.substring(0, 2);
+          var right2 = lower.substring(2);
+          if (dict.short2Left[left2] && dict.strictRightFor2[right2]) {
+            bestSplitIdx = 2;
+          }
+        }
+      }
+
+      if (bestSplitIdx > 0) {
+        seenTokens[token] = true;
+        var suggested = token.substring(0, bestSplitIdx) + " " + token.substring(bestSplitIdx);
+        findings.push({
+          message: 'Missing space between same-case words: "' + token + '" (should be "' + suggested + '")',
+          rawMatch: token
+        });
+      }
+    }
+
+    return findings;
   }
 
   // Detects if an Area Text frame has overset (overflowing/clipped) text
@@ -1230,6 +1518,33 @@
     return { status: "unknown", isCS6: false, majorVersion: null, versionLabel: "Unknown", detail: "" };
   }
 
+  // Checks the active Illustrator document's on-disk file size against the 300 MB limit
+  function checkDocumentFileSize(targetDoc) {
+    try {
+      if (!targetDoc) return { status: "unknown", bytes: 0, mb: 0 };
+      var f = null;
+      try {
+        if (targetDoc.fullName) f = new File(targetDoc.fullName.fsName);
+      } catch (eFull) {}
+      if (!f || !f.exists) {
+        return { status: "unsaved", bytes: 0, mb: 0 };
+      }
+      var sizeBytes = f.length;
+      if (typeof sizeBytes !== "number" || isNaN(sizeBytes) || sizeBytes < 0) {
+        return { status: "unknown", bytes: 0, mb: 0 };
+      }
+      var sizeMB = sizeBytes / (1024 * 1024);
+      return {
+        status: (sizeBytes > MAX_FILE_SIZE_BYTES) ? "exceeds" : "ok",
+        bytes: sizeBytes,
+        mb: sizeMB,
+        fileName: f.name
+      };
+    } catch (e) {
+      return { status: "unknown", bytes: 0, mb: 0 };
+    }
+  }
+
   // Inspects the active document's file on disk to verify if it is saved as Illustrator CS6 (.ai)
   function detectIllustratorCS6File(targetDoc) {
     var f = null;
@@ -1293,6 +1608,33 @@
     } catch (eRead) {}
 
     return { status: "unknown", isCS6: false, majorVersion: null, versionLabel: "Unknown", detail: "" };
+  }
+
+  // Checks the active Illustrator document's on-disk file size against the 300 MB limit
+  function checkDocumentFileSize(targetDoc) {
+    try {
+      if (!targetDoc) return { status: "unknown", bytes: 0, mb: 0 };
+      var f = null;
+      try {
+        if (targetDoc.fullName) f = new File(targetDoc.fullName.fsName);
+      } catch (eFull) {}
+      if (!f || !f.exists) {
+        return { status: "unsaved", bytes: 0, mb: 0 };
+      }
+      var sizeBytes = f.length;
+      if (typeof sizeBytes !== "number" || isNaN(sizeBytes) || sizeBytes < 0) {
+        return { status: "unknown", bytes: 0, mb: 0 };
+      }
+      var sizeMB = sizeBytes / (1024 * 1024);
+      return {
+        status: (sizeBytes > MAX_FILE_SIZE_BYTES) ? "exceeds" : "ok",
+        bytes: sizeBytes,
+        mb: sizeMB,
+        fileName: f.name
+      };
+    } catch (e) {
+      return { status: "unknown", bytes: 0, mb: 0 };
+    }
   }
 
   // Computes effective PPI of a PlacedItem or RasterItem from its transformation matrix
@@ -2012,6 +2354,54 @@
     return false;
   }
 
+  // Computes perceptual relative luminance [0..1] (0 = black, 1 = white) for an Illustrator Color
+  function getColorLuminance(col) {
+    if (!col) return null;
+    try {
+      var t = col.typename;
+      if (t === "NoColor" || t === "GradientColor" || t === "PatternColor") return null;
+      if (t === "CMYKColor") {
+        var c = Math.max(0, Math.min(100, col.cyan || 0)) / 100;
+        var m = Math.max(0, Math.min(100, col.magenta || 0)) / 100;
+        var y = Math.max(0, Math.min(100, col.yellow || 0)) / 100;
+        var k = Math.max(0, Math.min(100, col.black || 0)) / 100;
+        var r = (1 - c) * (1 - k);
+        var g = (1 - m) * (1 - k);
+        var b = (1 - y) * (1 - k);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      }
+      if (t === "RGBColor") {
+        var rr = Math.max(0, Math.min(255, col.red || 0)) / 255;
+        var gg = Math.max(0, Math.min(255, col.green || 0)) / 255;
+        var bb = Math.max(0, Math.min(255, col.blue || 0)) / 255;
+        return 0.2126 * rr + 0.7152 * gg + 0.0722 * bb;
+      }
+      if (t === "GrayColor") {
+        var gr = Math.max(0, Math.min(100, col.gray || 0)) / 100;
+        return 1 - gr;
+      }
+      if (t === "SpotColor") {
+        if (isFoilSpotColor(col)) return null;
+        var tintRatio = Math.max(0, Math.min(100, col.tint != null ? col.tint : 100)) / 100;
+        var baseLum = 0;
+        if (col.spot && col.spot.color) {
+          var bl = getColorLuminance(col.spot.color);
+          if (bl !== null) baseLum = bl;
+        }
+        return 1 - tintRatio * (1 - baseLum);
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  // Checks if a Color is light/near-white (NOT pure white, NOT foil) that may still print or knock out against white paper
+  function isLightColor(col) {
+    if (!col || isWhiteColor(col) || isFoilSpotColor(col)) return false;
+    var lum = getColorLuminance(col);
+    if (lum === null) return false;
+    return lum >= LIGHT_COLOR_LUMINANCE_THRESHOLD;
+  }
+
   // Checks whether two Illustrator Color objects represent consistent / matching colors
   function isColorConsistent(c1, c2) {
     if (!c1 || !c2) return true;
@@ -2246,6 +2636,596 @@
   }
 
   // --------------------------------------------------------------------------
+  // MINTED LOGO VISIBILITY & 0.225" SAFE GUIDE DETECTOR
+  // Checks ALL layers (visible and hidden, including Layer 4 / Layer 5) so a
+  // Minted Logo is never hidden in any layer and sits within the 0.225" safe guide.
+  // --------------------------------------------------------------------------
+  function getItemVisibilityDetails(item) {
+    var cur = item;
+    while (cur && cur.typename !== "Document") {
+      try {
+        if (cur.typename === "Layer") {
+          if (cur.visible === false) {
+            return { visible: false, reason: 'layer "' + (cur.name || "unnamed") + '" is hidden' };
+          }
+        } else if (cur.hidden === true) {
+          var nm = "";
+          try { nm = cur.name ? (' "' + cur.name + '"') : ""; } catch (eN) {}
+          return { visible: false, reason: (cur.typename || "item") + nm + " is hidden" };
+        }
+      } catch (eVis) {}
+      try {
+        cur = cur.parent;
+      } catch (ePar) {
+        break;
+      }
+    }
+    return { visible: true, reason: "" };
+  }
+
+  function findClosestArtboardForBounds(bounds) {
+    var ab = findContainingArtboard(bounds);
+    if (ab) return ab;
+    if (!bounds || bounds.length !== 4 || !doc || !doc.artboards || doc.artboards.length === 0) return null;
+    var cx = (bounds[0] + bounds[2]) / 2;
+    var cy = (bounds[1] + bounds[3]) / 2;
+    var bestIdx = 0;
+    var bestDist = 1e18;
+    for (var i = 0; i < doc.artboards.length; i++) {
+      var r = doc.artboards[i].artboardRect;
+      var acx = (r[0] + r[2]) / 2;
+      var acy = (r[1] + r[3]) / 2;
+      var d = (cx - acx) * (cx - acx) + (cy - acy) * (cy - acy);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    return { index: bestIdx + 1, name: doc.artboards[bestIdx].name, rect: doc.artboards[bestIdx].artboardRect };
+  }
+
+  function evaluateSafeGuideBounds(bounds) {
+    var abInfo = findClosestArtboardForBounds(bounds);
+    if (!abInfo || !bounds || bounds.length !== 4) {
+      return { checked: false, inside: true, minDistPts: 999, minDistIn: "0.000", edgeName: "", artboardIndex: 1 };
+    }
+    var ab = abInfo.rect; // [left, top, right, bottom]
+    var distLeft = bounds[0] - ab[0];
+    var distTop = ab[1] - bounds[1];
+    var distRight = ab[2] - bounds[2];
+    var distBottom = bounds[3] - ab[3];
+
+    var minDistPts = distLeft;
+    var edgeName = "Left";
+    if (distTop < minDistPts) { minDistPts = distTop; edgeName = "Top"; }
+    if (distRight < minDistPts) { minDistPts = distRight; edgeName = "Right"; }
+    if (distBottom < minDistPts) { minDistPts = distBottom; edgeName = "Bottom"; }
+
+    return {
+      checked: true,
+      inside: (minDistPts >= SAFETY_MARGIN_PTS - 0.5),
+      minDistPts: minDistPts,
+      minDistIn: (minDistPts / 72).toFixed(3),
+      edgeName: edgeName,
+      artboardIndex: abInfo.index
+    };
+  }
+
+  function detectMintedLogoCandidates(targetDoc, isLetterpress) {
+    var tier1 = []; // Explicit name/text matches across ALL layers (visible or hidden)
+    var tier2 = []; // Positional Layer 4 / Layer 5 compact artwork fallback
+    if (!targetDoc) return { candidates: [], tier: 0 };
+
+    function isLogoNameStr(str) {
+      if (!str) return false;
+      if (str === SAFETY_GUIDE_LAYER_NAME) return false;
+      return /(?:minted|mited|\blogo\b)/i.test(str);
+    }
+
+    function getBoundsSafe(it) {
+      try {
+        var b = it.visibleBounds;
+        if (b && b.length === 4) return b;
+      } catch (e1) {}
+      try {
+        var g = it.geometricBounds;
+        if (g && g.length === 4) return g;
+      } catch (e2) {}
+      return null;
+    }
+
+    function isGuideOrEmpty(it) {
+      try {
+        if (it.typename === "PathItem" && it.guides) return true;
+        if (it.typename === "CompoundPathItem" && it.pathItems.length > 0 && it.pathItems[0].guides) return true;
+        if (it.typename === "TextFrame" && trimStr(it.contents || "").length === 0) return true;
+      } catch (e) {}
+      return false;
+    }
+
+    function isBackgroundRectForBounds(b) {
+      if (!b || b.length !== 4) return false;
+      var abInfo = findClosestArtboardForBounds(b);
+      if (!abInfo) return false;
+      var abW = Math.abs(abInfo.rect[2] - abInfo.rect[0]);
+      var abH = Math.abs(abInfo.rect[1] - abInfo.rect[3]);
+      var w = Math.abs(b[2] - b[0]);
+      var h = Math.abs(b[1] - b[3]);
+      return (abW > 0 && abH > 0 && w >= abW * 0.65 && h >= abH * 0.65);
+    }
+
+    function scanContainerForExplicitLogos(container, layerName, parentIsLogoLayer) {
+      var items = null;
+      try { items = container.pageItems; } catch (e) { return; }
+      if (!items) return;
+
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (isGuideOrEmpty(it)) continue;
+        if (isLetterpress && isInsideLetterpressEditableGroup(it)) continue;
+
+        var itName = "";
+        try { itName = it.name || ""; } catch (eN) {}
+        var matchedExplicit = parentIsLogoLayer || isLogoNameStr(itName);
+        var matchSource = parentIsLogoLayer ? ('logo layer "' + layerName + '"') : ('item "' + itName + '"');
+
+        if (!matchedExplicit && it.typename === "SymbolItem") {
+          try {
+            if (it.symbol && isLogoNameStr(it.symbol.name)) {
+              matchedExplicit = true;
+              matchSource = 'symbol "' + it.symbol.name + '"';
+            }
+          } catch (eSym) {}
+        }
+        if (!matchedExplicit && it.typename === "PlacedItem") {
+          try {
+            if (it.file && isLogoNameStr(it.file.name)) {
+              matchedExplicit = true;
+              matchSource = 'placed file "' + it.file.name + '"';
+            }
+          } catch (ePl) {}
+        }
+        if (!matchedExplicit && it.typename === "TextFrame") {
+          try {
+            var txt = it.contents || "";
+            if (/\bminted(?:\.com)?\b/i.test(txt)) {
+              matchedExplicit = true;
+              matchSource = 'text "' + truncateStr(txt, 24) + '"';
+            }
+          } catch (eTxt) {}
+        }
+
+        if (matchedExplicit) {
+          var b = getBoundsSafe(it);
+          if (b && !isBackgroundRectForBounds(b)) {
+            var visInfo = getItemVisibilityDetails(it);
+            tier1.push({
+              item: it,
+              bounds: b,
+              layerName: layerName,
+              matchSource: matchSource,
+              visible: visInfo.visible,
+              hiddenReason: visInfo.reason,
+              safeInfo: evaluateSafeGuideBounds(b)
+            });
+          }
+          // Do not recurse into an already-matched logo group so we don't emit duplicate hits per letter path
+          continue;
+        }
+
+        // Recurse into non-matching GroupItems to find nested Minted Logo groups/items
+        if (it.typename === "GroupItem") {
+          scanContainerForExplicitLogos(it, layerName, false);
+        }
+      }
+    }
+
+    function scanLayerTree(layerList, nonGuideTopLayers) {
+      for (var l = 0; l < layerList.length; l++) {
+        var lyr = layerList[l];
+        if (!lyr || lyr.name === SAFETY_GUIDE_LAYER_NAME) continue;
+        if (nonGuideTopLayers) nonGuideTopLayers.push(lyr);
+        var lyrIsLogo = isLogoNameStr(lyr.name);
+        scanContainerForExplicitLogos(lyr, lyr.name, lyrIsLogo);
+
+        // If the layer itself is named as a logo layer and has no pageItems directly, still check sublayers
+        try {
+          if (lyr.layers && lyr.layers.length > 0) {
+            scanLayerTree(lyr.layers, null);
+          }
+        } catch (eSub) {}
+      }
+    }
+
+    var nonGuideTopLayers = [];
+    scanLayerTree(targetDoc.layers, nonGuideTopLayers);
+
+    if (tier1.length > 0) {
+      return { candidates: tier1, tier: 1 };
+    }
+
+    // Tier 2 Fallback: Check Layer 4 and Layer 5 (by name "Layer 4"/"Layer 5" or 4th/5th layer from bottom)
+    var candidateLayers = [];
+    var seenLayerNames = {};
+    for (var tl = 0; tl < nonGuideTopLayers.length; tl++) {
+      var topLyr = nonGuideTopLayers[tl];
+      if (/^layer\s*[45]\b/i.test(trimStr(topLyr.name || ""))) {
+        candidateLayers.push(topLyr);
+        seenLayerNames[topLyr.name + "|" + tl] = true;
+      }
+    }
+    // If layers aren't literally named "Layer 4"/"Layer 5" and doc has >= 4 layers, inspect 4th & 5th from bottom
+    if (candidateLayers.length === 0 && nonGuideTopLayers.length >= 4) {
+      var idx4 = nonGuideTopLayers.length - 4; // 4th layer from bottom
+      var idx5 = nonGuideTopLayers.length - 5; // 5th layer from bottom (if >= 5 layers)
+      if (idx4 >= 0) candidateLayers.push(nonGuideTopLayers[idx4]);
+      if (idx5 >= 0) candidateLayers.push(nonGuideTopLayers[idx5]);
+    }
+
+    for (var cl = 0; cl < candidateLayers.length; cl++) {
+      var cLyr = candidateLayers[cl];
+      var lyrName = cLyr.name || ("Layer #" + (cl + 1));
+      var loosePathsByAb = {}; // abIndex -> { bounds, firstItem, allHidden, hiddenReason, count }
+
+      var items2 = null;
+      try { items2 = cLyr.pageItems; } catch (eItems) { continue; }
+      if (!items2) continue;
+
+      for (var p = 0; p < items2.length; p++) {
+        var it2 = items2[p];
+        if (isGuideOrEmpty(it2)) continue;
+        if (isLetterpress && isInsideLetterpressEditableGroup(it2)) continue;
+
+        var b2 = getBoundsSafe(it2);
+        if (!b2 || isBackgroundRectForBounds(b2)) continue;
+
+        var ab2 = findClosestArtboardForBounds(b2);
+        if (!ab2) continue;
+        var abW2 = Math.abs(ab2.rect[2] - ab2.rect[0]);
+        var abH2 = Math.abs(ab2.rect[1] - ab2.rect[3]);
+        var w2 = Math.abs(b2[2] - b2[0]);
+        var h2 = Math.abs(b2[1] - b2[3]);
+
+        // Skip large design illustrations or photos; focus on compact logo-sized items
+        if (w2 > abW2 * 0.65 || h2 > abH2 * 0.30) continue;
+
+        var vis2 = getItemVisibilityDetails(it2);
+        if (it2.typename === "PathItem" && w2 < 72 && h2 < 45) {
+          // Collect small ungrouped letter paths on Layer 4/5 into one combined bounding box per artboard
+          var abKey = String(ab2.index);
+          if (!loosePathsByAb[abKey]) {
+            loosePathsByAb[abKey] = {
+              bounds: [b2[0], b2[1], b2[2], b2[3]],
+              firstItem: it2,
+              anyHidden: !vis2.visible,
+              hiddenReason: vis2.reason,
+              count: 1
+            };
+          } else {
+            var grp = loosePathsByAb[abKey];
+            grp.bounds[0] = Math.min(grp.bounds[0], b2[0]);
+            grp.bounds[1] = Math.max(grp.bounds[1], b2[1]);
+            grp.bounds[2] = Math.max(grp.bounds[2], b2[2]);
+            grp.bounds[3] = Math.min(grp.bounds[3], b2[3]);
+            if (!vis2.visible && !grp.anyHidden) {
+              grp.anyHidden = true;
+              grp.hiddenReason = vis2.reason;
+            }
+            grp.count++;
+          }
+        } else if (w2 >= 8 && h2 >= 4) {
+          tier2.push({
+            item: it2,
+            bounds: b2,
+            layerName: lyrName,
+            matchSource: 'Layer 4/5 artwork ("' + lyrName + '")',
+            visible: vis2.visible,
+            hiddenReason: vis2.reason,
+            safeInfo: evaluateSafeGuideBounds(b2)
+          });
+        }
+      }
+
+      for (var ak in loosePathsByAb) {
+        if (!loosePathsByAb.hasOwnProperty(ak)) continue;
+        var lpGrp = loosePathsByAb[ak];
+        var gw = Math.abs(lpGrp.bounds[2] - lpGrp.bounds[0]);
+        var gh = Math.abs(lpGrp.bounds[1] - lpGrp.bounds[3]);
+        if (gw >= 8 && gh >= 4) {
+          tier2.push({
+            item: lpGrp.firstItem,
+            bounds: lpGrp.bounds,
+            layerName: lyrName,
+            matchSource: 'Layer 4/5 vector paths ("' + lyrName + '")',
+            visible: !lpGrp.anyHidden,
+            hiddenReason: lpGrp.hiddenReason,
+            safeInfo: evaluateSafeGuideBounds(lpGrp.bounds)
+          });
+        }
+      }
+    }
+
+    return { candidates: tier2, tier: tier2.length > 0 ? 2 : 0 };
+  }
+
+  // --------------------------------------------------------------------------
+  // TEXT OVERLAP & TOUCHING DETECTOR (Text-to-Text & Text-to-Element)
+  // --------------------------------------------------------------------------
+  function boundsTouchOrOverlap(a, b, tol) {
+    return (
+      a[0] <= b[2] + tol &&
+      a[2] >= b[0] - tol &&
+      a[1] >= b[3] - tol &&
+      a[3] <= b[1] + tol
+    );
+  }
+
+  function boundsStrictlyEncloses(outer, inner, pad) {
+    return (
+      outer[0] <= inner[0] - pad &&
+      outer[2] >= inner[2] + pad &&
+      outer[1] >= inner[1] + pad &&
+      outer[3] <= inner[3] - pad
+    );
+  }
+
+  function getTightTextBounds(tf) {
+    try {
+      var b = tf.geometricBounds; // [left, top, right, bottom]
+      if (!b || b.length !== 4) return null;
+      var out = [b[0], b[1], b[2], b[3]];
+      // For Area Text, trim empty trailing vertical space below the last rendered line
+      if (tf.kind !== TextType.POINTTEXT && tf.lines && tf.lines.length > 0) {
+        var estHeight = 0;
+        for (var i = 0; i < tf.lines.length; i++) {
+          var lineSize = 10;
+          var lineLeading = 0;
+          try {
+            var ca = tf.lines[i].characterAttributes;
+            if (ca.size && ca.size > 0) lineSize = ca.size;
+            if (!ca.autoLeading && ca.leading && ca.leading > 0) {
+              lineLeading = ca.leading;
+            } else {
+              lineLeading = lineSize * 1.25;
+            }
+          } catch (eLine) {
+            lineLeading = 12;
+          }
+          estHeight += lineLeading;
+        }
+        var boxH = Math.abs(out[1] - out[3]);
+        if (estHeight > 0 && boxH > estHeight + 6) {
+          out[3] = Math.max(out[3], out[1] - estHeight - 2);
+        }
+      }
+      return out;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getClippedElementBounds(item) {
+    var b = null;
+    try { b = item.visibleBounds; } catch (e1) {}
+    if (!b || b.length !== 4) {
+      try { b = item.geometricBounds; } catch (e2) {}
+    }
+    if (!b || b.length !== 4) return null;
+    var eff = [b[0], b[1], b[2], b[3]];
+
+    // Clamp to any ancestor clipping GroupItem's clipping path bounds
+    try {
+      var cur = item.parent;
+      while (cur && cur.typename !== "Document" && cur.typename !== "Layer") {
+        if (cur.typename === "GroupItem" && cur.clipped === true) {
+          var maskBounds = null;
+          for (var i = 0; i < cur.pageItems.length; i++) {
+            var child = cur.pageItems[i];
+            if (child.typename === "PathItem" && child.clipping) {
+              maskBounds = child.geometricBounds;
+              break;
+            }
+            if (child.typename === "CompoundPathItem" && child.pathItems.length > 0 && child.pathItems[0].clipping) {
+              maskBounds = child.geometricBounds;
+              break;
+            }
+          }
+          if (maskBounds && maskBounds.length === 4) {
+            eff[0] = Math.max(eff[0], maskBounds[0]);
+            eff[1] = Math.min(eff[1], maskBounds[1]);
+            eff[2] = Math.min(eff[2], maskBounds[2]);
+            eff[3] = Math.max(eff[3], maskBounds[3]);
+            if (eff[0] > eff[2] || eff[3] > eff[1]) return null;
+          }
+        }
+        cur = cur.parent;
+      }
+    } catch (eClip) {}
+
+    return eff;
+  }
+
+  function checkTextOverlaps(targetDoc, addEntry) {
+    if (!targetDoc) return;
+    var textInfos = [];
+    var unionMinX = 1e18, unionMaxY = -1e18, unionMaxX = -1e18, unionMinY = 1e18;
+
+    for (var t = 0; t < targetDoc.textFrames.length; t++) {
+      var tf = targetDoc.textFrames[t];
+      if (!isLayerAndParentsVisible(tf)) continue;
+      var raw = tf.contents || "";
+      if (trimStr(raw).length === 0) continue;
+      var tb = getTightTextBounds(tf);
+      if (!tb) continue;
+      var ab = findClosestArtboardForBounds(tb);
+      var abIdx = ab ? ab.index : 0;
+      var abRect = ab ? ab.rect : null;
+      var tw = Math.abs(tb[2] - tb[0]);
+      var th = Math.abs(tb[1] - tb[3]);
+      if (tw <= 0.5 || th <= 0.5) continue;
+
+      textInfos.push({
+        idx: textInfos.length,
+        frame: tf,
+        bounds: tb,
+        area: tw * th,
+        abIndex: abIdx,
+        abRect: abRect,
+        snippet: truncateStr(raw, 34),
+        layerName: getItemLayerName(tf)
+      });
+
+      if (tb[0] < unionMinX) unionMinX = tb[0];
+      if (tb[1] > unionMaxY) unionMaxY = tb[1];
+      if (tb[2] > unionMaxX) unionMaxX = tb[2];
+      if (tb[3] < unionMinY) unionMinY = tb[3];
+    }
+
+    if (textInfos.length === 0) return;
+
+    var hadOverlap = false;
+    var textElemFlagCount = {}; // tfIdx -> count of element collisions flagged
+    var reportedPairKeys = {};  // dedupe keys
+
+    // Pass A: Text-to-Text touches or overlaps
+    for (var i = 0; i < textInfos.length; i++) {
+      for (var j = i + 1; j < textInfos.length; j++) {
+        var a = textInfos[i];
+        var b = textInfos[j];
+        if (a.abIndex !== b.abIndex) continue;
+        if (!boundsTouchOrOverlap(a.bounds, b.bounds, TEXT_OVERLAP_TOLERANCE_PTS)) continue;
+
+        var ox = Math.min(a.bounds[2], b.bounds[2]) - Math.max(a.bounds[0], b.bounds[0]);
+        var oy = Math.min(a.bounds[1], b.bounds[1]) - Math.max(a.bounds[3], b.bounds[3]);
+        var isClearOverlap = (ox > 2.0 && oy > 2.0);
+        var relWord = (ox > 0.5 && oy > 0.5) ? "overlaps" : "touches";
+
+        hadOverlap = true;
+        addEntry(
+          isClearOverlap ? "FAIL" : "WARN",
+          "Text Overlap",
+          'Text "' + a.snippet + '" ' + relWord + ' text "' + b.snippet + '" — check spacing and placement.',
+          a.frame
+        );
+      }
+    }
+
+    var unionBounds = [unionMinX, unionMaxY, unionMaxX, unionMinY];
+
+    function testElementAgainstTexts(elItem, elLabel, isPhotoOrRaster, isHollowClosedStroke, strokeW, isFilledShape) {
+      var eb = getClippedElementBounds(elItem);
+      if (!eb) return;
+      if (!boundsTouchOrOverlap(eb, unionBounds, TEXT_OVERLAP_TOLERANCE_PTS)) return;
+
+      var ew = Math.abs(eb[2] - eb[0]);
+      var eh = Math.abs(eb[1] - eb[3]);
+      if (ew <= 0.2 || eh <= 0.2) return;
+      var elArea = ew * eh;
+      var elLayer = getItemLayerName(elItem);
+
+      // Dedupe container identity so a complex multi-path graphic triggers once per text frame
+      var dedupeContainer = elLabel + "|" + elLayer;
+      try {
+        if (elItem.parent && elItem.parent.typename === "CompoundPathItem") {
+          dedupeContainer = "CP|" + (elItem.parent.name || "") + "|" + elLayer;
+        } else if (elItem.parent && elItem.parent.typename === "GroupItem") {
+          var pB = elItem.parent.geometricBounds;
+          dedupeContainer = "GRP|" + Math.round(pB[0]) + "," + Math.round(pB[1]) + "|" + elLayer;
+        }
+      } catch (eDc) {}
+
+      for (var ti = 0; ti < textInfos.length; ti++) {
+        var tInfo = textInfos[ti];
+        if ((textElemFlagCount[ti] || 0) >= 2) continue; // cap to 2 element collision alerts per text frame
+        if (!boundsTouchOrOverlap(tInfo.bounds, eb, TEXT_OVERLAP_TOLERANCE_PTS)) continue;
+
+        // Skip background containers that intentionally sit behind text with generous padding
+        if (isPhotoOrRaster) {
+          if (boundsStrictlyEncloses(eb, tInfo.bounds, 6.0)) continue;
+        } else if (isHollowClosedStroke) {
+          var borderPad = (strokeW / 2) + 1.0;
+          if (boundsStrictlyEncloses(eb, tInfo.bounds, borderPad)) continue;
+        } else if (isFilledShape) {
+          var isArtboardBg = false;
+          if (tInfo.abRect) {
+            var abW = Math.abs(tInfo.abRect[2] - tInfo.abRect[0]);
+            var abH = Math.abs(tInfo.abRect[1] - tInfo.abRect[3]);
+            if (abW > 0 && abH > 0 && ew >= abW * 0.45 && eh >= abH * 0.45) {
+              isArtboardBg = true;
+            }
+          }
+          if ((isArtboardBg || elArea >= tInfo.area * 2.5) && boundsStrictlyEncloses(eb, tInfo.bounds, 6.0)) {
+            continue;
+          }
+        }
+
+        var pairKey = ti + "|" + dedupeContainer;
+        if (reportedPairKeys[pairKey]) continue;
+        reportedPairKeys[pairKey] = true;
+        textElemFlagCount[ti] = (textElemFlagCount[ti] || 0) + 1;
+
+        var ox2 = Math.min(tInfo.bounds[2], eb[2]) - Math.max(tInfo.bounds[0], eb[0]);
+        var oy2 = Math.min(tInfo.bounds[1], eb[1]) - Math.max(tInfo.bounds[3], eb[3]);
+        var rel2 = (ox2 > 0.5 && oy2 > 0.5) ? "overlaps" : "touches";
+
+        hadOverlap = true;
+        addEntry(
+          "WARN",
+          "Text Overlap",
+          'Text "' + tInfo.snippet + '" ' + rel2 + ' ' + elLabel + ' on layer "' + elLayer + '" — verify text does not collide with design elements.',
+          tInfo.frame
+        );
+      }
+    }
+
+    // Pass B1: Placed & Raster photos/images (catches text colliding with photo edges)
+    for (var pi = 0; pi < targetDoc.placedItems.length; pi++) {
+      var placed = targetDoc.placedItems[pi];
+      if (!isLayerAndParentsVisible(placed)) continue;
+      var plLabel = "placed image";
+      try { if (placed.file && placed.file.name) plLabel = 'photo "' + placed.file.name + '"'; } catch (ePn) {}
+      testElementAgainstTexts(placed, plLabel, true, false, 0, true);
+    }
+    for (var ri = 0; ri < targetDoc.rasterItems.length; ri++) {
+      var rast = targetDoc.rasterItems[ri];
+      if (!isLayerAndParentsVisible(rast)) continue;
+      var rsLabel = rast.name ? ('raster "' + rast.name + '"') : "embedded image";
+      testElementAgainstTexts(rast, rsLabel, true, false, 0, true);
+    }
+
+    // Pass B2: SymbolItems
+    for (var si = 0; si < targetDoc.symbolItems.length; si++) {
+      var sym = targetDoc.symbolItems[si];
+      if (!isLayerAndParentsVisible(sym)) continue;
+      var syLabel = "symbol";
+      try { if (sym.symbol && sym.symbol.name) syLabel = 'symbol "' + sym.symbol.name + '"'; } catch (eSn) {}
+      testElementAgainstTexts(sym, syLabel, false, false, 0, true);
+    }
+
+    // Pass B3: Vector PathItems (including paths inside CompoundPaths & Groups)
+    var maxPathsToScan = Math.min(targetDoc.pathItems.length, 12000);
+    for (var k = 0; k < maxPathsToScan; k++) {
+      var pItem = targetDoc.pathItems[k];
+      try {
+        if (pItem.guides || pItem.clipping) continue;
+        if (!isLayerAndParentsVisible(pItem)) continue;
+
+        var hasFill = (pItem.filled && pItem.fillColor && pItem.fillColor.typename !== "NoColor");
+        var hasStroke = (pItem.stroked && pItem.strokeColor && pItem.strokeColor.typename !== "NoColor" && pItem.strokeWeight > 0);
+        if (!hasFill && !hasStroke) continue;
+
+        var isHollowBorder = (!hasFill && hasStroke && pItem.closed && pItem.pathPoints && pItem.pathPoints.length >= 4);
+        var pathLbl = pItem.name ? ('artwork "' + pItem.name + '"') : (isHollowBorder ? "border/frame" : "artwork element");
+        testElementAgainstTexts(pItem, pathLbl, false, isHollowBorder, hasStroke ? pItem.strokeWeight : 0, hasFill);
+      } catch (eP) {}
+    }
+
+    if (!hadOverlap) {
+      addEntry("PASS", "Text Overlap", "No text frames touch or overlap other text or design elements.", null);
+    }
+  }
+
+  // --------------------------------------------------------------------------
   // MAIN AUDIT ENGINE
   // --------------------------------------------------------------------------
   function runChecklistAudit(productMode) {
@@ -2335,6 +3315,93 @@
       addEntry("WARN", "Design File / CS6", "Could not verify Illustrator CS6 version from file header — click 'Save Down to CS6 (.ai)' to be safe.", null);
     }
 
+    // 1c. Document File Size Limit Check (<= 300 MB)
+    var fileSizeInfo = checkDocumentFileSize(doc);
+    if (fileSizeInfo.status === "exceeds") {
+      addEntry(
+        "FAIL",
+        "Design File / Size",
+        "File size is " + fileSizeInfo.mb.toFixed(1) + " MB — EXCEEDS the " + MAX_FILE_SIZE_MB + " MB limit! Compress/downsample raster assets or remove unused hidden artwork before saving.",
+        null
+      );
+    } else if (fileSizeInfo.status === "unsaved") {
+      addEntry(
+        "WARN",
+        "Design File / Size",
+        "Document is not saved to disk yet — save first to verify file size does not exceed " + MAX_FILE_SIZE_MB + " MB.",
+        null
+      );
+    } else if (fileSizeInfo.status === "ok") {
+      if (fileSizeInfo.mb >= MAX_FILE_SIZE_MB * 0.9) {
+        addEntry(
+          "WARN",
+          "Design File / Size",
+          "File size is " + fileSizeInfo.mb.toFixed(1) + " MB — approaching the " + MAX_FILE_SIZE_MB + " MB limit.",
+          null
+        );
+      } else {
+        addEntry(
+          "PASS",
+          "Design File / Size",
+          "File size is " + fileSizeInfo.mb.toFixed(2) + " MB (within the " + MAX_FILE_SIZE_MB + " MB limit).",
+          null
+        );
+      }
+    }
+
+    // 1d. Minted Logo Visibility (not hidden in any layer) & 0.225" Safe Guide Check (commonly Layer 4 or Layer 5)
+    var logoScan = detectMintedLogoCandidates(doc, isLetterpress);
+    if (logoScan.candidates.length === 0) {
+      if (!isEnvelope) {
+        addEntry(
+          "WARN",
+          "Minted Logo",
+          'Minted Logo not detected in any layer (checked all layers including Layer 4 & Layer 5) — verify the Minted Logo is present, visible, and inside the 0.225" safe guide.',
+          null
+        );
+      }
+    } else {
+      var anyLogoPassed = false;
+      var anyLogoFailed = false;
+      var passedLogoDescs = [];
+      for (var lc = 0; lc < logoScan.candidates.length; lc++) {
+        var cand = logoScan.candidates[lc];
+        var candFailed = false;
+        if (!cand.visible) {
+          candFailed = true;
+          anyLogoFailed = true;
+          addEntry(
+            "FAIL",
+            "Minted Logo",
+            'Minted Logo is HIDDEN (' + cand.hiddenReason + ') on layer "' + cand.layerName + '" — ensure the Minted Logo is visible and not hidden in any layer.',
+            cand.item
+          );
+        }
+        if (cand.safeInfo && cand.safeInfo.checked && !cand.safeInfo.inside) {
+          candFailed = true;
+          anyLogoFailed = true;
+          addEntry(
+            "FAIL",
+            "Minted Logo",
+            'Minted Logo on layer "' + cand.layerName + '" is outside/crossing the 0.225" safe guide (' + cand.safeInfo.minDistIn + '" from ' + cand.safeInfo.edgeName + ' edge, Artboard ' + cand.safeInfo.artboardIndex + ') — move inside the safe guide.',
+            cand.item
+          );
+        }
+        if (!candFailed) {
+          anyLogoPassed = true;
+          passedLogoDescs.push('layer "' + cand.layerName + '" (' + (cand.safeInfo ? (cand.safeInfo.minDistIn + '" from edge') : "safe") + ")");
+        }
+      }
+      if (anyLogoPassed && !anyLogoFailed) {
+        addEntry(
+          "PASS",
+          "Minted Logo",
+          'Minted Logo verified visible and within the 0.225" safe guide on ' + passedLogoDescs.join(", ") + ".",
+          null
+        );
+      }
+    }
+
     // 2. Scan Text Frames (including inside the locked & hidden "editable" group when in Letterpress mode)
     var hadEmptyTextBox = false;
     var hadDoubleSpaces = false;
@@ -2348,6 +3415,7 @@
     var hadSmallStroke = false;
     var hadWhiteText = false;
     var hadWhiteStrokeIssue = false;
+    var hadLightColorStrokeIssue = false;
     var hadScriptTracking = false;
     var verifiedFontsMap = {}; // fontName -> minPtRequired
     var hadScriptMiterJoin = false;
@@ -2512,6 +3580,7 @@
         var frameFontSizeViolations = {};    // fontName -> { actualPt, reqPt, matched, modeNote, sampleWord }
         var frameStrokeViolations = {};      // fontName -> { actualStroke, reqStroke, note, sampleWord }
         var frameWhiteStrokeViolations = {}; // fontName -> { actualStroke, reqStroke, sampleWord }
+        var frameLightColorViolations = {};  // fontName -> { actualStroke, reqStroke, colorLabel, sampleWord }
         var frameSpecialCharWarnings = {};   // fontName -> true
         var frameEnvelopeViolations = {};    // fontName -> true
         var frameInconsistentColors = {};    // colorKey -> { fill, stroke, weight, sampleWord }
@@ -2616,6 +3685,21 @@
                 frameWhiteStrokeViolations[fontSpec.name] = {
                   actualStroke: actualSt,
                   reqStroke: reqWhiteStroke,
+                  sampleWord: unitObj.contents || ""
+                };
+              }
+            }
+          } else if (hasFillColor && isLightColor(ca.fillColor)) {
+            var reqLightStroke = isLetterpress
+              ? getLetterpressMinStroke(fontSpec.name, fontSpec)
+              : ((fontSpec.matched && fontSpec.minStroke > MIN_WHITE_TEXT_STROKE) ? fontSpec.minStroke : MIN_WHITE_TEXT_STROKE);
+            if (actualSt + 0.01 < reqLightStroke) {
+              var existingLSt = frameLightColorViolations[fontSpec.name];
+              if (!existingLSt || actualSt < existingLSt.actualStroke) {
+                frameLightColorViolations[fontSpec.name] = {
+                  actualStroke: actualSt,
+                  reqStroke: reqLightStroke,
+                  colorLabel: formatColorLabel(ca.fillColor),
                   sampleWord: unitObj.contents || ""
                 };
               }
@@ -2763,6 +3847,21 @@
           report.fixableWhiteStrokes++;
         }
 
+        // Light-colored text needing a stroke instead of being unstroked/near-white
+        for (var lfName in frameLightColorViolations) {
+          if (frameLightColorViolations.hasOwnProperty(lfName)) {
+            hadLightColorStrokeIssue = true;
+            var lInfo = frameLightColorViolations[lfName];
+            addEntry(
+              isLetterpress ? "FAIL" : "WARN",
+              "Light Color / Stroke",
+              'Light-colored text (' + lInfo.colorLabel + ', "' + lfName + '") has ' + lInfo.actualStroke.toFixed(2).replace(/\.?0+$/, "") + 'pt stroke (< ' + lInfo.reqStroke + 'pt) — add a stroke instead of leaving near-white (light colors still print and may knock out against white paper) in: "' + snippet + '"',
+              tf,
+              lInfo.sampleWord
+            );
+          }
+        }
+
         for (var sfName in frameStrokeViolations) {
           if (frameStrokeViolations.hasOwnProperty(sfName)) {
             hadSmallStroke = true;
@@ -2847,32 +3946,96 @@
       } catch (e) {}
     }
 
-    // 2j. Check path artwork for inconsistent fill and stroke colors
+    // 2j. Check path artwork for inconsistent fill/stroke colors & unstroked light-colored elements
+    var lightPathFlagCount = 0;
+    var lightPathOverflowCount = 0;
+    var lightPathReportedKeys = {};
     for (var pi = 0; pi < doc.pathItems.length; pi++) {
       var pPath = doc.pathItems[pi];
-      if (pPath.guides) continue;
+      if (pPath.guides || pPath.clipping) continue;
       if (!isLayerAndParentsVisible(pPath)) continue;
       try {
-        if (pPath.filled && pPath.stroked && pPath.strokeWeight > 0.001) {
-          if (pPath.fillColor && pPath.fillColor.typename !== "NoColor" &&
-              pPath.strokeColor && pPath.strokeColor.typename !== "NoColor") {
-            if (!isColorConsistent(pPath.fillColor, pPath.strokeColor)) {
-              var pLyr = getItemLayerName(pPath);
-              var isLpPath = isLetterpress || isValidLetterpressLayerName(pLyr);
-              hadInconsistentFillStroke = true;
-              addEntry(
-                isLpPath ? "FAIL" : "WARN",
-                "Color / Fill & Stroke",
-                'Inconsistent fill and stroke color on path: Fill is ' +
-                  formatColorLabel(pPath.fillColor) + ', Stroke is ' + formatColorLabel(pPath.strokeColor) +
-                  ' (' + pPath.strokeWeight + ' pt) on layer "' + pLyr + '"',
-                pPath
-              );
+        var pLyr = getItemLayerName(pPath);
+        var isLpPath = isLetterpress || isValidLetterpressLayerName(pLyr);
+        var pHasFill = (pPath.filled && pPath.fillColor && pPath.fillColor.typename !== "NoColor");
+        var pHasStroke = (pPath.stroked && pPath.strokeColor && pPath.strokeColor.typename !== "NoColor" && pPath.strokeWeight > 0.001);
+
+        if (pHasFill && pHasStroke) {
+          if (!isColorConsistent(pPath.fillColor, pPath.strokeColor)) {
+            hadInconsistentFillStroke = true;
+            addEntry(
+              isLpPath ? "FAIL" : "WARN",
+              "Color / Fill & Stroke",
+              'Inconsistent fill and stroke color on path: Fill is ' +
+                formatColorLabel(pPath.fillColor) + ', Stroke is ' + formatColorLabel(pPath.strokeColor) +
+                ' (' + pPath.strokeWeight + ' pt) on layer "' + pLyr + '"',
+              pPath
+            );
+          }
+        }
+
+        // Light-colored filled artwork elements lacking >= 0.1pt stroke (skip full-card background fills)
+        if (pHasFill && isLightColor(pPath.fillColor)) {
+          var hasSufficientStroke = (pHasStroke && pPath.strokeWeight + 0.01 >= MIN_WHITE_TEXT_STROKE);
+          if (!hasSufficientStroke) {
+            var pbLight = pPath.geometricBounds;
+            var isLargeBg = false;
+            if (pbLight && pbLight.length === 4) {
+              var abLight = findClosestArtboardForBounds(pbLight);
+              if (abLight) {
+                var abWL = Math.abs(abLight.rect[2] - abLight.rect[0]);
+                var abHL = Math.abs(abLight.rect[1] - abLight.rect[3]);
+                var pwL = Math.abs(pbLight[2] - pbLight[0]);
+                var phL = Math.abs(pbLight[1] - pbLight[3]);
+                if (abWL > 0 && abHL > 0 && pwL >= abWL * 0.65 && phL >= abHL * 0.65) {
+                  isLargeBg = true;
+                }
+              }
+            }
+            if (!isLargeBg) {
+              var lightTargetItem = pPath;
+              var lightKey = pLyr + "|" + formatColorLabel(pPath.fillColor);
+              if (pPath.parent && pPath.parent.typename === "CompoundPathItem") {
+                lightTargetItem = pPath.parent;
+                var cpb = pPath.parent.geometricBounds;
+                lightKey += "|CP|" + Math.round(cpb[0]) + "," + Math.round(cpb[1]);
+              } else if (pPath.parent && pPath.parent.typename === "GroupItem") {
+                var gpb = pPath.parent.geometricBounds;
+                lightKey += "|GRP|" + Math.round(gpb[0]) + "," + Math.round(gpb[1]);
+              } else if (pbLight && pbLight.length === 4) {
+                lightKey += "|P|" + Math.round(pbLight[0]) + "," + Math.round(pbLight[1]);
+              }
+              if (!lightPathReportedKeys[lightKey]) {
+                lightPathReportedKeys[lightKey] = true;
+                hadLightColorStrokeIssue = true;
+                if (lightPathFlagCount < 25) {
+                  lightPathFlagCount++;
+                  addEntry(
+                    isLpPath ? "FAIL" : "WARN",
+                    "Light Color / Stroke",
+                    'Light-colored element (' + formatColorLabel(pPath.fillColor) + ') lacks a >= 0.1pt stroke on layer "' + pLyr + '" — add a stroke instead of leaving near-white (light colors still print and may knock out against white paper).',
+                    lightTargetItem
+                  );
+                } else {
+                  lightPathOverflowCount++;
+                }
+              }
             }
           }
         }
       } catch (ePathColor) {}
     }
+    if (lightPathOverflowCount > 0) {
+      addEntry(
+        "WARN",
+        "Light Color / Stroke",
+        lightPathOverflowCount + " additional unstroked light-colored element(s) detected — review light artwork strokes.",
+        null
+      );
+    }
+
+    // 2k. Text touching or overlapping other text or design elements
+    checkTextOverlaps(doc, addEntry);
 
     if (!hadOverset) addEntry("PASS", "Copy / Overset", "No overset (clipped) area text frames.", null);
     if (!hadEmptyTextBox) addEntry("PASS", "Text / Empty", "No empty or blank text boxes detected.", null);
@@ -2898,6 +4061,9 @@
     }
     if (hadWhiteText && !hadWhiteStrokeIssue) {
       addEntry("PASS", "White Text Stroke", "All white text has >= 0.1 pt stroke weight.", null);
+    }
+    if (!hadLightColorStrokeIssue) {
+      addEntry("PASS", "Light Color / Stroke", "No unstroked light-colored text or artwork elements detected.", null);
     }
     if (!hadScriptTracking) addEntry("PASS", "Fonts", "All script font tracking is set to 0.", null);
     if (!hadSafetyMargin) addEntry("PASS", "Safety Zone", 'All visible text is >= 0.225" inside artboard edges.', null);
@@ -4812,10 +5978,15 @@
 
     // Update header subtitle in case the user switched active .ai tabs while the palette stayed open
     try {
+      var subSizeInfo = checkDocumentFileSize(doc);
+      var subSizeStr = (subSizeInfo.status === "ok" || subSizeInfo.status === "exceeds")
+        ? ("   |   Size: " + subSizeInfo.mb.toFixed(1) + " MB")
+        : "";
       docSubtitle.text =
         "Document: " + doc.name +
         "   |   Color Space: " + (doc.documentColorSpace === DocumentColorSpace.CMYK ? "CMYK" : "RGB") +
-        "   |   Artboards: " + doc.artboards.length;
+        "   |   Artboards: " + doc.artboards.length +
+        subSizeStr;
     } catch (e) {}
 
     var mode = getSelectedProductMode();
