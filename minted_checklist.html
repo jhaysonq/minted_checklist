@@ -906,10 +906,19 @@
         min-width: 140px;
       }
       .submit-dock-grid #orderNumberField {
-        flex: 0.9 1 130px;
+        flex: 1.1 1 175px;
+        min-width: 170px;
       }
       .submit-dock-grid #productTypeField {
-        flex: 1.2 1 170px;
+        flex: 1.15 1 165px;
+      }
+      .submit-dock-grid #itemsCountField {
+        flex: 0 0 68px;
+        min-width: 64px;
+      }
+      .submit-dock-grid #startTimeField {
+        flex: 0 0 134px;
+        min-width: 128px;
       }
       .submit-dock-grid #assignedDAField {
         flex: 1.4 1 200px;
@@ -932,9 +941,20 @@
       }
       .submit-dock-grid .field input[type="text"],
       .submit-dock-grid .field input[type="search"],
+      .submit-dock-grid .field input[type="number"],
+      .submit-dock-grid .field input[type="time"],
       .submit-dock-grid .field select {
+        width: 100%;
         padding: 8px 10px;
         font-size: 14.5px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: #fff;
+        color: var(--ink);
+      }
+      .submit-dock-grid .field input[type="number"]:focus,
+      .submit-dock-grid .field input[type="time"]:focus {
+        border-color: var(--accent);
       }
       .submit-dock-grid .select-search {
         padding: 6px 9px !important;
@@ -1430,6 +1450,88 @@
 
       .ledger-card h2 {
         margin-bottom: 10px;
+      }
+      .ledger-header-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .ledger-header-bar h2 {
+        margin: 0;
+      }
+      .ledger-csv-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .ledger-csv-btn {
+        background: #f1f0ec;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 4px 9px;
+        font-family: var(--font-display);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--ink);
+        cursor: pointer;
+        transition: all 0.12s ease;
+      }
+      .ledger-csv-btn:hover:not(:disabled) {
+        border-color: var(--accent);
+        color: var(--accent-ink);
+        background: #fff;
+      }
+      .ledger-csv-btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .ledger-csv-btn.copied {
+        background: var(--pass);
+        border-color: var(--pass);
+        color: #fff;
+      }
+      .ledger-csv-btn.accent-btn {
+        background: #fff;
+        border-color: var(--accent);
+        color: var(--accent-ink);
+      }
+      .ledger-csv-btn.accent-btn:hover:not(:disabled) {
+        background: var(--accent);
+        color: #fff;
+      }
+      .ledger-status-wrap {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      .ledger-row-csv-btn {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        padding: 2px 6px;
+        font-family: var(--font-display);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--ink-soft);
+        cursor: pointer;
+        transition: all 0.12s ease;
+      }
+      .ledger-row-csv-btn:hover {
+        border-color: var(--accent);
+        color: var(--accent-ink);
+        background: #f1f0ec;
+      }
+      .ledger-row-csv-btn.copied {
+        background: var(--pass);
+        border-color: var(--pass);
+        color: #fff;
       }
 
       .unsynced-banner {
@@ -3615,7 +3717,47 @@
         </div>
 
         <div class="ticket ledger-card">
-          <h2>RECENT SUBMISSIONS</h2>
+          <div class="ledger-header-bar">
+            <h2>RECENT SUBMISSIONS</h2>
+            <div class="ledger-csv-actions" aria-label="Copy for Excel or export CSV">
+              <button
+                type="button"
+                class="ledger-csv-btn accent-btn"
+                id="copyPerfTodayBothBtn"
+                title="Copy today's DA and QC rows combined, sorted by time (MNL), ready to paste into Excel"
+                disabled
+              >
+                📊 Copy Today DA+QC
+              </button>
+              <button
+                type="button"
+                class="ledger-csv-btn"
+                id="copyPerfTodayCsvBtn"
+                title="Copy today's submissions (current role) as tab-separated rows ready to paste into Excel"
+                disabled
+              >
+                📄 Copy Today
+              </button>
+              <button
+                type="button"
+                class="ledger-csv-btn"
+                id="copyPerfAllCsvBtn"
+                title="Copy all recent submissions as tab-separated rows ready to paste into Excel"
+                disabled
+              >
+                📋 Copy All
+              </button>
+              <button
+                type="button"
+                class="ledger-csv-btn"
+                id="downloadPerfCsvBtn"
+                title="Download submissions as a .csv file"
+                disabled
+              >
+                ⬇ .CSV
+              </button>
+            </div>
+          </div>
           <div id="ledgerWrap">
             <!-- populated by JS -->
           </div>
@@ -3842,6 +3984,30 @@
             </select>
           </div>
 
+          <div class="field" id="itemsCountField">
+            <label for="itemsCountInput">Items</label>
+            <input
+              type="number"
+              id="itemsCountInput"
+              min="1"
+              max="99"
+              step="1"
+              value="1"
+              inputmode="numeric"
+              aria-label="Number of items in order"
+            />
+          </div>
+
+          <div class="field" id="startTimeField">
+            <label for="startTimeInput">Start (MNL)</label>
+            <input
+              type="time"
+              id="startTimeInput"
+              aria-label="Start Time in MNL"
+              title="Auto-stamped in Manila time when you start an order (editable)"
+            />
+          </div>
+
           <div class="field" id="assignedDAField" style="display: none">
             <label for="assignedDASelect">DA Name</label>
             <div
@@ -3935,18 +4101,27 @@
               >
             </div>
           </div>
-          <button
-            type="button"
-            class="dock-copy-btn"
-            id="copyDockSummaryBtn"
-            title="Copy order summary to clipboard"
-            disabled
-          >
-            📋 Copy Summary
-          </button>
           <div
             style="display: flex; align-items: center; gap: 6px; flex-shrink: 0"
           >
+            <button
+              type="button"
+              class="dock-copy-btn"
+              id="copyDockSummaryBtn"
+              title="Copy order summary to clipboard"
+              disabled
+            >
+              📋 Copy Summary
+            </button>
+            <button
+              type="button"
+              class="dock-copy-btn"
+              id="copyDockCsvBtn"
+              title="Copy current order as an Excel-ready row (tab-separated across all 9 columns: Resource Name to End Time MNL)"
+              disabled
+            >
+              📊 Copy Excel Row
+            </button>
             <button
               type="button"
               class="dock-copy-btn qc-note-accent"
@@ -5242,10 +5417,14 @@
       function saveActiveDraft() {
         if (!currentRole) return;
         const noteTextarea = document.getElementById("qcAutoNoteTextarea");
+        const itemsEl = document.getElementById("itemsCountInput");
+        const startEl = document.getElementById("startTimeInput");
         const draft = {
           role: currentRole,
           orderNumber: document.getElementById("orderNumberInput").value,
           productType: document.getElementById("productTypeSelect").value,
+          itemsCount: itemsEl ? itemsEl.value : "1",
+          startTimeMNL: startEl ? startEl.value : "",
           assignedDA: document.getElementById("assignedDASelect").value,
           orderStage: document.getElementById("orderStageSelect").value,
           reason: document.getElementById("reasonSelect").value,
@@ -5559,6 +5738,7 @@
               btn.dataset.stage === stage ? "true" : "false",
             );
           });
+        ensureStartTimeStamped();
         updateReasonField();
         saveActiveDraft();
         updateSubmitEnabled();
@@ -5917,6 +6097,7 @@
         const itemId = cb.dataset.itemId;
         const catId = cb.dataset.catId;
         checklistState[itemId] = cb.checked;
+        if (cb.checked) ensureStartTimeStamped();
 
         const row = document.getElementById("row-" + itemId);
         if (row) row.classList.toggle("is-checked", cb.checked);
@@ -6130,12 +6311,368 @@
         }
       }
 
+      /* ================================================================
+         CSV / EXCEL EXPORT & MANILA (MNL) TIME HELPERS
+         15 columns matching the shift tracker spreadsheet:
+         A: Resource Name | B: Shift Date | C: Order Number | D: New / Revision |
+         E: Items | F: Activities | G: Skills | H: Start Time (MNL) |
+         I: End Time (MNL) | J: TIME (blank/auto) | K: Error Type |
+         L: Status | M: Month (blank/auto) | N: Week (blank/auto) | O: YEAR (blank/auto)
+         ================================================================ */
+      const CSV_HEADERS = [
+        "Resource Name",
+        "Shift Date",
+        "Order Number",
+        "New / Revision",
+        "Items",
+        "Activities",
+        "Skills",
+        "Start Time (MNL)",
+        "End Time (MNL)",
+        "TIME",
+        "Error Type",
+        "Status",
+        "Month",
+        "Week",
+        "YEAR",
+      ];
+
+      function csvEscape(val) {
+        const s = String(val == null ? "" : val);
+        if (/[",\r\n]/.test(s)) {
+          return '"' + s.replace(/"/g, '""') + '"';
+        }
+        return s;
+      }
+
+      function formatShiftDateMNL(dateInput) {
+        const dt =
+          dateInput instanceof Date
+            ? dateInput
+            : new Date(dateInput || Date.now());
+        if (isNaN(dt.getTime())) return "";
+        try {
+          const parts = new Intl.DateTimeFormat("en-US", {
+            timeZone: "Asia/Manila",
+            year: "numeric",
+            month: "numeric",
+            day: "numeric",
+          }).formatToParts(dt);
+          const mo = parts.find((p) => p.type === "month")?.value || "";
+          const da = parts.find((p) => p.type === "day")?.value || "";
+          const yr = parts.find((p) => p.type === "year")?.value || "";
+          if (mo && da && yr) return mo + "/" + da + "/" + yr;
+        } catch (e) {}
+        const mnl = new Date(dt.getTime() + 8 * 3600000);
+        return (
+          mnl.getUTCMonth() +
+          1 +
+          "/" +
+          mnl.getUTCDate() +
+          "/" +
+          mnl.getUTCFullYear()
+        );
+      }
+
+      function formatTimeInputMNL(dateInput) {
+        const dt =
+          dateInput instanceof Date
+            ? dateInput
+            : new Date(dateInput || Date.now());
+        if (isNaN(dt.getTime())) return "";
+        try {
+          const parts = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Asia/Manila",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+          }).formatToParts(dt);
+          const h = (parts.find((p) => p.type === "hour")?.value || "00").replace(
+            /^24$/,
+            "00",
+          );
+          const m = parts.find((p) => p.type === "minute")?.value || "00";
+          return h + ":" + m;
+        } catch (e) {
+          const mnl = new Date(dt.getTime() + 8 * 3600000);
+          return (
+            String(mnl.getUTCHours()).padStart(2, "0") +
+            ":" +
+            String(mnl.getUTCMinutes()).padStart(2, "0")
+          );
+        }
+      }
+
+      function formatHHMMToMNLDisplay(hhmm) {
+        const clean = String(hhmm || "").trim();
+        if (!/^\d{1,2}:\d{2}$/.test(clean)) return "";
+        const [hRaw, mRaw] = clean.split(":");
+        let h = parseInt(hRaw, 10);
+        const m = mRaw.padStart(2, "0");
+        const ampm = h >= 12 ? "PM" : "AM";
+        h = h % 12;
+        if (h === 0) h = 12;
+        return h + ":" + m + " " + ampm;
+      }
+
+      function formatTimeMNL(dateInput) {
+        if (!dateInput) return "";
+        if (typeof dateInput === "string") {
+          const t = dateInput.trim();
+          if (/^\d{1,2}:\d{2}\s*[AP]M$/i.test(t)) {
+            return t.replace(/\s+/g, " ").toUpperCase();
+          }
+          if (/^\d{1,2}:\d{2}$/.test(t)) {
+            return formatHHMMToMNLDisplay(t);
+          }
+        }
+        const dt = dateInput instanceof Date ? dateInput : new Date(dateInput);
+        if (isNaN(dt.getTime())) return "";
+        return formatHHMMToMNLDisplay(formatTimeInputMNL(dt));
+      }
+
+      function getExcelMapping(rec) {
+        const role = String(rec.role || "")
+          .trim()
+          .toUpperCase();
+        const stage = String(rec.orderStage || "").trim();
+        const reason = String(rec.reason || "").trim();
+        const stageLower = stage.toLowerCase();
+        const reasonLower = reason.toLowerCase();
+
+        let newOrRevision = "";
+        let errorType = "-";
+        let status = "";
+
+        if (role === ROLE_DA) {
+          if (stageLower === "reproof from qc") {
+            newOrRevision = "Revision";
+            errorType = reason || "-";
+            status = "Revision Complete";
+          } else if (stageLower === "reproof from the customer") {
+            newOrRevision = "New";
+            errorType = "-";
+            status = "Completed";
+          } else if (stageLower === "new order" || /^new\b/i.test(stage)) {
+            newOrRevision = "New";
+            errorType = "-";
+            status = "Completed";
+          } else if (stage) {
+            newOrRevision = stage;
+            errorType = reason || "-";
+            status = "Completed";
+          }
+        } else if (role === ROLE_QC) {
+          if (stageLower === "revision needed") {
+            newOrRevision = "New";
+            errorType = reason || "-";
+            status = "Rejected";
+          } else if (stageLower === "reproof from the customer") {
+            newOrRevision =
+              reasonLower === "minted fault" ? "Minted fault" : "New";
+            errorType = "-";
+            status = "Completed";
+          } else if (stageLower === "new order" || /^new\b/i.test(stage)) {
+            newOrRevision = "New";
+            errorType = "-";
+            status = "Completed";
+          } else if (stage) {
+            newOrRevision = stage;
+            errorType = reason || "-";
+            status = "Completed";
+          }
+        } else {
+          newOrRevision = /^new\b/i.test(stage)
+            ? "New"
+            : stage
+              ? "Revision"
+              : "";
+          errorType =
+            reason && !/^(no|minted fault)$/i.test(reason) ? reason : "-";
+          status = stage ? "Completed" : "";
+        }
+
+        return { newOrRevision, errorType, status };
+      }
+
+      function getItemsCountValue() {
+        const el = document.getElementById("itemsCountInput");
+        const parsed = parseInt(el ? el.value : "1", 10);
+        return isNaN(parsed) || parsed < 1 ? 1 : Math.min(parsed, 99);
+      }
+
+      function ensureStartTimeStamped() {
+        const startEl = document.getElementById("startTimeInput");
+        if (startEl && !startEl.value) {
+          startEl.value = formatTimeInputMNL(new Date());
+        }
+      }
+
+      function buildCsvRowArray(rec) {
+        const refDate = rec.timestamp ? new Date(rec.timestamp) : new Date();
+        const shiftDate = rec.shiftDate || formatShiftDateMNL(refDate);
+        const startTimeStr =
+          formatTimeMNL(rec.startTime) || formatTimeMNL(refDate);
+        const endTimeStr =
+          formatTimeMNL(rec.endTime) || formatTimeMNL(refDate);
+        const itemsVal =
+          rec.items != null && Number(rec.items) >= 1
+            ? String(parseInt(rec.items, 10))
+            : "1";
+        const mapped = getExcelMapping(rec);
+        return [
+          rec.userName || "",
+          shiftDate,
+          rec.orderNumber || "",
+          mapped.newOrRevision,
+          itemsVal,
+          rec.role || "",
+          rec.productType || "",
+          startTimeStr,
+          endTimeStr,
+          "", // TIME (automated in Excel — leave blank)
+          mapped.errorType,
+          mapped.status,
+          "", // Month (automated in Excel — leave blank)
+          "", // Week (automated in Excel — leave blank)
+          "", // YEAR (automated in Excel — leave blank)
+        ];
+      }
+
+      function recordsToCsv(records, includeHeader) {
+        const rows = [];
+        if (includeHeader !== false) {
+          rows.push(CSV_HEADERS.map(csvEscape).join(","));
+        }
+        records.forEach((rec) => {
+          rows.push(buildCsvRowArray(rec).map(csvEscape).join(","));
+        });
+        return rows.join("\n");
+      }
+
+      // Tab-separated format (TSV) so pasting directly into Excel / Google Sheets
+      // splits cleanly across columns A through L (leaving TIME blank in J and
+      // preserving automated Excel formulas in trailing columns M:O Month/Week/YEAR).
+      function tsvCleanCell(val) {
+        return String(val == null ? "" : val)
+          .replace(/[\t\r\n]+/g, " ")
+          .trim();
+      }
+
+      function recordsToExcelTsv(records, includeHeader) {
+        const rows = [];
+        if (includeHeader === true) {
+          rows.push(CSV_HEADERS.slice(0, 12).map(tsvCleanCell).join("\t"));
+        }
+        records.forEach((rec) => {
+          rows.push(
+            buildCsvRowArray(rec).slice(0, 12).map(tsvCleanCell).join("\t"),
+          );
+        });
+        return rows.join("\r\n");
+      }
+
+      function parseMnlTimeToMinutes(timeVal, fallbackTimestamp) {
+        const str = String(timeVal || "").trim();
+        const ampmMatch = str.match(/^(\d{1,2}):(\d{2})\s*([AP]M)$/i);
+        if (ampmMatch) {
+          let h = parseInt(ampmMatch[1], 10) % 12;
+          const m = parseInt(ampmMatch[2], 10);
+          if (ampmMatch[3].toUpperCase() === "PM") h += 12;
+          return h * 60 + m;
+        }
+        const h24Match = str.match(/^(\d{1,2}):(\d{2})$/);
+        if (h24Match) {
+          return parseInt(h24Match[1], 10) * 60 + parseInt(h24Match[2], 10);
+        }
+        const ref = timeVal || fallbackTimestamp;
+        if (ref) {
+          const hhmm = formatTimeInputMNL(ref);
+          if (/^\d{2}:\d{2}$/.test(hhmm)) {
+            const parts = hhmm.split(":");
+            return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+          }
+        }
+        return 0;
+      }
+
+      function getShiftDateSortKey(rec) {
+        const sd = rec.shiftDate || formatShiftDateMNL(rec.timestamp);
+        const m = String(sd || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (m) {
+          return (
+            parseInt(m[3], 10) * 10000 +
+            parseInt(m[1], 10) * 100 +
+            parseInt(m[2], 10)
+          );
+        }
+        const ts = new Date(rec.timestamp || 0).getTime();
+        return isNaN(ts) ? 0 : ts;
+      }
+
+      function sortRecordsByTime(records) {
+        return records.slice().sort((a, b) => {
+          const dayDiff = getShiftDateSortKey(a) - getShiftDateSortKey(b);
+          if (dayDiff !== 0) return dayDiff;
+          const startDiff =
+            parseMnlTimeToMinutes(a.startTime, a.timestamp) -
+            parseMnlTimeToMinutes(b.startTime, b.timestamp);
+          if (startDiff !== 0) return startDiff;
+          const endDiff =
+            parseMnlTimeToMinutes(a.endTime, a.timestamp) -
+            parseMnlTimeToMinutes(b.endTime, b.timestamp);
+          if (endDiff !== 0) return endDiff;
+          return (
+            (new Date(a.timestamp || 0).getTime() || 0) -
+            (new Date(b.timestamp || 0).getTime() || 0)
+          );
+        });
+      }
+
+      function getMyTodayAllRolesHistory() {
+        const now = new Date();
+        const todayShift = formatShiftDateMNL(now);
+        const todayStart = startOfDay(now);
+        const rows = getSubmissionHistory().filter((r) => {
+          if (!r || r.userName !== currentUser) return false;
+          if (r.role !== ROLE_DA && r.role !== ROLE_QC) return false;
+          if (r.shiftDate) return r.shiftDate === todayShift;
+          return (
+            formatShiftDateMNL(r.timestamp) === todayShift ||
+            new Date(r.timestamp) >= todayStart
+          );
+        });
+        return sortRecordsByTime(rows);
+      }
+
+      function copyTextToClipboard(text, onDone) {
+        if (!text) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard
+            .writeText(text)
+            .then(onDone)
+            .catch(() => {
+              fallbackCopyText(text);
+              onDone();
+            });
+        } else {
+          fallbackCopyText(text);
+          onDone();
+        }
+      }
+
       function getDockOrderSummaryData() {
         const orderNumber = (
           document.getElementById("orderNumberInput")?.value || ""
         ).trim();
         const productType =
           document.getElementById("productTypeSelect")?.value || "";
+        const items = getItemsCountValue();
+        const startTimeRaw =
+          document.getElementById("startTimeInput")?.value || "";
+        const startTimeMNL = startTimeRaw
+          ? formatHHMMToMNLDisplay(startTimeRaw)
+          : "";
         const assignedDA = isAssignedDARequired()
           ? document.getElementById("assignedDASelect")?.value || ""
           : "";
@@ -6153,6 +6690,8 @@
         return {
           orderNumber,
           productType,
+          items,
+          startTimeMNL,
           assignedDA,
           orderStage,
           reason,
@@ -6193,6 +6732,7 @@
       function updateDockOrderSummary() {
         const itemsEl = document.getElementById("dockSummaryItems");
         const copyBtn = document.getElementById("copyDockSummaryBtn");
+        const copyCsvBtn = document.getElementById("copyDockCsvBtn");
         if (!itemsEl || !copyBtn) return;
 
         const d = getDockOrderSummaryData();
@@ -6208,6 +6748,7 @@
           itemsEl.innerHTML =
             '<span class="dock-summary-empty">Enter order details above to see live summary&hellip;</span>';
           copyBtn.disabled = true;
+          if (copyCsvBtn) copyCsvBtn.disabled = true;
           updateQcAutoNote(false);
           return;
         }
@@ -6223,6 +6764,17 @@
           parts.push(
             '<span class="dock-summary-item">Product: <strong>' +
               escapeHTML(d.productType) +
+              "</strong></span>",
+          );
+        parts.push(
+          '<span class="dock-summary-item">Items: <strong>' +
+            escapeHTML(String(d.items)) +
+            "</strong></span>",
+        );
+        if (d.startTimeMNL)
+          parts.push(
+            '<span class="dock-summary-item">Start: <strong>' +
+              escapeHTML(d.startTimeMNL) +
               "</strong></span>",
           );
         if (d.assignedDA)
@@ -6259,6 +6811,7 @@
           '<span aria-hidden="true">&middot;</span>',
         );
         copyBtn.disabled = false;
+        if (copyCsvBtn) copyCsvBtn.disabled = false;
         updateQcAutoNote(false);
       }
 
@@ -6761,6 +7314,139 @@
         document.body.removeChild(ta);
       }
 
+      let dockCsvCopyResetTimer = null;
+      function copyDockOrderCsv() {
+        const d = getDockOrderSummaryData();
+        const now = new Date();
+        const excelRowText = recordsToExcelTsv(
+          [
+            {
+              userName: d.userName,
+              shiftDate: formatShiftDateMNL(now),
+              orderNumber: d.orderNumber,
+              orderStage: d.orderStage,
+              reason: d.reason,
+              items: d.items,
+              role: d.role,
+              productType: d.productType,
+              startTime: d.startTimeMNL || formatTimeMNL(now),
+              endTime: formatTimeMNL(now),
+              timestamp: now.toISOString(),
+            },
+          ],
+          false,
+        );
+        const btn = document.getElementById("copyDockCsvBtn");
+        copyTextToClipboard(excelRowText, () => {
+          if (btn) {
+            btn.classList.add("copied");
+            btn.textContent = "✓ Row Copied!";
+            clearTimeout(dockCsvCopyResetTimer);
+            dockCsvCopyResetTimer = setTimeout(() => {
+              btn.classList.remove("copied");
+              btn.textContent = "📊 Copy Excel Row";
+            }, 1800);
+          }
+          if (typeof showCompareToast === "function") {
+            showCompareToast("Excel row copied — paste directly into Excel!");
+          }
+        });
+      }
+
+      function copyPerformanceCsv(scope, triggerBtn) {
+        let sortedRows = [];
+        if (scope === "today-both") {
+          sortedRows = getMyTodayAllRolesHistory();
+        } else {
+          const history = getMyHistory();
+          const todayStart = startOfDay(new Date());
+          const filtered =
+            scope === "today"
+              ? history.filter((r) => new Date(r.timestamp) >= todayStart)
+              : history;
+          sortedRows = sortRecordsByTime(filtered);
+        }
+
+        if (sortedRows.length === 0) {
+          if (typeof showCompareToast === "function") {
+            showCompareToast(
+              scope === "today-both"
+                ? "No DA or QC submissions logged today to copy."
+                : scope === "today"
+                  ? "No submissions logged today to copy."
+                  : "No submissions logged yet to copy.",
+            );
+          }
+          return;
+        }
+
+        const excelText = recordsToExcelTsv(sortedRows, false);
+        const origLabel = triggerBtn ? triggerBtn.textContent : "";
+        const daCount = sortedRows.filter((r) => r.role === ROLE_DA).length;
+        const qcCount = sortedRows.filter((r) => r.role === ROLE_QC).length;
+
+        copyTextToClipboard(excelText, () => {
+          if (triggerBtn) {
+            triggerBtn.classList.add("copied");
+            triggerBtn.textContent =
+              scope === "today-both"
+                ? "✓ Copied " + sortedRows.length + " (" + daCount + " DA, " + qcCount + " QC)"
+                : "✓ Copied (" + sortedRows.length + ")!";
+            clearTimeout(triggerBtn._csvResetTimer);
+            triggerBtn._csvResetTimer = setTimeout(() => {
+              triggerBtn.classList.remove("copied");
+              triggerBtn.textContent = origLabel;
+            }, 1800);
+          }
+          if (typeof showCompareToast === "function") {
+            const msg =
+              scope === "today-both"
+                ? "Copied " +
+                  sortedRows.length +
+                  " today row" +
+                  (sortedRows.length === 1 ? "" : "s") +
+                  " (" +
+                  daCount +
+                  " DA, " +
+                  qcCount +
+                  " QC) sorted by time!"
+                : "Copied " +
+                  sortedRows.length +
+                  " Excel row" +
+                  (sortedRows.length === 1 ? "" : "s") +
+                  " — paste directly into Excel!";
+            showCompareToast(msg);
+          }
+        });
+      }
+
+      function downloadPerformanceCsv() {
+        const history = getMyHistory();
+        if (history.length === 0) return;
+        const chronological = history.slice().reverse();
+        const csvText = recordsToCsv(chronological, true);
+        const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const datePart = formatShiftDateMNL(new Date()).replace(/\//g, "-");
+        const rolePart = (currentRole || "log").toLowerCase();
+        a.href = url;
+        a.download = "minted_tracker_" + rolePart + "_" + datePart + ".csv";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        if (typeof showCompareToast === "function") {
+          showCompareToast(
+            "Downloaded CSV (" +
+              chronological.length +
+              " row" +
+              (chronological.length === 1 ? "" : "s") +
+              ")!",
+          );
+        }
+      }
+
       function updateSubmitEnabled() {
         const btn = document.getElementById("submitBtn");
         const status = document.getElementById("submitStatus");
@@ -6893,6 +7579,15 @@
         const reason = isReasonRequired()
           ? document.getElementById("reasonSelect").value
           : "";
+        const itemsCount = getItemsCountValue();
+        const startTimeInputVal =
+          document.getElementById("startTimeInput")?.value || "";
+        const submitNow = new Date();
+        const savedStartTimeMNL =
+          formatHHMMToMNLDisplay(startTimeInputVal) ||
+          formatTimeMNL(submitNow);
+        const savedEndTimeMNL = formatTimeMNL(submitNow);
+        const savedShiftDateMNL = formatShiftDateMNL(submitNow);
 
         // Capture the active QC note so it is saved in the Performance tab history
         const noteTextarea = document.getElementById("qcAutoNoteTextarea");
@@ -6910,7 +7605,7 @@
 
         // ---- Payload sent to Google Sheets: order/tracking data ONLY ----
         const payload = {
-          timestamp: new Date().toISOString(),
+          timestamp: submitNow.toISOString(),
           userName: currentUser,
           role: currentRole,
           orderNumber: orderNumber,
@@ -6929,10 +7624,14 @@
             addToSubmissionHistory({
               localId: localId,
               timestamp: payload.timestamp,
+              shiftDate: savedShiftDateMNL,
               userName: payload.userName,
               role: payload.role,
               orderNumber: payload.orderNumber,
               productType: payload.productType,
+              items: itemsCount,
+              startTime: savedStartTimeMNL,
+              endTime: savedEndTimeMNL,
               assignedDA: payload.assignedDA,
               orderStage: payload.orderStage,
               reason: payload.reason,
@@ -6954,10 +7653,14 @@
             addToSubmissionHistory({
               localId: localId,
               timestamp: payload.timestamp,
+              shiftDate: savedShiftDateMNL,
               userName: payload.userName,
               role: payload.role,
               orderNumber: payload.orderNumber,
               productType: payload.productType,
+              items: itemsCount,
+              startTime: savedStartTimeMNL,
+              endTime: savedEndTimeMNL,
               assignedDA: payload.assignedDA,
               orderStage: payload.orderStage,
               reason: payload.reason,
@@ -7061,6 +7764,10 @@
       function resetLogEntryForm() {
         document.getElementById("orderNumberInput").value = "";
         document.getElementById("productTypeSelect").value = "";
+        const itemsEl = document.getElementById("itemsCountInput");
+        if (itemsEl) itemsEl.value = "1";
+        const startEl = document.getElementById("startTimeInput");
+        if (startEl) startEl.value = "";
         const dockPasteEl = document.getElementById("dockSmartPasteInput");
         if (dockPasteEl) dockPasteEl.value = "";
         const dockMetaEl = document.getElementById("dockSmartPasteMeta");
@@ -7219,6 +7926,19 @@
 
       function renderLedger(history) {
         const wrap = document.getElementById("ledgerWrap");
+        const todayBothBtn = document.getElementById("copyPerfTodayBothBtn");
+        const todayCsvBtn = document.getElementById("copyPerfTodayCsvBtn");
+        const allCsvBtn = document.getElementById("copyPerfAllCsvBtn");
+        const dlCsvBtn = document.getElementById("downloadPerfCsvBtn");
+        const todayStart = startOfDay(new Date());
+        const todayCount = history.filter(
+          (r) => new Date(r.timestamp) >= todayStart,
+        ).length;
+        const todayBothCount = getMyTodayAllRolesHistory().length;
+        if (todayBothBtn) todayBothBtn.disabled = todayBothCount === 0;
+        if (todayCsvBtn) todayCsvBtn.disabled = todayCount === 0;
+        if (allCsvBtn) allCsvBtn.disabled = history.length === 0;
+        if (dlCsvBtn) dlCsvBtn.disabled = history.length === 0;
 
         if (history.length === 0) {
           wrap.innerHTML =
@@ -7260,6 +7980,16 @@
           });
           const subParts = [];
           if (r.orderStage) subParts.push(r.orderStage);
+          const recItems =
+            r.items != null && Number(r.items) >= 1
+              ? parseInt(r.items, 10)
+              : 1;
+          subParts.push(recItems + (recItems === 1 ? " item" : " items"));
+          if (r.startTime || r.endTime) {
+            const st = formatTimeMNL(r.startTime) || formatTimeMNL(dt);
+            const et = formatTimeMNL(r.endTime) || formatTimeMNL(dt);
+            subParts.push(st + "–" + et + " MNL");
+          }
           if (r.assignedDA) subParts.push("DA: " + r.assignedDA);
           if (r.reason) subParts.push(r.reason);
           const subLine = subParts.length
@@ -7268,11 +7998,20 @@
               "</span>"
             : "";
 
-          const statusCell = r.synced
+          const statusPillHtml = r.synced
             ? '<span class="status-pill ok">SUBMITTED</span>'
             : '<button type="button" class="status-pill bad ledger-retry-btn" data-local-id="' +
               escapeHTML(r.localId || "") +
               '" title="Tap to retry sending this order to Google Sheets">NOT SYNCED &middot; &#8635; RETRY</button>';
+          const rowCsvBtnHtml =
+            '<button type="button" class="ledger-row-csv-btn" data-local-id="' +
+            escapeHTML(r.localId || "") +
+            '" title="Copy this row ready to paste into Excel (tab-separated)">Copy Row</button>';
+          const statusCell =
+            '<div class="ledger-status-wrap">' +
+            statusPillHtml +
+            rowCsvBtnHtml +
+            "</div>";
 
           const savedNoteText = (r.note || "").trim();
           const hasNote = savedNoteText.length > 0;
@@ -7333,6 +8072,29 @@
         const ledgerRecordsById = new Map();
         history.slice(0, 30).forEach((r) => {
           if (r && r.localId) ledgerRecordsById.set(r.localId, r);
+        });
+
+        wrap.querySelectorAll(".ledger-row-csv-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.localId;
+            const rec = id ? ledgerRecordsById.get(id) : null;
+            if (!rec) return;
+            const excelLine = recordsToExcelTsv([rec], false);
+            copyTextToClipboard(excelLine, () => {
+              btn.classList.add("copied");
+              btn.textContent = "✓";
+              clearTimeout(btn._csvResetTimer);
+              btn._csvResetTimer = setTimeout(() => {
+                btn.classList.remove("copied");
+                btn.textContent = "Copy Row";
+              }, 1600);
+              if (typeof showCompareToast === "function") {
+                showCompareToast(
+                  "Copied Excel row for Order #" + (rec.orderNumber || "") + "!",
+                );
+              }
+            });
+          });
         });
 
         wrap.querySelectorAll(".ledger-note-copy-btn").forEach((btn) => {
@@ -8212,6 +8974,10 @@
           draft.orderNumber || "";
         document.getElementById("productTypeSelect").value =
           draft.productType || "";
+        const itemsEl = document.getElementById("itemsCountInput");
+        if (itemsEl) itemsEl.value = draft.itemsCount || "1";
+        const startEl = document.getElementById("startTimeInput");
+        if (startEl) startEl.value = draft.startTimeMNL || "";
         renderAssignedDAOptions("", draft.assignedDA || "");
 
         const stageVal = draft.orderStage || "";
@@ -8277,11 +9043,70 @@
           });
         }
 
-        // Copy Order Summary button in bottom dock
+        // Copy Order Summary & Copy CSV buttons in bottom dock
         const copyDockSummaryBtn =
           document.getElementById("copyDockSummaryBtn");
         if (copyDockSummaryBtn) {
           copyDockSummaryBtn.addEventListener("click", copyDockOrderSummary);
+        }
+        const copyDockCsvBtn = document.getElementById("copyDockCsvBtn");
+        if (copyDockCsvBtn) {
+          copyDockCsvBtn.addEventListener("click", copyDockOrderCsv);
+        }
+
+        // Performance tab CSV / Excel export buttons
+        const copyPerfTodayBothBtn = document.getElementById(
+          "copyPerfTodayBothBtn",
+        );
+        if (copyPerfTodayBothBtn) {
+          copyPerfTodayBothBtn.addEventListener("click", () =>
+            copyPerformanceCsv("today-both", copyPerfTodayBothBtn),
+          );
+        }
+        const copyPerfTodayCsvBtn = document.getElementById(
+          "copyPerfTodayCsvBtn",
+        );
+        if (copyPerfTodayCsvBtn) {
+          copyPerfTodayCsvBtn.addEventListener("click", () =>
+            copyPerformanceCsv("today", copyPerfTodayCsvBtn),
+          );
+        }
+        const copyPerfAllCsvBtn = document.getElementById("copyPerfAllCsvBtn");
+        if (copyPerfAllCsvBtn) {
+          copyPerfAllCsvBtn.addEventListener("click", () =>
+            copyPerformanceCsv("all", copyPerfAllCsvBtn),
+          );
+        }
+        const downloadPerfCsvBtn =
+          document.getElementById("downloadPerfCsvBtn");
+        if (downloadPerfCsvBtn) {
+          downloadPerfCsvBtn.addEventListener("click", downloadPerformanceCsv);
+        }
+
+        // Items count & Start Time (MNL) dock inputs
+        const itemsCountInput = document.getElementById("itemsCountInput");
+        if (itemsCountInput) {
+          itemsCountInput.addEventListener("input", () => {
+            ensureStartTimeStamped();
+            saveActiveDraft();
+            updateDockOrderSummary();
+          });
+          itemsCountInput.addEventListener("blur", () => {
+            itemsCountInput.value = String(getItemsCountValue());
+            saveActiveDraft();
+            updateDockOrderSummary();
+          });
+        }
+        const startTimeInput = document.getElementById("startTimeInput");
+        if (startTimeInput) {
+          startTimeInput.addEventListener("input", () => {
+            saveActiveDraft();
+            updateDockOrderSummary();
+          });
+          startTimeInput.addEventListener("change", () => {
+            saveActiveDraft();
+            updateDockOrderSummary();
+          });
         }
 
         // Auto-Detected QC Note controls (QC role)
@@ -8553,6 +9378,7 @@
                 el.setSelectionRange(before, before);
               } catch (_e) {}
             }
+            if (cleaned) ensureStartTimeStamped();
             saveActiveDraft();
             updateSubmitEnabled();
           });
@@ -8560,6 +9386,7 @@
         document
           .getElementById("productTypeSelect")
           .addEventListener("change", () => {
+            ensureStartTimeStamped();
             // For QC, changing Product Type can add/remove the product-specific
             // checklist while preserving already-checked general QC items.
             if (currentRole === ROLE_QC) {
@@ -12271,6 +13098,10 @@
             updateQcAutoNote(true);
             filledSummary.push("Customer: " + cleanCust);
           }
+        }
+
+        if (filledSummary.length > 0) {
+          ensureStartTimeStamped();
         }
 
         saveActiveDraft();
