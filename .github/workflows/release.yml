@@ -75,52 +75,63 @@ jobs:
 
           echo "Resolved release version: ${VERSION}"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "zip_name=minted-tools-${VERSION}.zip" >> "$GITHUB_OUTPUT"
+          echo "win_zip_name=minted-tools-${VERSION}-windows.zip" >> "$GITHUB_OUTPUT"
+          echo "mac_zip_name=minted-tools-${VERSION}-mac.zip" >> "$GITHUB_OUTPUT"
 
-      - name: Assemble release bundle
+      - name: Assemble Windows & macOS release bundles
         run: |
-          STAGE="dist/minted-tools-${{ steps.meta.outputs.version }}"
-          mkdir -p "${STAGE}/scripts" "${STAGE}/doc"
+          VER="${{ steps.meta.outputs.version }}"
+          WIN_DIR="minted-tools-${VER}-windows"
+          MAC_DIR="minted-tools-${VER}-mac"
+          WIN_STAGE="dist/${WIN_DIR}"
+          MAC_STAGE="dist/${MAC_DIR}"
 
-          # Illustrator automation scripts
-          cp minted_checklist_preflight_illustrator_automation.jsx "${STAGE}/scripts/"
-          cp minted_letterpress_setup_automation.jsx "${STAGE}/scripts/"
+          for STAGE in "${WIN_STAGE}" "${MAC_STAGE}"; do
+            mkdir -p "${STAGE}/scripts" "${STAGE}/doc"
 
-          # Offline web checklist app
-          cp minted_checklist.html "${STAGE}/"
+            # Shared Illustrator automation scripts
+            cp minted_checklist_preflight_illustrator_automation.jsx "${STAGE}/scripts/"
+            cp minted_letterpress_setup_automation.jsx "${STAGE}/scripts/"
 
-          # Local Adobe Illustrator Bridge (Windows & macOS)
-          cp illustrator_bridge.ps1 "${STAGE}/"
-          cp start_illustrator_bridge.bat "${STAGE}/"
-          cp illustrator_bridge_mac.py "${STAGE}/"
-          cp start_illustrator_bridge.command "${STAGE}/"
-          chmod +x "${STAGE}/start_illustrator_bridge.command" "${STAGE}/illustrator_bridge_mac.py"
+            # Shared offline web checklist app
+            cp minted_checklist.html "${STAGE}/"
 
-          # Documentation guides
-          if [ -f doc/preflight_automation_guide.md ]; then
-            cp doc/preflight_automation_guide.md "${STAGE}/doc/"
-          fi
-          if [ -f doc/letterpress_automation_guide.md ]; then
-            cp doc/letterpress_automation_guide.md "${STAGE}/doc/"
-          fi
-          if [ -f doc/illustrator_bridge_guide.md ]; then
-            cp doc/illustrator_bridge_guide.md "${STAGE}/doc/"
-          fi
-          if [ -f doc/qc_notes.md ]; then
-            cp doc/qc_notes.md "${STAGE}/doc/"
-          fi
-          if [ -f README.md ]; then
-            cp README.md "${STAGE}/"
-          fi
+            # Shared documentation guides
+            if [ -f doc/preflight_automation_guide.md ]; then
+              cp doc/preflight_automation_guide.md "${STAGE}/doc/"
+            fi
+            if [ -f doc/letterpress_automation_guide.md ]; then
+              cp doc/letterpress_automation_guide.md "${STAGE}/doc/"
+            fi
+            if [ -f doc/illustrator_bridge_guide.md ]; then
+              cp doc/illustrator_bridge_guide.md "${STAGE}/doc/"
+            fi
+            if [ -f doc/qc_notes.md ]; then
+              cp doc/qc_notes.md "${STAGE}/doc/"
+            fi
+            if [ -f README.md ]; then
+              cp README.md "${STAGE}/"
+            fi
+          done
 
-          # 1-Click Illustrator installers
-          cp install_windows.bat "${STAGE}/"
-          cp install_mac.command "${STAGE}/"
-          chmod +x "${STAGE}/install_mac.command"
+          # Windows-specific installer & Local Illustrator Bridge
+          cp install_windows.bat "${WIN_STAGE}/"
+          cp start_illustrator_bridge.bat "${WIN_STAGE}/"
+          cp illustrator_bridge.ps1 "${WIN_STAGE}/"
 
-          # Create release ZIP
-          (cd dist && zip -r "../${{ steps.meta.outputs.zip_name }}" "minted-tools-${{ steps.meta.outputs.version }}")
-          ls -lh "${{ steps.meta.outputs.zip_name }}"
+          # macOS-specific installer & Local Illustrator Bridge
+          cp install_mac.command "${MAC_STAGE}/"
+          cp start_illustrator_bridge.command "${MAC_STAGE}/"
+          cp illustrator_bridge_mac.py "${MAC_STAGE}/"
+          chmod +x \
+            "${MAC_STAGE}/install_mac.command" \
+            "${MAC_STAGE}/start_illustrator_bridge.command" \
+            "${MAC_STAGE}/illustrator_bridge_mac.py"
+
+          # Create dedicated platform ZIPs
+          (cd dist && zip -r "../${{ steps.meta.outputs.win_zip_name }}" "${WIN_DIR}")
+          (cd dist && zip -r "../${{ steps.meta.outputs.mac_zip_name }}" "${MAC_DIR}")
+          ls -lh "${{ steps.meta.outputs.win_zip_name }}" "${{ steps.meta.outputs.mac_zip_name }}"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -128,26 +139,30 @@ jobs:
           tag_name: ${{ steps.meta.outputs.version }}
           name: Minted Tools ${{ steps.meta.outputs.version }}
           generate_release_notes: true
-          files: ${{ steps.meta.outputs.zip_name }}
+          files: |
+            ${{ steps.meta.outputs.win_zip_name }}
+            ${{ steps.meta.outputs.mac_zip_name }}
           body: |
-            ### Included in `${{ steps.meta.outputs.zip_name }}`
+            ### Downloads
+            - **Windows:** `${{ steps.meta.outputs.win_zip_name }}` — includes `minted_checklist.html`, `scripts/*.jsx`, `doc/`, `install_windows.bat`, `start_illustrator_bridge.bat`, and `illustrator_bridge.ps1`
+            - **macOS:** `${{ steps.meta.outputs.mac_zip_name }}` — includes `minted_checklist.html`, `scripts/*.jsx`, `doc/`, `install_mac.command`, `start_illustrator_bridge.command`, and `illustrator_bridge_mac.py`
+
+            ### Included Core Tools (Both Packages)
             - **`scripts/minted_checklist_preflight_illustrator_automation.jsx`** — Minted Preflight & QC Note Generator for Adobe Illustrator
             - **`scripts/minted_letterpress_setup_automation.jsx`** — Letterpress Setup Automation for Adobe Illustrator
             - **`minted_checklist.html`** — Offline DA & QC Productivity Tracker Web App
-            - **`start_illustrator_bridge.bat` + `illustrator_bridge.ps1`** — Windows Local Illustrator Bridge (auto-open & close `.ai` files, no admin required)
-            - **`start_illustrator_bridge.command` + `illustrator_bridge_mac.py`** — macOS Local Illustrator Bridge (Python 3 + AppleScript)
             - **`doc/`** — Preflight, Letterpress, Local Illustrator Bridge, and QC Notes guides
 
             ### Local Illustrator Bridge Quick Start (Auto-Open & Close `.ai`)
-            1. Extract `${{ steps.meta.outputs.zip_name }}` and keep `minted_checklist.html` alongside the bridge launcher and script.
+            1. Download and extract your platform ZIP (`${{ steps.meta.outputs.win_zip_name }}` or `${{ steps.meta.outputs.mac_zip_name }}`) and keep `minted_checklist.html` alongside the bridge launcher and script.
             2. Start the bridge before opening orders:
-               - **Windows:** Double-click **`start_illustrator_bridge.bat`** (leave the terminal window open).
+               - **Windows:** Double-click **`start_illustrator_bridge.bat`** (no admin required; leave the terminal window open).
                - **macOS:** Double-click **`start_illustrator_bridge.command`** (first time: run `chmod +x start_illustrator_bridge.command` if prompted, and click **OK** for Terminal → Adobe Illustrator Automation permission).
             3. Open **`minted_checklist.html`** in Chrome or Edge, click **`📁 Folder` → `⚙️ Settings` → Section `4. Adobe Illustrator Bridge`**, click **`📂 Browse via Bridge`** to select your DA Proof Directory, and choose your auto-open / auto-close options.
             4. See **`doc/illustrator_bridge_guide.md`** for full setup instructions and troubleshooting.
 
             ### Manual Setup: Option 1 — Your Own Local Folder (Recommended, No Admin Required)
-            1. Download and extract `${{ steps.meta.outputs.zip_name }}`.
+            1. Download and extract your platform ZIP (`${{ steps.meta.outputs.win_zip_name }}` or `${{ steps.meta.outputs.mac_zip_name }}`).
             2. Create your own folder (for example, `Documents\Minted Tools\` on Windows or `~/Documents/Minted Tools/` on macOS).
             3. Copy **both** `.jsx` files from the extracted **`scripts/`** folder into that same folder *(keeping both together allows the **LP Setup Wizard...** button inside the Preflight Palette to launch automatically)*:
                - `minted_checklist_preflight_illustrator_automation.jsx`
