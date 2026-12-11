@@ -2887,6 +2887,66 @@
         background: #fff;
         color: var(--ink);
       }
+
+      /* Local Adobe Illustrator Bridge Status Bar (Folder Automation Modal) */
+      .bridge-status-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 7px 10px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: #f9f8f6;
+        font-size: 12px;
+      }
+      .bridge-status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 600;
+        color: var(--ink-soft);
+      }
+      .bridge-status-pill.online {
+        color: var(--pass);
+      }
+      .bridge-status-pill.offline {
+        color: var(--ink-soft);
+      }
+      .bridge-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .bridge-mini-btn {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 3px 8px;
+        font-family: var(--font-display);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        color: var(--ink);
+        cursor: pointer;
+        transition: all 0.12s ease;
+      }
+      .bridge-mini-btn:hover:not(:disabled) {
+        border-color: var(--accent);
+        color: var(--accent-ink);
+        background: #f1f0ec;
+      }
+      .bridge-mini-btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .bridge-mini-btn.danger:hover:not(:disabled) {
+        border-color: var(--fail);
+        color: var(--fail);
+        background: var(--fail-bg);
+      }
     </style>
   </head>
   <body>
@@ -3016,6 +3076,52 @@
                 aria-label="Detected QC note templates"
                 style="margin-bottom: 0"
               ></div>
+            </div>
+            <div
+              style="
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin-bottom: 8px;
+              "
+            >
+              <select
+                id="qcNoteTemplatePicker"
+                aria-label="Pick any QC note template to insert or load"
+                style="
+                  flex: 1 1 220px;
+                  min-width: 180px;
+                  padding: 5px 8px;
+                  font-size: 12.5px;
+                  border: 1px solid var(--border);
+                  border-radius: var(--radius);
+                  background: #fff;
+                  color: var(--ink);
+                "
+              >
+                <option value="">
+                  Pick any QC note template (43 templates)&hellip;
+                </option>
+              </select>
+              <button
+                type="button"
+                class="dock-copy-btn"
+                id="qcNoteInsertBtn"
+                title="Insert selected template into [Other Note] or append to current note"
+                disabled
+              >
+                + Insert
+              </button>
+              <button
+                type="button"
+                class="dock-copy-btn"
+                id="qcNoteReplaceBtn"
+                title="Replace current note with the selected template"
+                disabled
+              >
+                Replace
+              </button>
             </div>
             <textarea
               id="qcAutoNoteTextarea"
@@ -4295,6 +4401,52 @@
           </button>
         </div>
 
+        <!-- Local Adobe Illustrator Bridge Status & Quick Controls -->
+        <div class="bridge-status-bar" id="bridgeStatusBar">
+          <div class="bridge-status-pill offline" id="bridgeStatusPill">
+            ⚪ Illustrator Bridge Offline — run
+            <code>start_illustrator_bridge.bat</code> (Win) or
+            <code>.command</code> (Mac)
+          </div>
+          <div class="bridge-actions">
+            <button
+              type="button"
+              class="bridge-mini-btn"
+              id="refreshBridgeStatusBtn"
+              title="Re-check connection to local Illustrator Bridge (127.0.0.1:47891)"
+            >
+              ↻ Check
+            </button>
+            <button
+              type="button"
+              class="bridge-mini-btn"
+              id="bridgeOpenLastAiBtn"
+              title="Open the most recently extracted .ai file(s) in Adobe Illustrator"
+              disabled
+            >
+              🎨 Open Extracted .ai
+            </button>
+            <button
+              type="button"
+              class="bridge-mini-btn danger"
+              id="bridgeCloseActiveAiBtn"
+              title="Close active .ai document in Adobe Illustrator"
+              disabled
+            >
+              ✕ Close Active .ai
+            </button>
+            <button
+              type="button"
+              class="bridge-mini-btn danger"
+              id="bridgeCloseAllAiBtn"
+              title="Close all open .ai documents in Adobe Illustrator"
+              disabled
+            >
+              ✕ Close All .ai
+            </button>
+          </div>
+        </div>
+
         <!-- Optional Drag & Drop / File Browse Fallback (works even if OS blocks Downloads root) -->
         <div class="folder-dropzone-fallback" id="folderDropzoneFallback">
           📥 <strong>Tip / Fallback:</strong> You can also
@@ -4534,6 +4686,149 @@
                 extracted and moved.</span
               >
             </span>
+          </label>
+        </div>
+
+        <!-- Adobe Illustrator Auto-Open / Close Local Bridge Settings -->
+        <div class="folder-dir-box" style="gap: 10px; padding: 12px 14px">
+          <span class="folder-dir-label"
+            >4. Adobe Illustrator Bridge (Auto-Open &amp; Close .ai)</span
+          >
+          <div style="font-size: 11.5px; color: var(--ink-soft); line-height: 1.4">
+            Run <code>start_illustrator_bridge.bat</code> (Windows) or
+            <code>start_illustrator_bridge.command</code> (macOS) to let the
+            browser auto-open extracted <code>.ai</code> files and close open
+            documents in Adobe Illustrator.
+          </div>
+
+          <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap">
+            <input
+              type="text"
+              id="bridgeProofDirPathInput"
+              placeholder="Full OS path to DA Proof Directory (e.g. C:\Users\...\DA Proof)"
+              style="
+                flex: 1 1 240px;
+                padding: 6px 8px;
+                font-size: 12px;
+                font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                background: #fff;
+                color: var(--ink);
+              "
+            />
+            <button
+              type="button"
+              class="compare-mini-btn"
+              id="browseBridgeProofDirBtn"
+              title="Open native OS folder picker via the local bridge to fill the exact path"
+            >
+              📂 Browse via Bridge
+            </button>
+            <button
+              type="button"
+              class="compare-mini-btn"
+              id="testBridgeStatusBtn"
+              title="Check if the local Illustrator Bridge is running"
+            >
+              ↻ Test
+            </button>
+          </div>
+
+          <label
+            style="
+              display: flex;
+              align-items: flex-start;
+              gap: 8px;
+              font-size: 13px;
+              color: var(--ink);
+              cursor: pointer;
+              user-select: none;
+            "
+          >
+            <input
+              type="checkbox"
+              id="autoOpenAiAfterExtractCb"
+              checked
+              style="margin-top: 2px"
+            />
+            <span>
+              <strong>Auto-open extracted <code>.ai</code> file(s) in Adobe Illustrator</strong><br />
+              <span style="font-size: 11.5px; color: var(--ink-soft)"
+                >Immediately opens newly extracted/moved <code>.ai</code> files
+                in Illustrator when the local bridge is running.</span
+              >
+            </span>
+          </label>
+
+          <label
+            style="
+              display: flex;
+              align-items: flex-start;
+              gap: 8px;
+              font-size: 13px;
+              color: var(--ink);
+              cursor: pointer;
+              user-select: none;
+            "
+          >
+            <input
+              type="checkbox"
+              id="autoClosePrevAiCb"
+              style="margin-top: 2px"
+            />
+            <span>
+              <strong>Auto-close previous open <code>.ai</code> file(s) before opening new order</strong>
+            </span>
+          </label>
+
+          <label
+            style="
+              display: flex;
+              align-items: flex-start;
+              gap: 8px;
+              font-size: 13px;
+              color: var(--ink);
+              cursor: pointer;
+              user-select: none;
+            "
+          >
+            <input
+              type="checkbox"
+              id="autoCloseAiOnSubmitCb"
+              style="margin-top: 2px"
+            />
+            <span>
+              <strong>Auto-close active <code>.ai</code> in Illustrator after clicking SUBMIT</strong>
+            </span>
+          </label>
+
+          <label
+            style="
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 8px;
+              font-size: 12.5px;
+              color: var(--ink);
+            "
+          >
+            <span><strong>When closing <code>.ai</code> files:</strong></span>
+            <select
+              id="bridgeCloseSaveModeSelect"
+              style="
+                padding: 5px 8px;
+                font-size: 12.5px;
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                background: #fff;
+                color: var(--ink);
+              "
+            >
+              <option value="prompt" selected>Prompt to save changes (safest)</option>
+              <option value="save">Save automatically before closing</option>
+              <option value="discard">Close without saving</option>
+            </select>
           </label>
         </div>
 
@@ -6951,10 +7246,35 @@
         const isFoil = prod === "Foil Pressed" || prod === "Custom Foil Text";
         const isLetterpress =
           prod === "Standard Letterpress" || prod === "Photo Letterpress";
+        const isWedding = prod === "Sub-Wedding";
         const isPhotoProduct =
           prod === "Photo Mount" ||
           prod === "Photo Art Prints" ||
           prod === "Photo Letterpress";
+        const isPhotoReason =
+          reason === "Photo Change" ||
+          reason === "Add New Photo" ||
+          reason === "Photo Missing" ||
+          reason === "Cropping Change" ||
+          reason === "Change Photo Placement" ||
+          reason === "Position of Photo" ||
+          reason === "Retouch Request";
+        const isFontMinReason =
+          reason === "Text Size" ||
+          reason === "Text Size Change" ||
+          reason === "Font Change";
+
+        const seenIds = new Set();
+        function pushNote(id, label, body) {
+          if (!body || seenIds.has(id)) return;
+          seenIds.add(id);
+          notes.push({ id, label, body });
+        }
+        function pushProofTemplate(id, label, templateTitle) {
+          const tpl = findProofNoteByTitle(templateTitle);
+          if (!tpl) return;
+          pushNote(id, label, applyCustomerFirstName(tpl.body, customerName));
+        }
 
         // Collect product-specific / extra notes to slot into [Other Note]
         const otherNotes = [];
@@ -7029,94 +7349,278 @@
           lines.push("");
           lines.push("Thank you!");
 
-          notes.push({
-            id: "da-revision",
-            label: "DA Revision Note" + (reason ? " · " + reason : ""),
-            body: lines.join("\n"),
-          });
+          pushNote(
+            "da-revision",
+            "DA Revision Note" + (reason ? " · " + reason : ""),
+            lines.join("\n"),
+          );
         }
 
         // 2. Customer Reproof Note when Order Stage === "Reproof from the customer"
         if (stage === QC_STAGE_CUSTOMER_REPROOF) {
-          notes.push({
-            id: "customer-reproof",
-            label: "Reproof Note" + (reason ? " · " + reason : ""),
-            body: reproofNoteBody,
-          });
+          pushNote(
+            "customer-reproof",
+            "Reproof Note" + (reason ? " · " + reason : ""),
+            reproofNoteBody,
+          );
+          pushProofTemplate(
+            "reorder-changes",
+            "Reorder + Changes",
+            "Reorder With Additional Changes",
+          );
         }
 
-        // 3. New Order Notes (ALWAYS included first when New Order or no stage selected)
+        // 3. New Order Notes (prioritize Wedding Note when Sub-Wedding)
         if (stage === "New Order" || !stage) {
-          notes.push({
-            id: "new-order-with-request",
-            label: "New Order (With Request)",
-            body: newOrderWithRequestBody,
-          });
-          notes.push({
-            id: "new-order-without-request",
-            label: "New Order (No Request)",
-            body: newOrderWithoutRequestBody,
-          });
+          if (isWedding) {
+            pushProofTemplate("wedding-note", "Wedding Note", "Wedding Note");
+          }
+          pushNote(
+            "new-order-with-request",
+            "New Order (With Request)",
+            newOrderWithRequestBody,
+          );
+          pushNote(
+            "new-order-without-request",
+            "New Order (No Request)",
+            newOrderWithoutRequestBody,
+          );
+          pushProofTemplate(
+            "design-liberties",
+            "Design Liberties",
+            "General Note + Design Liberties",
+          );
         }
 
-        // 4. Product-specific standalone Minted Notes
+        // 4. Product- & Reason-specific standalone Minted QC Notes (doc/qc_notes.md)
+        if (isWedding) {
+          pushProofTemplate("wedding-note", "Wedding Note", "Wedding Note");
+          pushProofTemplate(
+            "wedding-joining-word",
+            "Joining Word",
+            "Changing Joining Word Between Names",
+          );
+          pushProofTemplate(
+            "wedding-url-error",
+            "Website URL Error",
+            "Wedding Website Link Not Working",
+          );
+          pushProofTemplate(
+            "wedding-password",
+            "Missing Password",
+            "Wedding Website Password Is Missing",
+          );
+        }
         if (isFoil) {
-          const foilTpl = findProofNoteByTitle("Foil Note");
-          if (foilTpl) {
-            notes.push({
-              id: "foil-note",
-              label: "Foil Note",
-              body: applyCustomerFirstName(foilTpl.body, customerName),
-            });
-          }
+          pushProofTemplate("foil-note", "Foil Note", "Foil Note");
+          pushProofTemplate(
+            "foil-edit-limit",
+            "Foil Edit Limit",
+            "Requests to Edit/Change Foil-Pressed Elements",
+          );
         }
         if (isLetterpress) {
-          const lpTpl = findProofNoteByTitle("General Letterpress Note");
-          if (lpTpl) {
-            notes.push({
-              id: "letterpress-note",
-              label: "Letterpress Note",
-              body: applyCustomerFirstName(lpTpl.body, customerName),
-            });
-          }
+          pushProofTemplate(
+            "letterpress-note",
+            "Letterpress Note",
+            "General Letterpress Note",
+          );
         }
-        if (
-          isPhotoProduct ||
-          reason === "Photo Change" ||
-          reason === "Add New Photo" ||
-          reason === "Photo Missing"
-        ) {
-          const photoQuality = findProofNoteByTitle(
+        if (isFontMinReason) {
+          pushProofTemplate(
+            "font-min-size",
+            "Font Min: Size Increase",
+            "Font Minimum: Size Increase",
+          );
+          pushProofTemplate(
+            "font-min-change",
+            "Font Min: Font Change",
+            "Font Minimum: Font Change",
+          );
+        }
+        if (isPhotoProduct || isPhotoReason) {
+          pushProofTemplate(
+            "photo-quality",
+            "Photo Quality Note",
             "Concerned About Photo Quality",
           );
-          if (photoQuality) {
-            notes.push({
-              id: "photo-quality",
-              label: "Photo Quality Note",
-              body: applyCustomerFirstName(photoQuality.body, customerName),
-            });
+          pushProofTemplate(
+            "photo-upload",
+            "New Photo Note",
+            "Uploading A New Photo",
+          );
+          pushProofTemplate(
+            "photo-non-photo-sku",
+            "Non-Photo SKU",
+            "Uploading Photo, Logo, or Image on a Non-Photo SKU",
+          );
+          pushProofTemplate(
+            "photo-do-not-edit",
+            "Do Not Edit Concern",
+            "Photo Marked “Do Not Edit” But Has a Photo Concern",
+          );
+          if (reason === "Retouch Request" || isPhotoProduct) {
+            pushProofTemplate(
+              "photo-edit-cutoff",
+              "Photo Edit Cutoff",
+              "Photo Edit Cutoff Note",
+            );
           }
-          const photoUpload = findProofNoteByTitle("Uploading A New Photo");
-          if (photoUpload) {
-            notes.push({
-              id: "photo-upload",
-              label: "New Photo Note",
-              body: applyCustomerFirstName(photoUpload.body, customerName),
-            });
+          if (reason === "Retouch Request") {
+            pushProofTemplate(
+              "photo-poor-ai-policy",
+              "Poor/AI Photo Policy",
+              "Edits for Poor-Quality Photos, AI Images, and Customer-Edited Photos",
+            );
           }
         }
         if (reason === "RAP / RCP") {
-          const rapRcp = findProofNoteByTitle("RAP And RCP Design Changes");
-          if (rapRcp) {
-            notes.push({
-              id: "rap-rcp",
-              label: "RAP/RCP Note",
-              body: applyCustomerFirstName(rapRcp.body, customerName),
-            });
-          }
+          pushProofTemplate(
+            "rap-rcp",
+            "RAP/RCP Note",
+            "RAP And RCP Design Changes",
+          );
+          pushProofTemplate(
+            "rap-preview-error",
+            "RAP Preview Error",
+            "RAP Preview Not Updating",
+          );
+          pushProofTemplate("envelope-types", "Envelope Types", "Envelope Types");
+          pushProofTemplate(
+            "envelope-color",
+            "Envelope Color",
+            "Changing Envelope Paper Color",
+          );
+        }
+        if (
+          reason === "Colorway Incorrect" ||
+          reason === "Custom Color Instructions"
+        ) {
+          pushProofTemplate(
+            "matching-boc",
+            "Matching BOC",
+            "Matching BOC When Files Have No Styling for Text or Colors (Single Option)",
+          );
+        }
+        if (
+          reason === "Copy Correction" ||
+          reason === "Special Instructions Unfulfilled"
+        ) {
+          pushProofTemplate(
+            "missing-reply-by",
+            "Missing Reply-By Date",
+            "Missing Reply-By Date",
+          );
         }
 
         return notes;
+      }
+
+      function populateQcNoteTemplatePicker() {
+        const picker = document.getElementById("qcNoteTemplatePicker");
+        if (!picker || typeof PROOF_NOTES_DATA === "undefined") return;
+        const prevVal = picker.value;
+        picker.innerHTML =
+          '<option value="">Pick any QC note template (' +
+          PROOF_NOTES_DATA.length +
+          " templates)…</option>";
+
+        const groupOrder = [
+          {
+            label: "General & Proof-Round Notes",
+            tags: ["GENERAL", "REVISION", "NOTE FORMULA", "OPTIONS"],
+          },
+          {
+            label: "Design, Print & Limitations",
+            tags: [
+              "FOIL",
+              "TYPOGRAPHY",
+              "LETTERPRESS",
+              "BACK OF CARD",
+              "POSTCARDS",
+              "QR CODE",
+              "COPY",
+              "LOGO",
+            ],
+          },
+          { label: "Wedding Notes", tags: ["WEDDING"] },
+          { label: "Photo Notes", tags: ["PHOTOS"] },
+          {
+            label: "Envelope & Addressing Notes",
+            tags: ["ENVELOPES", "ADDRESSING"],
+          },
+        ];
+
+        const assigned = new Set();
+        groupOrder.forEach((grp) => {
+          const items = PROOF_NOTES_DATA.filter((n) =>
+            grp.tags.includes(n.tag),
+          );
+          if (items.length === 0) return;
+          const og = document.createElement("optgroup");
+          og.label = grp.label;
+          items.forEach((n) => {
+            assigned.add(n.title);
+            const opt = document.createElement("option");
+            opt.value = n.title;
+            opt.textContent = n.title;
+            og.appendChild(opt);
+          });
+          picker.appendChild(og);
+        });
+
+        const remaining = PROOF_NOTES_DATA.filter((n) => !assigned.has(n.title));
+        if (remaining.length > 0) {
+          const og = document.createElement("optgroup");
+          og.label = "Other Notes";
+          remaining.forEach((n) => {
+            const opt = document.createElement("option");
+            opt.value = n.title;
+            opt.textContent = n.title;
+            og.appendChild(opt);
+          });
+          picker.appendChild(og);
+        }
+
+        if (prevVal) picker.value = prevVal;
+      }
+
+      function applyPickedQcNoteTemplate(mode) {
+        const picker = document.getElementById("qcNoteTemplatePicker");
+        const textarea = document.getElementById("qcAutoNoteTextarea");
+        if (!picker || !textarea || !picker.value) return;
+        const tpl = findProofNoteByTitle(picker.value);
+        if (!tpl) return;
+
+        const customerName = (
+          document.getElementById("qcCustomerNameInput")?.value || ""
+        ).trim();
+        const formatted = applyCustomerFirstName(tpl.body, customerName);
+
+        if (mode === "replace") {
+          textarea.value = formatted;
+        } else {
+          // Insert: slot directly into [Other Note] placeholder if present, else append cleanly
+          const curr = textarea.value;
+          if (/\[Other Note\]/i.test(curr)) {
+            textarea.value = curr.replace(/\[Other Note\]/i, formatted);
+          } else if (curr.trim()) {
+            textarea.value = curr.replace(/\s+$/, "") + "\n\n" + formatted;
+          } else {
+            textarea.value = formatted;
+          }
+        }
+        qcAutoNoteUserEdited = true;
+        saveActiveDraft();
+        textarea.focus();
+        if (typeof showCompareToast === "function") {
+          showCompareToast(
+            (mode === "replace" ? "Loaded" : "Inserted") +
+              ' "' +
+              tpl.title +
+              '" into QC note!',
+          );
+        }
       }
 
       function updateQcAutoNote(forceReset) {
@@ -7643,6 +8147,18 @@
             updateUnsyncedNavBadge();
             showResultOverlay(true, payload);
             resetLogEntryForm();
+            // Optionally close active .ai document in Adobe Illustrator via local bridge
+            try {
+              const rawPrefs = localStorage.getItem("minted_folder_auto_prefs_v2");
+              const parsedPrefs = rawPrefs ? JSON.parse(rawPrefs) : null;
+              if (
+                parsedPrefs &&
+                parsedPrefs.autoCloseAiOnSubmit &&
+                typeof bridgeCloseAiDocuments === "function"
+              ) {
+                bridgeCloseAiDocuments("active", true);
+              }
+            } catch (_eBridgeSub) {}
           })
           .catch((err) => {
             // Local record retained so the work isn't lost, but clearly
@@ -7703,6 +8219,18 @@
             updateUnsyncedNavBadge();
             showResultOverlay(true, payload);
             resetLogEntryForm();
+            // Optionally close active .ai document in Adobe Illustrator via local bridge
+            try {
+              const rawPrefs = localStorage.getItem("minted_folder_auto_prefs_v2");
+              const parsedPrefs = rawPrefs ? JSON.parse(rawPrefs) : null;
+              if (
+                parsedPrefs &&
+                parsedPrefs.autoCloseAiOnSubmit &&
+                typeof bridgeCloseAiDocuments === "function"
+              ) {
+                bridgeCloseAiDocuments("active", true);
+              }
+            } catch (_eBridgeSub) {}
           })
           .catch((err) => {
             // Still failing -- record stays "Not Synced" (already is), and
@@ -8171,100 +8699,271 @@
    SECTION 7B: NOTES, PRODUCT LIMITATIONS & PROOFING GUIDE (doc/)
    ================================================================ */
       const PROOF_NOTES_DATA = [
+        // ---- General & Proof-Round Notes ----
         {
           title: "General Response To Requests",
-          tag: "NOTE TEMPLATE",
+          tag: "GENERAL",
+          hint: "Standard Note — General note for a proof with customer requests or changes.",
           body: "Hello [CUSTOMER FIRST NAME],\n\nThank you for your notes. I made the following changes:\n- A brief summary of request/DA change\n- A brief summary of request/DA change\n- A brief summary of request/DA change\n\n[Other Note]\n\nIf everything looks perfect, simply approve your proof for print. If you’d like to make additional changes, I’d be happy to help.\n\nThank you for choosing Minted!",
         },
         {
           title: "General Note Without Design Requests",
-          tag: "NOTE TEMPLATE",
+          tag: "GENERAL",
+          hint: "For orders with no design requests to address.",
           body: "Hello [FIRST NAME],\n\nThank you for your order.\n\n[Other Note]\n\nIf everything looks perfect, simply approve your proof for print. If you’d like to make additional changes, I’d be happy to help.\n\nThanks for choosing Minted!",
         },
         {
           title: "Reproof Note",
-          tag: "NOTE TEMPLATE",
+          tag: "GENERAL",
+          hint: "For a later proof round; acknowledge feedback and list the specific changes made.",
           body: "Hello [First Name],\n\nI reviewed your notes and appreciate your feedback. I made the following changes:\n• A brief summary of request/DA change\n• A brief summary of request/DA change\n• A brief summary of request/DA change\n\nIf everything looks ready, please approve your design for print.",
         },
         {
           title: "Revise-Proof Note (QC to DA)",
           tag: "REVISION",
+          hint: "Internal QC to DA revision message when sending a proof back for changes.",
           body: "Hello DA,\n\nSorry to send this back. Please change the following:\n\n- Changes\n- Changes\n- Changes\n\nThank you!",
         },
         {
+          title: "First-Round Note Formula",
+          tag: "NOTE FORMULA",
+          hint: "A structure for first proofs to help ensure questions and product limitations are addressed.",
+          body: "Greeting → product-specific first-round note → answers to requests → changes made → any applicable limitation → closing.",
+        },
+        {
+          title: "Reproof Note Formula",
+          tag: "NOTE FORMULA",
+          hint: "A structure for reproofs, including specific responses to customer annotations.",
+          body: "Greeting → reproof acknowledgment → changes made → answers to annotations → any applicable limitation → closing.",
+        },
+        {
+          title: "General Note + Design Liberties",
+          tag: "GENERAL",
+          hint: "Explain significant design changes the customer may not have requested and why they were made.",
+          body: "Hello [FIRST NAME],\n\nThank you for choosing Minted! To [create a cohesive look/enhance your photo/etc.] I've made the following changes in your proof:\n- [Changes]",
+        },
+        {
+          title: "Multiple Options",
+          tag: "OPTIONS",
+          hint: "Explain the differences between versions; leave a note on each option.",
+          body: "I have created multiple versions for your [INSERT ITEM HERE]. The major difference between the [INSERT NUMBER OF VERSIONS HERE] is [DESCRIBE DIFFERENCES HERE]. This option [DESCRIBE DETAILS HERE].",
+        },
+        {
+          title: "Reorder With Additional Changes",
+          tag: "GENERAL",
+          hint: "For a reorder with new changes; confirms the previous order was matched and the new changes applied.",
+          body: "Hello [FIRST NAME],\n\nI've matched your previous order and included the following changes:\n- [Change]\n- [Change]",
+        },
+
+        // ---- Design, Print, and Product Limitations ----
+        {
           title: "Foil Note",
           tag: "FOIL",
+          hint: "Confirm the foil elements and color, and explain how the printed foil will differ from the preview.",
           body: "The [ELEMENTS] will be pressed in [COLOR] foil as you requested. Keep in mind that this is just a preview and your final printed product will have real hand-pressed foil with a luxurious, shiny finish.",
+        },
+        {
+          title: "Requests to Edit/Change Foil-Pressed Elements",
+          tag: "FOIL",
+          hint: "Respond when a customer asks to edit foil-pressed elements that cannot be changed. Also describes the documented custom-foil alternative.",
+          body: "I noticed your interest in editing the foil elements on your design. While many elements can be changed on our foil cards, we are unable to edit the foil area itself.",
+        },
+        {
+          title: "Font Minimum: Size Increase",
+          tag: "TYPOGRAPHY",
+          hint: "Explain a slight font-size increase made for print legibility.",
+          body: "Please note that the font used for [TEXT] is below the minimum size we suggest for legibility when printed. For this reason I've increased the font size slightly, to make sure it will print legibly.",
+        },
+        {
+          title: "Font Minimum: Font Change",
+          tag: "TYPOGRAPHY",
+          hint: "Explain a font change made because the original text cannot be enlarged enough to print legibly within the space.",
+          body: "Please note that the font used for [TEXT] is below the minimum size we suggest for legibility when printed, and it won't fit in the allotted space if I increase the size. For this reason I've changed it to a different font used in your design, which will print legibly at a smaller size.",
         },
         {
           title: "RCP Design Changes",
           tag: "ADDRESSING",
+          hint: "Explain restrictions on proofs and design changes for envelopes with recipient address printing.",
           body: "For envelopes containing recipient address printing, we’re unable to provide a proof, and the colors, fonts and design elements cannot be modified.",
         },
         {
           title: "RAP And RCP Design Changes",
           tag: "ADDRESSING",
-          body: "For envelopes containing both return and recipient address printing, we’re unable to provide a proof, and the colors, fonts and design elements cannot be modified.",
+          hint: "Explain restrictions on proofs and design changes for envelopes with return and recipient address printing.",
+          body: "For envelopes containing both return and recipient address printing, we’re unable to provide a proof, and the colors, fonts, and design elements cannot be modified.",
+        },
+        {
+          title: "Matching BOC When Files Have No Styling for Text or Colors (Single Option)",
+          tag: "BACK OF CARD",
+          hint: "Explain why the back of the card was styled to match the front and offer to revert it.",
+          body: "To create a cohesive look for your stationery, I've styled the back of the card to match the front. If you prefer the appearance of the back of the card you originally submitted, please leave me a note…",
         },
         {
           title: "General Letterpress Note",
           tag: "LETTERPRESS",
+          hint: "First-round note for letterpress orders explaining Pantone ink variation.",
           body: "Best wishes on your upcoming wedding! Your requested colors will be produced with letterpress printing. Please note that your final printed product uses Pantone ink and may vary slightly from the colors seen on our website. If everything looks perfect, simply approve your proof for print. If you’d like to make additional changes, I’d be happy to help.",
-        },
-        {
-          title: "Multiple Options",
-          tag: "OPTIONS",
-          body: "I have created multiple versions for your [INSERT ITEM HERE]. The major difference between the [INSERT NUMBER OF VERSIONS HERE] is [DESCRIBE DIFFERENCES HERE]. This option [DESCRIBE DETAILS HERE].",
         },
         {
           title: "Modifying RCP Elements [Postcards]",
           tag: "POSTCARDS",
+          hint: "Explain that recipient addressing elements on postcards cannot be modified.",
           body: "Thank you for your note about changing the [ELEMENT] of your recipient address printing. The colors, design elements, and fonts for recipient addressing cannot be modified on our postcards.",
         },
         {
           title: "Validating QR Codes",
           tag: "QR CODE",
+          hint: "Remind the customer to test their QR code prior to approval.",
           body: "Concerning data privacy, we are unable to confirm or validate QR codes provided by customers. Please test your QR code as seen in your digital proof before approving your proof for print.",
-        },
-        {
-          title: "Uploading A New Photo",
-          tag: "PHOTOS",
-          hint: "Only use if the original SKU has a photo; otherwise use 'Uploading Photo, Logo, or Image on a Non-Photo SKU'.",
-          body: "I noticed your interest in changing photos. You can upload a replacement photo by clicking “change photo” at the bottom of your proof. If you have any questions, please visit minted.com/help.",
-        },
-        {
-          title: "Uploading Photo, Logo, or Image on a Non-Photo SKU",
-          tag: "PHOTOS",
-          body: "Hello [First Name],\nI’d be happy to include a [ITEM] in your design. Please send an email to help@minted.com, with a file (.jpg, .png, .gif) of at least 500 KB attached, using the subject line “Add a [ITEM] to My Design” and your order number. Then, request a change to your proof and let us know how you would like your [ITEM] incorporated. If you have any questions, please visit minted.com/help.",
-        },
-        {
-          title: "Concerned About Photo Quality",
-          tag: "PHOTOS",
-          body: "I noticed your image is [ISSUE], which may not print well. If you’d like to change the photo, you can upload a replacement photo by clicking “change photo” at the bottom of your proof.",
-        },
-        {
-          title: "RAP Preview Not Updating",
-          tag: "ADDRESSING",
-          body: "Thank you for updating your note.\nDue to a preview error, the preview of your return address isn’t displaying properly. I made sure the return address and name on your envelopes read:\n[Enter correct name and address here]\nIf you have any questions, please get in touch with us at minted.com/help.",
         },
         {
           title: "Adding Back Of Card Printing",
           tag: "BACK OF CARD",
+          hint: "Explain the additional fee and approval flow for adding back-of-card printing.",
           body: "I noticed your interest in adding to the back of your card.\nI’d be happy to make this customization for you. Our back-of-card printing comes to an additional fee of $[##] for the quantity of cards you’ve purchased. [This fee includes your [##]% discount and any local taxes.]\nIf you’d like to continue with back-of-card printing, please request a change and leave a note approving the fee. If you’re happy with your card as-is and would no longer like printing on the back of your card, simply approve your design for print.",
         },
         {
           title: "Missing Reply-By Date",
           tag: "COPY",
+          hint: "Use when RSVP contact details are present but the card has no reply-by date.",
           body: "I noticed that you didn’t have a chance to include a reply-by date on your card. If you’d like to include one, please leave me a note with your preferred date.",
+        },
+        {
+          title: "Logo Removal for TYC (Non-Wedding)",
+          tag: "LOGO",
+          hint: "For non-wedding thank-you cards when a customer asks to remove the logo; explains why the artist credit stays.",
+          body: "While we do remove the Minted logo from our wedding products, we keep the artist credit on your Thank You notes as they are delivered after your event.",
+        },
+
+        // ---- Wedding Notes ----
+        {
+          title: "Wedding Note",
+          tag: "WEDDING",
+          hint: "First-round note for wedding proofs. Use the wedding greeting only when the customer is getting married; omit it for postponement or date-change cards.",
+          body: "Hello [CUSTOMER FIRST NAME],\n\nBest wishes for your upcoming wedding, and thank you for your design note. I made the following changes:\n- A brief summary of request/DA change\n- A brief summary of request/DA change\n\nIf everything looks perfect, simply approve your proof for print. If you’d like to make additional changes, I’d be happy to help.\n\nThank you for choosing Minted!",
+        },
+        {
+          title: "Changing Joining Word Between Names",
+          tag: "WEDDING",
+          hint: "Explain a correction to the joining word between the couple’s names and offer to restore the original wording.",
+          body: "In order to follow traditional wedding wording etiquette, I've updated the joining word between the couple's names from [original word] to [corrected word]. If you'd like to use the joining word you originally submitted, please leave me a note…",
+        },
+        {
+          title: "Wedding Website Link Not Working",
+          tag: "WEDDING",
+          hint: "Use when the wedding website URL does not work.",
+          body: "I noticed that your wedding website URL currently goes to an error page, which might mean that it contains a typo. If so, please leave me a note with your accurate website address.",
+        },
+        {
+          title: "Wedding Website Password Is Missing",
+          tag: "WEDDING",
+          hint: "Use when a password-protected wedding website needs a password added to the card.",
+          body: "I noticed that your wedding website password has been left off your card. If you'd like to include this detail, please leave me a note with the password.",
+        },
+
+        // ---- Photo Notes ----
+        {
+          title: "Uploading A New Photo",
+          tag: "PHOTOS",
+          hint: "Use when the original design already has a photo and the customer wants to replace it (otherwise use 'Uploading Photo, Logo, or Image on a Non-Photo SKU').",
+          body: "I noticed your interest in changing photos. You can upload a replacement photo by clicking “change photo” at the bottom of your proof. If you have any questions, please visit minted.com/help.",
+        },
+        {
+          title: "Uploading Photo, Logo, or Image on a Non-Photo SKU",
+          tag: "PHOTOS",
+          hint: "Use when the original design has no photo and the customer wants to add a photo, logo, QR code, or other image.",
+          body: "Hello [First Name],\nI’d be happy to include a [ITEM] in your design. Please send an email to help@minted.com, with a file (.jpg, .png, .gif) of at least 500 KB attached, using the subject line “Add a [ITEM] to My Design” and your order number. Then, request a change to your proof and let us know how you would like your [ITEM] incorporated. If you have any questions, please visit minted.com/help.",
+        },
+        {
+          title: "Concerned About Photo Quality",
+          tag: "PHOTOS",
+          hint: "Address a photo that may print poorly, such as one that is underexposed, blurry, or grainy. Review the photo and describe the specific concern.",
+          body: "I noticed your image is [ISSUE], which may not print well. If you’d like to change the photo, you can upload a replacement photo by clicking “change photo” at the bottom of your proof.",
+        },
+        {
+          title: "Photo Marked “Do Not Edit” But Has a Photo Concern",
+          tag: "PHOTOS",
+          hint: "Address a print-quality concern even when the customer marked the photo “do not edit” or “use original.” (Full source wording not surfaced — personalize with the specific concern.)",
+          body: "I noticed your photo was marked “do not edit,” however the image appears [ISSUE], which may not print well. If you’d like to upload a replacement photo or allow edits, please let me know or click “change photo” at the bottom of your proof.",
+        },
+        {
+          title: "Photo Edit Cutoff Note",
+          tag: "PHOTOS",
+          hint: "Explain that some requested edits were completed but further extensive photo edits cannot be provided under the edit limits.",
+          body: "Thank you for your request. I was able to make the following changes:\n- [Change]\n- [Change]\n\nUnfortunately, we are unable to provide additional, extensive edits to your photo(s) at this time.",
+        },
+        {
+          title: "Edits for Poor-Quality Photos, AI Images, and Customer-Edited Photos",
+          tag: "PHOTOS",
+          hint: "Explain the editing limitation when the requested image is poor-quality, AI-generated, or customer-edited. See the photo-edit policy (full wording not surfaced in source).",
+          body: "[Refer to Minted photo-edit policy for poor-quality photos, AI-generated images, and customer-edited photos.]",
+        },
+
+        // ---- Envelope & Addressing Notes ----
+        {
+          title: "Envelope Types",
+          tag: "ENVELOPES",
+          hint: "Respond to envelope questions with available styles, colors, descriptions, and the product link.",
+          body: "Thank you for your interest in our premium envelopes. We offer several styles of envelopes, listed below…\n[Include envelope descriptions and link to Minted’s envelope page]",
+        },
+        {
+          title: "Changing Envelope Paper Color",
+          tag: "ENVELOPES",
+          hint: "Explain that the ordered envelope color cannot be changed and point to standalone envelopes. Also check separate QC instruction for paid envelope features.",
+          body: "Once your order has been placed, your envelope paper color can not be changed. However, we offer standalone envelope sets that can be ordered with your choice of color…",
+        },
+        {
+          title: "Customer Wants to Change from White to Color or Black Ink, or Vice Versa",
+          tag: "ENVELOPES",
+          hint: "Explain that ink color cannot be changed after ordering and direct the customer to standalone envelopes with the preferred ink color. (Full wording not surfaced in source.)",
+          body: "Once your order has been placed, we are unable to change envelope ink color. However, you can purchase standalone envelopes with your preferred ink color…",
+        },
+        {
+          title: "Additional Envelopes",
+          tag: "ENVELOPES",
+          hint: "Explain how to order more envelopes before production begins.",
+          body: "You can change the quantity of envelopes ordered at any time before production begins, [include order-page steps].",
+        },
+        {
+          title: "Removing Blank Envelopes",
+          tag: "ENVELOPES",
+          hint: "Explain why complimentary blank envelopes can’t be removed from the order.",
+          body: "We automatically include complimentary blank envelopes with all of our [PRODUCT] orders and are unable to remove them.",
+        },
+        {
+          title: "Customer Wants to Upgrade to Foil-Lined Envelopes",
+          tag: "ENVELOPES",
+          hint: "Respond to a request to upgrade an order to foil-lined envelopes after it has been placed (also describes a new-order alternative).",
+          body: "While we're unable to upgrade to foil-lined envelopes post-order, you can purchase standalone envelopes…",
+        },
+        {
+          title: "Standalone Orders for Real-Foil Envelopes",
+          tag: "ENVELOPES",
+          hint: "Explain how to get Real-Foil envelopes separately when the existing order’s envelope style can’t be changed.",
+          body: "Once an order has been placed, we are unable to change envelope designs from regular ink to Real-Foil and vice versa. However, you can purchase standalone envelopes with Real-Foil addressing…",
+        },
+        {
+          title: "Envelope Color Out of Stock",
+          tag: "ENVELOPES",
+          hint: "For requests involving an unavailable envelope color. (Listed in the envelope-template catalog; full wording not surfaced in source.)",
+          body: "[Refer to envelope-template catalog for unavailable/out-of-stock envelope colors.]",
+        },
+        {
+          title: "RAP Preview Not Updating",
+          tag: "ADDRESSING",
+          hint: "Customer-Facing Preview for RAP/RCP Not Updating — for cases where the return/recipient-address preview isn’t updating.",
+          body: "Thank you for updating your note.\nDue to a preview error, the preview of your return address isn’t displaying properly. I made sure the return address and name on your envelopes read:\n[Enter correct name and address here]\nIf you have any questions, please get in touch with us at minted.com/help.",
         },
         {
           title: "Updating Multiple Addresses At Once",
           tag: "ADDRESSING",
+          hint: "Guide customers on editing multiple recipient addresses in their address book.",
           body: "You can add or edit your recipient address from within your address book at minted.com/addressbook/my-account. If you need to modify more than 10 entries, I recommend you upload a new spreadsheet of addresses. You’re free to edit your addresses at any point of the proofing process, however, we cannot change any addresses after you’ve approved your final item for print. If you have any questions, please visit minted.com/help.",
         },
         {
           title: "Adding Liner",
           tag: "ENVELOPES",
+          hint: "Explain that envelope liners cannot be added post-order and link to standalone liners.",
           body: "I noticed your interest in adding a liner to your order. Please note that we're unable to add a liner after the order has been placed. However, you can place a separate order for your liner at https://www.minted.com/search?s=liner&feature=search&event=type&value=liner. You can reach us at minted.com/help to assist you with your order.",
         },
       ];
@@ -8528,15 +9227,36 @@
               !query ||
               n.title.toLowerCase().includes(query) ||
               n.tag.toLowerCase().includes(query) ||
-              n.body.toLowerCase().includes(query),
+              n.body.toLowerCase().includes(query) ||
+              (n.hint && n.hint.toLowerCase().includes(query)),
           );
 
-          if (matchedNotes.length > 0) {
+          const showNoteCallouts =
+            !query ||
+            "discontinued photo blurry grainy pixelated preview guidelines personalize multiple options".includes(
+              query,
+            );
+
+          if (matchedNotes.length > 0 || showNoteCallouts) {
             sectionsHTML.push(
-              '<div class="guide-section-title">Customer Proofing Notes (' +
+              '<div class="guide-section-title">Customer &amp; QC Proofing Notes (' +
                 matchedNotes.length +
                 ")</div>",
             );
+            if (showNoteCallouts) {
+              sectionsHTML.push(
+                '<div class="guide-card" style="border-left:3px solid var(--fail);background:#fdf6f5;">' +
+                  '<div class="guide-card-header">' +
+                  '<h3 class="guide-card-title" style="color:var(--fail);">⚠ Discontinued Photo Template &amp; QC Note Guidelines</h3>' +
+                  '<span class="guide-badge" style="background:var(--fail-bg);color:var(--fail);">GUIDELINE</span>' +
+                  "</div>" +
+                  '<ul class="guide-list">' +
+                  '<li><strong>Discontinued Photo Template:</strong> “Customer Mentions That Their Photo Looks Blurry, Grainy or Pixelated in the Preview But It Will Print Great” should <strong>not</strong> be used. Instead, review the photo and accurately tell the customer whether it will print well or what concern you found.</li>' +
+                  "<li><strong>Personalization:</strong> Templates should be personalized, and each customer request or question should be addressed. For multiple options or items, leave the relevant note on each option or item.</li>" +
+                  "</ul>" +
+                  "</div>",
+              );
+            }
             matchedNotes.forEach((n, idx) => {
               const formattedBody = formatCustomerNoteBody(
                 n.body,
@@ -9169,6 +9889,29 @@
             const collapsed = bodyEl.classList.toggle("collapsed");
             toggleQcAutoNoteBtn.textContent = collapsed ? "SHOW" : "HIDE";
           });
+        }
+        populateQcNoteTemplatePicker();
+        const qcNoteTemplatePicker = document.getElementById(
+          "qcNoteTemplatePicker",
+        );
+        const qcNoteInsertBtn = document.getElementById("qcNoteInsertBtn");
+        const qcNoteReplaceBtn = document.getElementById("qcNoteReplaceBtn");
+        if (qcNoteTemplatePicker) {
+          qcNoteTemplatePicker.addEventListener("change", () => {
+            const hasSel = Boolean(qcNoteTemplatePicker.value);
+            if (qcNoteInsertBtn) qcNoteInsertBtn.disabled = !hasSel;
+            if (qcNoteReplaceBtn) qcNoteReplaceBtn.disabled = !hasSel;
+          });
+        }
+        if (qcNoteInsertBtn) {
+          qcNoteInsertBtn.addEventListener("click", () =>
+            applyPickedQcNoteTemplate("insert"),
+          );
+        }
+        if (qcNoteReplaceBtn) {
+          qcNoteReplaceBtn.addEventListener("click", () =>
+            applyPickedQcNoteTemplate("replace"),
+          );
         }
 
         // Quick 1-tap role switchers & user button in the sticky bottom bar
@@ -10607,7 +11350,259 @@
         proofDirHandle: null,
         candidates: [], // Array of analyzed candidate objects
         initialized: false,
+        lastExtractedAiRelPaths: [],
+        bridgeOnline: false,
+        bridgePlatform: "",
+        bridgeOpenDocs: [],
       };
+
+      const ILLUSTRATOR_BRIDGE_URL = "http://127.0.0.1:47891";
+
+      function getBridgePrefs() {
+        let saved = {};
+        try {
+          const raw = localStorage.getItem("minted_folder_auto_prefs_v2");
+          if (raw) saved = JSON.parse(raw) || {};
+        } catch (e) {}
+        const pathEl = document.getElementById("bridgeProofDirPathInput");
+        const openEl = document.getElementById("autoOpenAiAfterExtractCb");
+        const closePrevEl = document.getElementById("autoClosePrevAiCb");
+        const closeSubEl = document.getElementById("autoCloseAiOnSubmitCb");
+        const modeEl = document.getElementById("bridgeCloseSaveModeSelect");
+        return {
+          proofDirPath: (pathEl ? pathEl.value : saved.bridgeProofDirPath || "").trim(),
+          autoOpen: openEl
+            ? openEl.checked
+            : saved.autoOpenAiAfterExtract !== false,
+          closePrev: closePrevEl
+            ? closePrevEl.checked
+            : Boolean(saved.autoClosePrevAi),
+          closeOnSubmit: closeSubEl
+            ? closeSubEl.checked
+            : Boolean(saved.autoCloseAiOnSubmit),
+          saveMode: (modeEl ? modeEl.value : saved.bridgeCloseSaveMode) || "prompt",
+        };
+      }
+
+      function updateBridgeStatusUI() {
+        const pill = document.getElementById("bridgeStatusPill");
+        const openLastBtn = document.getElementById("bridgeOpenLastAiBtn");
+        const closeActiveBtn = document.getElementById("bridgeCloseActiveAiBtn");
+        const closeAllBtn = document.getElementById("bridgeCloseAllAiBtn");
+        const online = folderAutoState.bridgeOnline;
+        const docs = folderAutoState.bridgeOpenDocs || [];
+
+        if (pill) {
+          if (online) {
+            const plat = folderAutoState.bridgePlatform === "macos" ? "macOS" : "Win";
+            pill.className = "bridge-status-pill online";
+            pill.innerHTML =
+              "🟢 Illustrator Bridge Connected (" +
+              plat +
+              ") &middot; " +
+              docs.length +
+              " open .ai doc" +
+              (docs.length === 1 ? "" : "s");
+          } else {
+            pill.className = "bridge-status-pill offline";
+            pill.innerHTML =
+              "⚪ Illustrator Bridge Offline — run <code>start_illustrator_bridge.bat</code> (Win) or <code>.command</code> (Mac)";
+          }
+        }
+        if (openLastBtn) {
+          openLastBtn.disabled =
+            !online || folderAutoState.lastExtractedAiRelPaths.length === 0;
+        }
+        if (closeActiveBtn) {
+          closeActiveBtn.disabled = !online || docs.length === 0;
+        }
+        if (closeAllBtn) {
+          closeAllBtn.disabled = !online || docs.length === 0;
+        }
+      }
+
+      async function bridgeFetchJson(endpoint, options, timeoutMs) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs || 3500);
+        try {
+          const resp = await fetch(ILLUSTRATOR_BRIDGE_URL + endpoint, {
+            method: (options && options.method) || "GET",
+            headers:
+              options && options.body
+                ? { "Content-Type": "application/json" }
+                : undefined,
+            body:
+              options && options.body
+                ? JSON.stringify(options.body)
+                : undefined,
+            signal: controller.signal,
+          });
+          return await resp.json();
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function checkIllustratorBridgeStatus(silent) {
+        try {
+          const data = await bridgeFetchJson("/status", { method: "GET" }, 2200);
+          if (data && data.ok) {
+            folderAutoState.bridgeOnline = true;
+            folderAutoState.bridgePlatform = data.platform || "";
+            folderAutoState.bridgeOpenDocs = Array.isArray(data.openDocs)
+              ? data.openDocs
+              : [];
+            const pathEl = document.getElementById("bridgeProofDirPathInput");
+            if (pathEl && !pathEl.value.trim() && data.lastBaseDir) {
+              pathEl.value = data.lastBaseDir;
+              saveFolderAutoPrefs();
+            }
+            updateBridgeStatusUI();
+            if (!silent && typeof showCompareToast === "function") {
+              showCompareToast(
+                "🟢 Illustrator Bridge connected (" +
+                  folderAutoState.bridgeOpenDocs.length +
+                  " open doc" +
+                  (folderAutoState.bridgeOpenDocs.length === 1 ? "" : "s") +
+                  ")",
+              );
+            }
+            return true;
+          }
+        } catch (e) {}
+        folderAutoState.bridgeOnline = false;
+        folderAutoState.bridgeOpenDocs = [];
+        updateBridgeStatusUI();
+        if (!silent && typeof showCompareToast === "function") {
+          showCompareToast(
+            "⚪ Bridge offline — start start_illustrator_bridge.bat (Win) or .command (Mac)",
+          );
+        }
+        return false;
+      }
+
+      async function bridgePickProofFolderPath() {
+        const online = await checkIllustratorBridgeStatus(true);
+        if (!online) {
+          alert(
+            "Local Illustrator Bridge is not running.\n\nStart start_illustrator_bridge.bat (Windows) or start_illustrator_bridge.command (macOS) first, or paste the folder path manually.",
+          );
+          return;
+        }
+        try {
+          const pathEl = document.getElementById("bridgeProofDirPathInput");
+          const data = await bridgeFetchJson(
+            "/pick-folder",
+            {
+              method: "POST",
+              body: { initialPath: pathEl ? pathEl.value.trim() : "" },
+            },
+            120000,
+          );
+          if (data && data.ok && data.path && pathEl) {
+            pathEl.value = data.path;
+            saveFolderAutoPrefs();
+            if (typeof showCompareToast === "function") {
+              showCompareToast("✓ Set Proof Directory path: " + data.path);
+            }
+          }
+        } catch (err) {
+          alert("Could not open folder picker via bridge: " + err.message);
+        }
+      }
+
+      async function bridgeOpenAiFiles(relPaths, opts) {
+        if (!Array.isArray(relPaths) || relPaths.length === 0) return null;
+        const prefs = getBridgePrefs();
+        const proofDirName = folderAutoState.proofDirHandle
+          ? folderAutoState.proofDirHandle.name
+          : "";
+        try {
+          const data = await bridgeFetchJson(
+            "/open-ai",
+            {
+              method: "POST",
+              body: {
+                baseDir: prefs.proofDirPath,
+                proofDirName: proofDirName,
+                relativePaths: relPaths,
+                closePrevious:
+                  opts && typeof opts.closePrevious === "boolean"
+                    ? opts.closePrevious
+                    : prefs.closePrev,
+                saveMode: prefs.saveMode,
+              },
+            },
+            45000,
+          );
+          folderAutoState.bridgeOnline = true;
+          if (Array.isArray(data.openDocs)) {
+            folderAutoState.bridgeOpenDocs = data.openDocs;
+          }
+          if (data.resolvedBaseDir) {
+            const pathEl = document.getElementById("bridgeProofDirPathInput");
+            if (pathEl && !pathEl.value.trim()) {
+              pathEl.value = data.resolvedBaseDir;
+              saveFolderAutoPrefs();
+            }
+          }
+          updateBridgeStatusUI();
+          return data;
+        } catch (err) {
+          folderAutoState.bridgeOnline = false;
+          updateBridgeStatusUI();
+          return { ok: false, offline: true, error: err.message };
+        }
+      }
+
+      async function bridgeCloseAiDocuments(scope, silent) {
+        const prefs = getBridgePrefs();
+        try {
+          const data = await bridgeFetchJson(
+            "/close-ai",
+            {
+              method: "POST",
+              body: {
+                scope: scope || "active",
+                saveMode: prefs.saveMode,
+              },
+            },
+            30000,
+          );
+          folderAutoState.bridgeOnline = true;
+          folderAutoState.bridgeOpenDocs = Array.isArray(data.openDocs)
+            ? data.openDocs
+            : [];
+          updateBridgeStatusUI();
+          if (!silent) {
+            const closedN = Number(data.closed || 0);
+            appendFolderLog(
+              "✕ Closed " +
+                closedN +
+                " .ai document(s) in Adobe Illustrator (" +
+                (scope || "active") +
+                ").",
+            );
+            if (typeof showCompareToast === "function") {
+              showCompareToast(
+                "Closed " +
+                  closedN +
+                  " .ai file" +
+                  (closedN === 1 ? "" : "s") +
+                  " in Illustrator.",
+              );
+            }
+          }
+          return data;
+        } catch (err) {
+          folderAutoState.bridgeOnline = false;
+          updateBridgeStatusUI();
+          if (!silent && typeof showCompareToast === "function") {
+            showCompareToast("⚪ Illustrator Bridge is offline.");
+          }
+          return null;
+        }
+      }
 
       // ---- IndexedDB persistence for FileSystemDirectoryHandles ----
       function openFolderAutoDB() {
@@ -10722,6 +11717,21 @@
             deleteSourceAfterMove: Boolean(
               document.getElementById("deleteSourceAfterMoveCb")?.checked,
             ),
+            bridgeProofDirPath: (
+              document.getElementById("bridgeProofDirPathInput")?.value || ""
+            ).trim(),
+            autoOpenAiAfterExtract: Boolean(
+              document.getElementById("autoOpenAiAfterExtractCb")?.checked,
+            ),
+            autoClosePrevAi: Boolean(
+              document.getElementById("autoClosePrevAiCb")?.checked,
+            ),
+            autoCloseAiOnSubmit: Boolean(
+              document.getElementById("autoCloseAiOnSubmitCb")?.checked,
+            ),
+            bridgeCloseSaveMode:
+              document.getElementById("bridgeCloseSaveModeSelect")?.value ||
+              "prompt",
           };
           localStorage.setItem(
             "minted_folder_auto_prefs_v2",
@@ -10738,12 +11748,27 @@
           const incEl = document.getElementById("includeRandomRecentCb");
           const grpEl = document.getElementById("groupUnderOrderFolderCb");
           const delEl = document.getElementById("deleteSourceAfterMoveCb");
+          const pathEl = document.getElementById("bridgeProofDirPathInput");
+          const openEl = document.getElementById("autoOpenAiAfterExtractCb");
+          const closePrevEl = document.getElementById("autoClosePrevAiCb");
+          const closeSubEl = document.getElementById("autoCloseAiOnSubmitCb");
+          const modeEl = document.getElementById("bridgeCloseSaveModeSelect");
           if (incEl && typeof prefs.includeRandomRecent === "boolean")
             incEl.checked = prefs.includeRandomRecent;
           if (grpEl && typeof prefs.groupUnderOrderFolder === "boolean")
             grpEl.checked = prefs.groupUnderOrderFolder;
           if (delEl && typeof prefs.deleteSourceAfterMove === "boolean")
             delEl.checked = prefs.deleteSourceAfterMove;
+          if (pathEl && typeof prefs.bridgeProofDirPath === "string")
+            pathEl.value = prefs.bridgeProofDirPath;
+          if (openEl && typeof prefs.autoOpenAiAfterExtract === "boolean")
+            openEl.checked = prefs.autoOpenAiAfterExtract;
+          if (closePrevEl && typeof prefs.autoClosePrevAi === "boolean")
+            closePrevEl.checked = prefs.autoClosePrevAi;
+          if (closeSubEl && typeof prefs.autoCloseAiOnSubmit === "boolean")
+            closeSubEl.checked = prefs.autoCloseAiOnSubmit;
+          if (modeEl && typeof prefs.bridgeCloseSaveMode === "string")
+            modeEl.value = prefs.bridgeCloseSaveMode;
         } catch (e) {}
       }
 
@@ -11818,6 +12843,8 @@
 
           // Track used targetBaseNames in case two files still share the exact same [itemNumber] [orderNumber] [cardSpec]
           const usedBaseNames = {};
+          const extractedAiRelPaths = [];
+          const rootRelPrefix = groupInOrder ? orderNum + "/" : "";
 
           for (const cand of selectedCands) {
             let targetBaseName = buildCandidateTargetBaseName(cand, orderNum);
@@ -11839,6 +12866,7 @@
               const aiBuf = await cand.fileObj.arrayBuffer();
               const outAiName = targetBaseName + ".ai";
               await writeArrayBufferToFile(targetRootDir, outAiName, aiBuf);
+              extractedAiRelPaths.push(rootRelPrefix + outAiName);
               appendFolderLog(
                 "✓ [.ai only -> Yes] Renamed & moved: " + outAiName,
               );
@@ -11866,6 +12894,7 @@
                     outAiName,
                     entryBytes,
                   );
+                  extractedAiRelPaths.push(rootRelPrefix + outAiName);
                   appendFolderLog(
                     "✓ [ZIP .ai only -> Yes] Extracted & renamed: " + outAiName,
                   );
@@ -11897,6 +12926,9 @@
                     subFolderHandle,
                     outAiName,
                     entryBytes,
+                  );
+                  extractedAiRelPaths.push(
+                    rootRelPrefix + targetBaseName + "/" + outAiName,
                   );
                 }
 
@@ -11948,12 +12980,56 @@
             }
           }
 
+          folderAutoState.lastExtractedAiRelPaths = extractedAiRelPaths;
+          updateBridgeStatusUI();
+
           appendFolderLog(
             "🎉 Done! All selected files organized into DA Proof Directory.",
           );
-          showCompareToast(
-            "✓ Order #" + orderNum + " files extracted, renamed & moved!",
-          );
+
+          // Auto-open extracted .ai file(s) in Adobe Illustrator via Local Bridge (if enabled & online)
+          const bridgePrefs = getBridgePrefs();
+          if (bridgePrefs.autoOpen && extractedAiRelPaths.length > 0) {
+            const bridgeRes = await bridgeOpenAiFiles(extractedAiRelPaths, {
+              closePrevious: bridgePrefs.closePrev,
+            });
+            if (bridgeRes && bridgeRes.ok) {
+              if (bridgeRes.closed > 0) {
+                appendFolderLog(
+                  "✕ Auto-closed " +
+                    bridgeRes.closed +
+                    " previous .ai document(s) in Illustrator.",
+                );
+              }
+              appendFolderLog(
+                "🎨 Opened in Adobe Illustrator: " +
+                  (bridgeRes.opened || []).join(", "),
+              );
+              showCompareToast(
+                "✓ Extracted & opened " +
+                  (bridgeRes.opened || []).length +
+                  " .ai file(s) in Illustrator!",
+              );
+            } else if (bridgeRes && bridgeRes.offline) {
+              appendFolderLog(
+                "ℹ Illustrator Bridge offline — run start_illustrator_bridge.bat (Win) or .command (Mac) to auto-open .ai files.",
+              );
+              showCompareToast(
+                "✓ Order #" + orderNum + " files extracted, renamed & moved!",
+              );
+            } else if (bridgeRes && bridgeRes.errors && bridgeRes.errors.length) {
+              appendFolderLog(
+                "⚠ Illustrator Bridge: " + bridgeRes.errors.join(" | "),
+              );
+              showCompareToast(
+                "✓ Files extracted (set full Proof Dir path in Settings to auto-open in Illustrator).",
+              );
+            }
+          } else {
+            showCompareToast(
+              "✓ Order #" + orderNum + " files extracted, renamed & moved!",
+            );
+          }
         } catch (err) {
           console.error("Folder automation failed:", err);
           appendFolderLog("✖ Error: " + err.message);
@@ -11974,6 +13050,7 @@
 
         overlay.classList.remove("hidden");
         updateDirStatusUI();
+        checkIllustratorBridgeStatus(true);
 
         if (folderAutoState.downloadsDirHandle) {
           scanDownloadsForOrder();
@@ -12041,6 +13118,58 @@
         document
           .getElementById("executeFolderAutomationBtn")
           ?.addEventListener("click", executeFolderAutomation);
+
+        // Local Illustrator Bridge controls
+        document
+          .getElementById("refreshBridgeStatusBtn")
+          ?.addEventListener("click", () => checkIllustratorBridgeStatus(false));
+        document
+          .getElementById("testBridgeStatusBtn")
+          ?.addEventListener("click", () => checkIllustratorBridgeStatus(false));
+        document
+          .getElementById("browseBridgeProofDirBtn")
+          ?.addEventListener("click", bridgePickProofFolderPath);
+        document
+          .getElementById("bridgeOpenLastAiBtn")
+          ?.addEventListener("click", async () => {
+            if (folderAutoState.lastExtractedAiRelPaths.length === 0) return;
+            const res = await bridgeOpenAiFiles(
+              folderAutoState.lastExtractedAiRelPaths,
+              { closePrevious: getBridgePrefs().closePrev },
+            );
+            if (res && res.ok) {
+              appendFolderLog(
+                "🎨 Opened in Adobe Illustrator: " +
+                  (res.opened || []).join(", "),
+              );
+              showCompareToast(
+                "🎨 Opened " + (res.opened || []).length + " .ai file(s) in Illustrator!",
+              );
+            } else if (res && res.errors && res.errors.length) {
+              appendFolderLog("⚠ Illustrator Bridge: " + res.errors.join(" | "));
+            }
+          });
+        document
+          .getElementById("bridgeCloseActiveAiBtn")
+          ?.addEventListener("click", () =>
+            bridgeCloseAiDocuments("active", false),
+          );
+        document
+          .getElementById("bridgeCloseAllAiBtn")
+          ?.addEventListener("click", () =>
+            bridgeCloseAiDocuments("all", false),
+          );
+        [
+          "bridgeProofDirPathInput",
+          "autoOpenAiAfterExtractCb",
+          "autoClosePrevAiCb",
+          "autoCloseAiOnSubmitCb",
+          "bridgeCloseSaveModeSelect",
+        ].forEach((elId) => {
+          document
+            .getElementById(elId)
+            ?.addEventListener("change", saveFolderAutoPrefs);
+        });
 
         const orderInput = document.getElementById("folderOrderNumInput");
         if (orderInput) {

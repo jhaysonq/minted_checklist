@@ -7,6 +7,10 @@ on:
     paths:
       - "minted_checklist.html"
       - "*.jsx"
+      - "illustrator_bridge.ps1"
+      - "illustrator_bridge_mac.py"
+      - "start_illustrator_bridge.bat"
+      - "start_illustrator_bridge.command"
       - "install_windows.bat"
       - "install_mac.command"
       - "README.md"
@@ -85,12 +89,25 @@ jobs:
           # Offline web checklist app
           cp minted_checklist.html "${STAGE}/"
 
+          # Local Adobe Illustrator Bridge (Windows & macOS)
+          cp illustrator_bridge.ps1 "${STAGE}/"
+          cp start_illustrator_bridge.bat "${STAGE}/"
+          cp illustrator_bridge_mac.py "${STAGE}/"
+          cp start_illustrator_bridge.command "${STAGE}/"
+          chmod +x "${STAGE}/start_illustrator_bridge.command" "${STAGE}/illustrator_bridge_mac.py"
+
           # Documentation guides
           if [ -f doc/preflight_automation_guide.md ]; then
             cp doc/preflight_automation_guide.md "${STAGE}/doc/"
           fi
           if [ -f doc/letterpress_automation_guide.md ]; then
             cp doc/letterpress_automation_guide.md "${STAGE}/doc/"
+          fi
+          if [ -f doc/illustrator_bridge_guide.md ]; then
+            cp doc/illustrator_bridge_guide.md "${STAGE}/doc/"
+          fi
+          if [ -f doc/qc_notes.md ]; then
+            cp doc/qc_notes.md "${STAGE}/doc/"
           fi
           if [ -f README.md ]; then
             cp README.md "${STAGE}/"
@@ -117,7 +134,17 @@ jobs:
             - **`scripts/minted_checklist_preflight_illustrator_automation.jsx`** — Minted Preflight & QC Note Generator for Adobe Illustrator
             - **`scripts/minted_letterpress_setup_automation.jsx`** — Letterpress Setup Automation for Adobe Illustrator
             - **`minted_checklist.html`** — Offline DA & QC Productivity Tracker Web App
-            - **`doc/`** — Preflight & Letterpress automation guides
+            - **`start_illustrator_bridge.bat` + `illustrator_bridge.ps1`** — Windows Local Illustrator Bridge (auto-open & close `.ai` files, no admin required)
+            - **`start_illustrator_bridge.command` + `illustrator_bridge_mac.py`** — macOS Local Illustrator Bridge (Python 3 + AppleScript)
+            - **`doc/`** — Preflight, Letterpress, Local Illustrator Bridge, and QC Notes guides
+
+            ### Local Illustrator Bridge Quick Start (Auto-Open & Close `.ai`)
+            1. Extract `${{ steps.meta.outputs.zip_name }}` and keep `minted_checklist.html` alongside the bridge launcher and script.
+            2. Start the bridge before opening orders:
+               - **Windows:** Double-click **`start_illustrator_bridge.bat`** (leave the terminal window open).
+               - **macOS:** Double-click **`start_illustrator_bridge.command`** (first time: run `chmod +x start_illustrator_bridge.command` if prompted, and click **OK** for Terminal → Adobe Illustrator Automation permission).
+            3. Open **`minted_checklist.html`** in Chrome or Edge, click **`📁 Folder` → `⚙️ Settings` → Section `4. Adobe Illustrator Bridge`**, click **`📂 Browse via Bridge`** to select your DA Proof Directory, and choose your auto-open / auto-close options.
+            4. See **`doc/illustrator_bridge_guide.md`** for full setup instructions and troubleshooting.
 
             ### Manual Setup: Option 1 — Your Own Local Folder (Recommended, No Admin Required)
             1. Download and extract `${{ steps.meta.outputs.zip_name }}`.
